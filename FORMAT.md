@@ -33,6 +33,12 @@ In the two tested element classes the marker fd 02 01 00 00 00 precedes the elem
 - **103, 9e 08**. The geometry ID selects a cache. Candidate face frames begin with 04 00 08 00. Edges starting with 04 82 08 00 or e4 82 08 00 reference two frames. Each point has two UV pairs. Project through both frames and require agreement within 0.05 mm. Join the paths, fill planar loops by even-odd strips and connect compatible cylindrical arcs. Separate connected components before applying the placement and rejecting incompatible bounds. The parent envelope can include nested geometry.
 - **Revisions**. When multiple partitions store one ID, prefer a unique save generation from Global/DocumentIncrementTable matching the element table row. Break ties by partition number. This heuristic is recorded in revisions.csv. Embedded family groups have separate ID scopes.
 
+### Cones and alternate representations
+
+A circular frame can store a radius or a cone half-angle. On a cylinder the second coordinate v is axial distance. On a cone it is distance along the slant starting at the apex. For half-angle a the projected radius is v × sin(a) and the axial distance is v × cos(a). Test the two interpretations against the neighbouring face at every point along the edge. Once accepted, keep the same interpretation for the rest of that frame.
+
+The cache can contain overlapping representation variants. When multiple compatible components have identical extrema within 0.01 mm the reader chooses the first by face key and sets geometry_variant. This heuristic may discard a distinct component with the same bounds. Symbolic lines and nested objects can extend the saved envelope beyond the physical mesh. Use the independent surface comparison to catch overlapping alternatives and missing detail.
+
 ## Optional Ghidra inspection
 
 Import layout.bin as raw bytes at base zero using a little-endian 64-bit language. Disable automatic code analysis. The file concatenates the first 512 container bytes, decoded element table and normalized partitions. Its addresses differ from physical RVT offsets. See layout.csv for partition bases.

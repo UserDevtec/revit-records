@@ -130,6 +130,7 @@ def family_mesh(r):
     box = r.get("bounds_3d_mm")
     margin = 5 if any(f.get("circles") for f in r.get("local_extrusions", [])) else 0.1
     skipped = False
+    compatible = []
     for local in components:
         placed = [
             [
@@ -149,13 +150,33 @@ def family_mesh(r):
         ):
             skipped = True
             continue
+        compatible.append(placed)
         result.extend(placed)
-    if result and box and skipped:
-        # Keep a partial cache out of OBJ when it misses an extremum.
-        for axis, (a, b) in enumerate(zip(*box)):
-            vals = [p[axis] for face in result for p in face]
-            if abs(min(vals) - a) > margin or abs(max(vals) - b) > margin:
-                return []
+    if result and box and cache:
+        # Some types cache alternative representations, with the same
+        # footprint and thickness. Prefer the first representation when
+        # all remaining components have coincident extrema.
+        def extents(faces):
+            return [
+                (min(axis), max(axis))
+                for axis in zip(*(p for face in faces for p in face))
+            ]
+
+        spans = [extents(faces) for faces in compatible]
+        if len(spans) > 1 and all(
+            abs(x - y) <= 0.01
+            for span in spans[1:]
+            for ends, ref in zip(span, spans[0])
+            for x, y in zip(ends, ref)
+        ):
+            result = compatible[0]
+            r["geometry_variant"] = "first of coincident alternatives"
+        elif skipped and any(
+            abs(x - y) > margin
+            for ends, ref in zip(extents(result), zip(*box))
+            for x, y in zip(ends, ref)
+        ):
+            return []
     if result:
         r["geometry_source"] = "cached surfaces" if cache else "embedded profile"
     return result

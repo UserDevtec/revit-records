@@ -43,12 +43,16 @@ def unit(vec):
     return abs(math.hypot(*vec) - 1) < 1e-8
 
 
-def project(frame, uv):
+def project(frame, uv, cone=False):
     origin, u, w, cyl = frame
     x, y = uv
     if cyl:
+        # A cone uses the same frame but stores the half-angle instead of
+        # radius. Its second UV coordinate measures distance from the apex.
+        radius = y * math.sin(cyl[3]) if cone else cyl[3]
+        axial = y * math.cos(cyl[3]) if cone else y
         return [
-            (o + cyl[3] * (a * math.cos(x) + b * math.sin(x)) + c * y) * 304.8
+            (o + radius * (a * math.cos(x) + b * math.sin(x)) + c * axial) * 304.8
             for o, a, b, c in zip(origin, u, w, cyl)
         ]
     return [(o + a * x + b * y) * 304.8 for o, a, b in zip(origin, u, w)]
@@ -78,6 +82,7 @@ def surface_mesh(v):
     planes = frames(v)
     if not planes:
         return []
+    modes = {}
     paths = defaultdict(list)
     adjacent = defaultdict(set)
     for m in re.finditer(rb"[\x04\xe4]\x82\x08\x00", v):
@@ -92,11 +97,33 @@ def surface_mesh(v):
         ]
         if not all(abs(x) < 1e5 for t in points for x in t):
             continue
-        if any(
-            math.dist(project(planes[a], q[:2]), project(planes[b], q[2:])) > 0.05
-            for q in points
-        ):
+
+        # Decide the surface class by agreement on both sides of the
+        # complete edge. Reuse that decision for every edge of this face.
+        def options(key):
+            if key in modes:
+                return (modes[key],)
+            cyl = planes[key][-1]
+            return (False, True) if cyl and cyl[3] < math.pi / 2 else (False,)
+
+        match = next(
+            (
+                (ca, cb)
+                for ca in options(a)
+                for cb in options(b)
+                if all(
+                    math.dist(
+                        project(planes[a], q[:2], ca), project(planes[b], q[2:], cb)
+                    )
+                    <= 0.05
+                    for q in points
+                )
+            ),
+            None,
+        )
+        if match is None:
             continue
+        modes[a], modes[b] = match
         adjacent[a].add(b)
         adjacent[b].add(a)
         paths[a].append([q[:2] for q in points])
@@ -114,29 +141,36 @@ def surface_mesh(v):
                 remaining.remove(key)
                 group[key] = paths[key]
                 stack.extend(sorted(adjacent[key]))
-        faces = component_mesh(planes, group)
+        faces = component_mesh(planes, group, modes)
         if faces:
             components.append(faces)
     return components
 
 
-def component_mesh(planes, paths):
+def component_mesh(planes, paths, modes):
     result = []
     for key, edges in paths.items():
         frame = planes[key]
+        faces = None
         arcs = [edge for edge in edges if len(edge) > 2]
-        if frame[-1] and len(arcs) == 2 and len(arcs[0]) == len(arcs[1]):
+        if (
+            frame[-1]
+            and len(edges) == 4
+            and len(arcs) == 2
+            and len(arcs[0]) == len(arcs[1])
+        ):
             a, b = arcs
             if abs(a[0][0] - b[-1][0]) < abs(a[0][0] - b[0][0]):
                 b = b[::-1]
-            if any(abs(u[0] - w[0]) > 1e-6 for u, w in zip(a, b)):
-                return []
-            faces = [[a[i], a[i + 1], b[i + 1], b[i]] for i in range(len(a) - 1)]
-        else:
+            if all(abs(u[0] - w[0]) <= 1e-6 for u, w in zip(a, b)):
+                faces = [[a[i], a[i + 1], b[i + 1], b[i]] for i in range(len(a) - 1)]
+        if faces is None:
             loops = rings(edges)
             if not loops:
                 return []
+            # Shared endpoints can differ by a few floating point bits.
+            loops = [[(round(x, 10), round(y, 10)) for x, y in loop] for loop in loops]
             faces = extrude(loops, 0, 0)
         for face in faces:
-            result.append([project(frame, point[:2]) for point in face])
+            result.append([project(frame, point[:2], modes[key]) for point in face])
     return result

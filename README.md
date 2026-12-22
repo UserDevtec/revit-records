@@ -50,6 +50,8 @@ The offline reader finishes before the comparison opens the C# JSONL. Across 23 
 
 For a separate family reference, run **python validate_complex.py output/family --reference reference.jsonl --save validation.json** after decoding. This mode compares collected family instances and populated positive-ID instance and symbol parameters. Missing mesh IDs are reported separately from failed comparisons.
 
+To compare total surface areas, run **python audit_surfaces.py output/family reference.jsonl**. The resulting **surface-checks.csv** shows the maximum extent error and absolute percentage difference between the two triangulated surface areas per family instance. **matched-instances.html** and **matched-instances.obj** contain offline geometry filtered by reference ID and agreement on all six extrema within 0.1 mm. Select an object in the comparison viewer to see both areas. The reference export is only needed for validation.
+
 A matching box cannot establish correct holes, faces or volume. A file can contain additional internal records, alternate representations and inactive objects. Counts in the viewer can exceed the number of visible objects in Revit. Expect gaps in visibility, joins, complex surfaces, arbitrary sketches, sloped roofs, linked files, formulas and built-in parameters. Other versions are untested. Keep reports private and import CSV fields as text.
 
 ## Earlier building checks
