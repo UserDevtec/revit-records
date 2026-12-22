@@ -1,0 +1,126 @@
+{
+  "counts": {
+    "streams": 12,
+    "blocks": 13,
+    "records": 6816,
+    "table_ids": 2048,
+    "matched_ids": 2048,
+    "drawn_objects": 4
+  },
+  "candidates": [
+    {
+      "id": 21,
+      "partition": 0,
+      "kind": "Level",
+      "name": "Ref. Level",
+      "elevation_mm": 0.0,
+      "category_id": -2000240,
+      "parameter_keys": [],
+      "category": "Levels"
+    },
+    {
+      "id": 1926,
+      "partition": 0,
+      "kind": "ModelLine",
+      "start_mm": [
+        -12.7,
+        -0.0,
+        0.0
+      ],
+      "end_mm": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "length_mm": 12.7,
+      "category_id": -2000051,
+      "parameter_keys": [],
+      "category": "Lines"
+    },
+    {
+      "id": 1927,
+      "partition": 0,
+      "kind": "ModelLine",
+      "start_mm": [
+        -12.7,
+        -0.0,
+        0.0
+      ],
+      "end_mm": [
+        -6.35,
+        6.35,
+        0.0
+      ],
+      "length_mm": 8.98,
+      "category_id": -2000051,
+      "parameter_keys": [],
+      "category": "Lines"
+    },
+    {
+      "id": 1928,
+      "partition": 0,
+      "kind": "ModelLine",
+      "start_mm": [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      "end_mm": [
+        -6.35,
+        6.35,
+        0.0
+      ],
+      "length_mm": 8.98,
+      "category_id": -2000051,
+      "parameter_keys": [],
+      "category": "Lines"
+    },
+    {
+      "id": 4247,
+      "partition": 0,
+      "kind": "Extrusion",
+      "start_offset_mm": 0.0,
+      "end_offset_mm": 875.0,
+      "outline_mm": [
+        [
+          -230.0,
+          -170.0
+        ],
+        [
+          230.0,
+          -170.0
+        ],
+        [
+          230.0,
+          170.0
+        ],
+        [
+          -230.0,
+          170.0
+        ]
+      ],
+      "bounds_mm": [
+        460.0,
+        340.0
+      ],
+      "elevation_mm": 0.0,
+      "area_m2": 0.1564,
+      "perimeter_mm": 1600.0,
+      "rectangle_m2": 0.1564,
+      "category_id": null,
+      "parameter_keys": [],
+      "bounds_3d_mm": [
+        [
+          -230.0,
+          -170.0,
+          0.0
+        ],
+        [
+          230.0,
+          170.0,
+          875.0
+        ]
+      ]
+    }
+  ]
+}

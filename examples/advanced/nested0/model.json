@@ -1,0 +1,232 @@
+{
+  "counts": {
+    "streams": 12,
+    "blocks": 33,
+    "records": 12234,
+    "table_ids": 2500,
+    "matched_ids": 2500,
+    "drawn_objects": 2
+  },
+  "candidates": [
+    {
+      "id": 1959,
+      "partition": 0,
+      "kind": "Level",
+      "elevation_mm": 0.0,
+      "name": "Level 1",
+      "category_id": -2000240,
+      "parameter_keys": [
+        -1007102
+      ],
+      "category": "Levels"
+    },
+    {
+      "id": 2797,
+      "partition": 0,
+      "kind": "Level",
+      "elevation_mm": 0.0,
+      "name": "Ground 0",
+      "category_id": -2000240,
+      "parameter_keys": [
+        -1008000,
+        -1007102
+      ],
+      "category": "Levels"
+    },
+    {
+      "id": 4461,
+      "partition": 0,
+      "kind": "FamilyInstance",
+      "level": 2797,
+      "mark": "Parent",
+      "comments": "Example Parent",
+      "origin_mm": [
+        3250.0,
+        5200.0,
+        0.0
+      ],
+      "basis_rows": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "children": [
+        4462
+      ],
+      "geometry_id": 4445,
+      "type_id": 4445,
+      "family_id": 2798,
+      "family": "Carrier",
+      "local_extrusions": [
+        {
+          "id": 4404,
+          "kind": "Extrusion",
+          "start_offset_mm": 0.0,
+          "end_offset_mm": 150.0,
+          "outline_mm": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              1500.0,
+              0.0
+            ],
+            [
+              1500.0,
+              800.0
+            ],
+            [
+              0.0,
+              800.0
+            ]
+          ],
+          "bounds_mm": [
+            1500.0,
+            800.0
+          ],
+          "elevation_mm": 0.0,
+          "area_m2": 1.2,
+          "perimeter_mm": 4600.0,
+          "rectangle_m2": 1.2
+        }
+      ],
+      "category_id": -2000151,
+      "parameter_keys": [
+        -1012806,
+        -1010106,
+        -1002052,
+        -1002051,
+        -1002050,
+        -1002008,
+        -1002000,
+        -1001384,
+        -1001363,
+        -1001352,
+        -1001203
+      ],
+      "bounds_3d_mm": [
+        [
+          3250.0,
+          5200.0,
+          0.0
+        ],
+        [
+          4750.0,
+          6000.0,
+          800.0
+        ]
+      ],
+      "category": "Generic Models",
+      "type_name": "Assembly",
+      "geometry_source": "cached surfaces"
+    },
+    {
+      "id": 4462,
+      "partition": 0,
+      "kind": "FamilyInstance",
+      "level": 2797,
+      "origin_mm": [
+        3670.0,
+        5485.0,
+        150.0
+      ],
+      "basis_rows": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "children": [],
+      "geometry_id": 4426,
+      "type_id": 4426,
+      "family_id": 4409,
+      "family": "Insert",
+      "local_extrusions": [
+        {
+          "id": 3829,
+          "kind": "Extrusion",
+          "start_offset_mm": 0.0,
+          "end_offset_mm": 650.0,
+          "outline_mm": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              320.0,
+              0.0
+            ],
+            [
+              320.0,
+              215.0
+            ],
+            [
+              0.0,
+              215.0
+            ]
+          ],
+          "bounds_mm": [
+            320.0,
+            215.0
+          ],
+          "elevation_mm": 0.0,
+          "area_m2": 0.0688,
+          "perimeter_mm": 1070.0,
+          "rectangle_m2": 0.0688
+        }
+      ],
+      "parent": 4461,
+      "category_id": -2000151,
+      "parameter_keys": [
+        -1012806,
+        -1002052,
+        -1002051,
+        -1002050,
+        -1002008,
+        -1002000,
+        -1001384,
+        -1001363,
+        -1001352
+      ],
+      "bounds_3d_mm": [
+        [
+          3670.0,
+          5485.0,
+          150.0
+        ],
+        [
+          3990.0,
+          5700.0,
+          800.0
+        ]
+      ],
+      "category": "Generic Models",
+      "type_name": "Small",
+      "geometry_source": "cached surfaces"
+    }
+  ]
+}

@@ -1,0 +1,103 @@
+{
+  "counts": {
+    "streams": 12,
+    "blocks": 17,
+    "records": 7284,
+    "table_ids": 2428,
+    "matched_ids": 2428,
+    "drawn_objects": 1
+  },
+  "candidates": [
+    {
+      "id": 1959,
+      "partition": 0,
+      "kind": "Level",
+      "elevation_mm": 0.0,
+      "name": "Level 1",
+      "category_id": -2000240,
+      "parameter_keys": [
+        -1007102
+      ],
+      "category": "Levels"
+    },
+    {
+      "id": 2797,
+      "partition": 0,
+      "kind": "Level",
+      "elevation_mm": 0.0,
+      "name": "Ground 0",
+      "category_id": -2000240,
+      "parameter_keys": [
+        -1008000,
+        -1007102
+      ],
+      "category": "Levels"
+    },
+    {
+      "id": 2798,
+      "partition": 0,
+      "kind": "Wall",
+      "level": 2797,
+      "mark": "Arc-0",
+      "comments": "Example Arc-0",
+      "type_id": 1990,
+      "base_offset_mm": 0.0,
+      "top_offset_mm": 0.0,
+      "height_mm": 3100.0,
+      "start_mm": [
+        2620.0,
+        12000.0,
+        0.0
+      ],
+      "end_mm": [
+        -200.872,
+        15909.817,
+        0.0
+      ],
+      "mid_mm": [
+        1841.168,
+        14410.601,
+        0.0
+      ],
+      "center_mm": [
+        -1500.0,
+        12000.0,
+        0.0
+      ],
+      "radius_mm": 4120.0,
+      "length_mm": 5150.0,
+      "sweep_rad": 1.25,
+      "category_id": -2000011,
+      "parameter_keys": [
+        -1010106,
+        -1002052,
+        -1002051,
+        -1002050,
+        -1002008,
+        -1002000,
+        -1001203,
+        -1001119,
+        -1001111,
+        -1001107,
+        -1001105,
+        -1001103,
+        -1001101
+      ],
+      "bounds_3d_mm": [
+        [
+          -232.404,
+          12000.0,
+          0.0
+        ],
+        [
+          2720.0,
+          16004.715,
+          3100.0
+        ]
+      ],
+      "category": "Walls",
+      "width_mm": 200.0,
+      "type_name": "Wall 1"
+    }
+  ]
+}

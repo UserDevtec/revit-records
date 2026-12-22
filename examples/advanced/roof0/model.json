@@ -1,0 +1,98 @@
+{
+  "counts": {
+    "streams": 12,
+    "blocks": 17,
+    "records": 7332,
+    "table_ids": 2444,
+    "matched_ids": 2444,
+    "drawn_objects": 1
+  },
+  "candidates": [
+    {
+      "id": 1959,
+      "partition": 0,
+      "kind": "Level",
+      "elevation_mm": 0.0,
+      "name": "Level 1",
+      "category_id": -2000240,
+      "parameter_keys": [
+        -1007102
+      ],
+      "category": "Levels"
+    },
+    {
+      "id": 2797,
+      "partition": 0,
+      "kind": "Level",
+      "elevation_mm": 0.0,
+      "name": "Ground 0",
+      "category_id": -2000240,
+      "parameter_keys": [
+        -1008000,
+        -1007102
+      ],
+      "category": "Levels"
+    },
+    {
+      "id": 2800,
+      "partition": 0,
+      "kind": "FootPrintRoof",
+      "level": 2797,
+      "mark": "Roof",
+      "comments": "Example Roof",
+      "outline_mm": [
+        [
+          -900.0,
+          1250.0
+        ],
+        [
+          8000.0,
+          1250.0
+        ],
+        [
+          8000.0,
+          6660.0
+        ],
+        [
+          -900.0,
+          6660.0
+        ]
+      ],
+      "bounds_mm": [
+        8900.0,
+        5410.0
+      ],
+      "elevation_mm": 0.0,
+      "area_m2": 48.149,
+      "perimeter_mm": 28620.0,
+      "rectangle_m2": 48.149,
+      "type_id": 1996,
+      "offset_mm": 4000.0,
+      "category_id": -2000035,
+      "parameter_keys": [
+        -1010106,
+        -1002052,
+        -1002051,
+        -1002050,
+        -1002008,
+        -1002000,
+        -1001701,
+        -1001203,
+        -1
+      ],
+      "bounds_3d_mm": [
+        [
+          -900.0,
+          1250.0,
+          4000.0
+        ],
+        [
+          8000.0,
+          6660.0,
+          4152.4
+        ]
+      ],
+      "category": "Roofs"
+    }
+  ]
+}

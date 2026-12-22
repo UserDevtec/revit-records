@@ -1,0 +1,127 @@
+{
+  "counts": {
+    "streams": 12,
+    "blocks": 17,
+    "records": 7287,
+    "table_ids": 2429,
+    "matched_ids": 2429,
+    "drawn_objects": 1
+  },
+  "candidates": [
+    {
+      "id": 1959,
+      "partition": 0,
+      "kind": "Level",
+      "elevation_mm": 0.0,
+      "name": "Level 1",
+      "category_id": -2000240,
+      "parameter_keys": [
+        -1007102
+      ],
+      "category": "Levels"
+    },
+    {
+      "id": 2797,
+      "partition": 0,
+      "kind": "Level",
+      "elevation_mm": 0.0,
+      "name": "Ground 0",
+      "category_id": -2000240,
+      "parameter_keys": [
+        -1008000,
+        -1007102
+      ],
+      "category": "Levels"
+    },
+    {
+      "id": 2798,
+      "partition": 0,
+      "kind": "Wall",
+      "level": 2797,
+      "mark": "Front",
+      "comments": "Example Front",
+      "type_id": 1990,
+      "base_offset_mm": 0.0,
+      "top_offset_mm": 0.0,
+      "height_mm": 3400.0,
+      "start_mm": [
+        -2000.0,
+        -2600.0,
+        0.0
+      ],
+      "end_mm": [
+        10500.0,
+        -2600.0,
+        0.0
+      ],
+      "length_mm": 12500.0,
+      "category_id": -2000011,
+      "parameter_keys": [
+        -1010106,
+        -1002052,
+        -1002051,
+        -1002050,
+        -1002008,
+        -1002000,
+        -1001203,
+        -1001119,
+        -1001111,
+        -1001107,
+        -1001105,
+        -1001103,
+        -1001101
+      ],
+      "bounds_3d_mm": [
+        [
+          -2000.0,
+          -2700.0,
+          0.0
+        ],
+        [
+          10500.0,
+          -2500.0,
+          3400.0
+        ]
+      ],
+      "category": "Walls",
+      "width_mm": 200.0,
+      "type_name": "Wall 1"
+    },
+    {
+      "id": 2799,
+      "partition": 0,
+      "kind": "Opening",
+      "level": 2797,
+      "host": 2798,
+      "corners_mm": [
+        [
+          400.0,
+          -2600.0,
+          850.0
+        ],
+        [
+          2200.0,
+          -2600.0,
+          2250.0
+        ]
+      ],
+      "width_mm": 1800.0,
+      "height_mm": 1400.0,
+      "category_id": -2000997,
+      "parameter_keys": [],
+      "bounds_3d_mm": [
+        [
+          400.0,
+          -2700.0,
+          850.0
+        ],
+        [
+          2200.0,
+          -2500.0,
+          2250.0
+        ]
+      ],
+      "category": "Rectangular wall openings"
+    }
+  ]
+}

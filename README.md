@@ -1,23 +1,31 @@
 # Revit Records
 
-Read an experimental subset of Revit 2026 files with Python. Open the resulting HTML report locally, examine element candidates in JSON, or trace an ID back to its binary records. Reading works without Revit or Ghidra.
+Read selected geometry and parameters from trusted Revit 2026 RVT and RFA files offline. The reader needs no Revit installation, API export or Ghidra session.
 
-**[Browse 24 generated Revit projects](examples/README.md)** with reference drawings, JSON and downloadable reports. The gallery covers setbacks, varying heights, rotated walls and eight additional floor profiles.
+**[Explore 29 new examples](examples/advanced/README.md)** | [24 building plans](examples/README.md) | [Binary format notes](FORMAT.md) | [C# reference exporter](native/README.md)
 
-[Four-storey example data](examples/block.json) · [Download the example report](examples/block.html) · [Binary format notes](FORMAT.md)
+![Curved wall, rectangular wall opening, slab voids and a rotated nested family](examples/advanced/preview.png)
 
-For richer geometry and properties, the [C# reference extractor](native/README.md) runs inside Revit and exports meshes, element types and parameters. Convert its output to OBJ and CSV locally.
+## Try it in a minute
 
-## Read a trusted local file
-
-Use Python 3.11 and a fresh output directory.
+1. Download the [combined example HTML](examples/advanced/combined2/index.html) with the GitHub download button. Open it locally in a browser.
+2. Click a wall, filter by Floors or search for a type or parameter. Drag to rotate and use the wheel to zoom. Dashed boxes mark candidates with bounds but no reconstructed mesh.
+3. To read your own file, install Python 3.11 with Tk and run the following in the repository folder.
 
 ~~~sh
 python -m pip install -r requirements.txt
+python explorer.py
+~~~
+
+Select a file. A new report folder is created beside it. On Windows you can also build a standalone app with `python -m pip install pyinstaller` and `./package.ps1`. Double-click `output/RevitRecords.exe` or drop a local document onto it.
+
+For scripts, use a fresh destination folder.
+
+~~~sh
 python reader.py building.rvt output/building
 ~~~
 
-Open **output/building/index.html** in a browser. Each detected storey shows wall centre lines, polygonal floor outlines and dimensions in millimetres. An empty plan means no supported shapes matched. For families, run the same command with an RFA file and look for parameters.csv when PartAtom is available.
+Open **output/building/index.html** to explore the decoded model. **geometry.obj** uses millimetres and names objects by element ID. It omits missing geometry bounds. **family_values.csv** and **parameter_definitions.csv** appear when supported definitions are present. Join owner IDs to instance or type IDs. Values are in internal units with a separate millimetre field for recognized lengths. **metadata.csv** lists categories, key candidates and bounds. **parameters.csv** is separate PartAtom data when present.
 
 - **properties.csv** lists fields by element ID, including available Mark and Comments values.
 - **model.json** contains tentative classifications and coordinates. Treat these as research results. Check all quantities in Revit.
@@ -27,7 +35,24 @@ Open **output/building/index.html** in a browser. Each detected storey shows wal
 
 Use trusted files only. The reader decompresses data in memory and writes raw streams to disk. Unsupported layouts can fail or yield incomplete results. It does not write or repair Revit files.
 
-## Evidence and limits
+## Advanced comparisons
+
+Generate the reference files in an isolated Revit 2026 batch session with pyRevit and the English metric family templates. Set GENERIC_TEMPLATE to the metric generic model template if the directory differs. Use a new directory. Check for .error files if any case is missing.
+
+~~~powershell
+./native/build.ps1
+$env:REVIT_FIXTURES = "$PWD\fixtures\complex"
+pyrevit run "$PWD\generate_complex.py" --revit=2026
+python validate_complex.py fixtures/complex
+~~~
+
+The offline reader finishes before the comparison opens the C# JSONL. Across 23 projects and six families, 66,962 category comparisons and 642 other checks passed. [Counts by case](examples/advanced/checks.json) include curve points and radii, opening hosts, offsets, areas, family links and selected values. Most coordinate checks allow 0.0011 mm. Mesh comparisons test axis-aligned extrema within 0.1 mm or 5 mm for curved objects. The circular slab area allows 0.02% for numerical differences. Service runs use simplified sections and are checked by path and parameters only.
+
+For a separate family reference, run **python validate_complex.py output/family --reference reference.jsonl --save validation.json** after decoding. This mode compares collected family instances and populated positive-ID instance and symbol parameters. Missing mesh IDs are reported separately from failed comparisons.
+
+A matching box cannot establish correct holes, faces or volume. A file can contain additional internal records, alternate representations and inactive objects. Counts in the viewer can exceed the number of visible objects in Revit. Expect gaps in visibility, joins, complex surfaces, arbitrary sketches, sloped roofs, linked files, formulas and built-in parameters. Other versions are untested. Keep reports private and import CSV fields as text.
+
+## Earlier building checks
 
 Four fresh metric projects generated with Revit 2026 passed the reference checks below. Each storey adds one level, four straight walls and a rectangular floor. A default level is also present. The fourth design was tested after choosing the offsets.
 
@@ -38,7 +63,7 @@ Four fresh metric projects generated with Revit 2026 passed the reference checks
 | Tower | 3 | 12800 × 8100 | 3650 | 2477 / 2477 | 18 |
 | Block | 4 | 7375 × 5160 | 3075 | 2494 / 2494 | 24 |
 
-The reference checks compare IDs from the creation API and intended design dimensions with decoded level links, elevations, wall endpoints, heights and rectangular areas. All four buildings share a construction pattern. Expect unrelated layouts, openings, curved walls, moved origins, complex slabs, different templates or versions to break these assumptions. Floor bounds do not establish the floor profile or net area. There is no general decoder for doors, windows, MEP, constraints or arbitrary solids.
+These simpler tests compare IDs, levels, wall endpoints, heights and rectangular areas. The advanced examples above add separate controls for curves, holes, nested objects and service runs.
 
 ## Parameter checks
 

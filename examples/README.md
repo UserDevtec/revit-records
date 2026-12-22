@@ -1,5 +1,7 @@
 # Revit 2026 example gallery
 
+[Explore 29 more examples in 3D, including curved walls, openings, nested families and services](advanced/README.md)
+
 Choose a drawing to open a project. Each preview shows the intended ground plan and front elevation at independent scales. The reports compare Python’s output with geometry supplied to Revit and IDs assigned by its API.
 
 **24 projects · 72 storeys · 309 walls · 72 floors.** All 453 created elements matched, including the floor outline vertices, areas and elevations. The trapezoid has an area of 76 m² inside a 96 m² bounding rectangle.

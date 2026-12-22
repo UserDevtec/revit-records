@@ -1,0 +1,222 @@
+"""Build approximate display meshes in millimetres, independent of the Revit API."""
+
+import math
+from collections import defaultdict
+
+
+def pairs(points):
+    return zip(points, points[1:] + points[:1])
+
+
+def extrude(loops, low, high):
+    # Vertical strips implement even-odd fill, including interior rings.
+    edges = [(a, b) for ring in loops for a, b in pairs(ring)]
+    xs = sorted({a[0] for a, b in edges})
+    if len(xs) * len(edges) > 2_000_000:
+        return []
+
+    def y(edge, x):
+        (u, v), (s, t) = edge
+        return v + (t - v) * (x - u) / (s - u)
+
+    faces = []
+    for left, right in zip(xs, xs[1:]):
+        mid = (left + right) / 2
+        cross = sorted(
+            [e for e in edges if min(e[0][0], e[1][0]) < mid < max(e[0][0], e[1][0])],
+            key=lambda e: y(e, mid),
+        )
+        if len(cross) % 2:
+            return []
+        for lower, upper in zip(cross[::2], cross[1::2]):
+            strip = [
+                (left, y(lower, left)),
+                (right, y(lower, right)),
+                (right, y(upper, right)),
+                (left, y(upper, left)),
+            ]
+            faces.append([(x, b, high) for x, b in strip])
+            if low != high:
+                faces.append([(x, b, low) for x, b in reversed(strip)])
+    if low != high:
+        for i, ring in enumerate(loops):
+            signed = sum(a[0] * b[1] - a[1] * b[0] for a, b in pairs(ring))
+            for a, b in pairs(ring):
+                if (signed < 0) != (i > 0):
+                    a, b = b, a
+                faces.append([(*a, low), (*b, low), (*b, high), (*a, high)])
+    return faces
+
+
+def profile(r, low, high):
+    return extrude([r["outline_mm"]] + r.get("holes_mm", []), low, high)
+
+
+def wall(r, cuts):
+    if not r.get("width_mm"):
+        return []
+    x, y, z = r["start_mm"]
+    z += r.get("base_offset_mm") or 0
+    h = r["height_mm"]
+    w = r["width_mm"] / 2
+    length = r["length_mm"]
+    if "radius_mm" in r:
+        a, b, _ = r["center_mm"]
+        start = math.atan2(y - b, x - a)
+        n = max(8, math.ceil(abs(r["sweep_rad"]) * 36))
+        angles = [start + r["sweep_rad"] * i / n for i in range(n + 1)]
+        ring = [
+            (a + rad * math.cos(t), b + rad * math.sin(t))
+            for rad, seq in [
+                (r["radius_mm"] + w, angles),
+                (r["radius_mm"] - w, reversed(angles)),
+            ]
+            for t in seq
+        ]
+        return extrude([ring], z, z + h)
+    if length <= 0:
+        return []
+    u, v, _ = r["end_mm"]
+    dx, dy = (u - x) / length, (v - y) / length
+    loops = [[(0, 0), (length, 0), (length, h), (0, h)]]
+    for cut in cuts:
+        (x1, y1, z1), (x2, y2, z2) = cut["corners_mm"]
+        lo, hi = sorted([(x1 - x) * dx + (y1 - y) * dy, (x2 - x) * dx + (y2 - y) * dy])
+        if lo >= 0 and hi <= length and z <= z1 < z2 <= z + h:
+            loops.append([(lo, z1 - z), (hi, z1 - z), (hi, z2 - z), (lo, z2 - z)])
+    return [
+        [(x + t * dx + d * dy, y + t * dy - d * dx, z + e) for t, e, d in face]
+        for face in extrude(loops, -w, w)
+    ]
+
+
+def run_mesh(r):
+    start, end = r["start_mm"], r["end_mm"]
+    d = [(b - a) / r["length_mm"] for a, b in zip(start, end)]
+    scale = math.hypot(*d[:2])
+    u = (-d[1] / scale, d[0] / scale, 0) if scale else (1, 0, 0)
+    v = (
+        d[1] * u[2] - d[2] * u[1],
+        d[2] * u[0] - d[0] * u[2],
+        d[0] * u[1] - d[1] * u[0],
+    )
+    diameter = r.get("diameter_mm") or r.get("outside_diameter_mm")
+    if diameter:
+        cross = [
+            (
+                diameter / 2 * math.cos(i * math.tau / 32),
+                diameter / 2 * math.sin(i * math.tau / 32),
+            )
+            for i in range(32)
+        ]
+    else:
+        w, h = r["width_mm"] / 2, r["height_mm"] / 2
+        cross = [(-w, -h), (w, -h), (w, h), (-w, h)]
+    rings = [
+        [[p + a * x + b * y for p, a, b in zip(pt, u, v)] for x, y in cross]
+        for pt in (start, end)
+    ]
+    return [rings[0][::-1], rings[1]] + [
+        [a, b, e, c] for (a, b), (c, e) in zip(*map(pairs, rings))
+    ]
+
+
+def family_mesh(r):
+    result = []
+    cache = r.get("_faces")
+    components = cache or [
+        [face for form in r.get("local_extrusions", []) for face in make(form, [])]
+    ]
+    box = r.get("bounds_3d_mm")
+    margin = 5 if any(f.get("circles") for f in r.get("local_extrusions", [])) else 0.1
+    skipped = False
+    for local in components:
+        placed = [
+            [
+                [
+                    s + sum(a * b for a, b in zip(axis, p))
+                    for s, axis in zip(r["origin_mm"], r["basis_rows"])
+                ]
+                for p in face
+            ]
+            for face in local
+        ]
+        if box and any(
+            not a - margin <= x <= b + margin
+            for f in placed
+            for point in f
+            for a, b, x in zip(*box, point)
+        ):
+            skipped = True
+            continue
+        result.extend(placed)
+    if result and box and skipped:
+        # Keep a partial cache out of OBJ when it misses an extremum.
+        for axis, (a, b) in enumerate(zip(*box)):
+            vals = [p[axis] for face in result for p in face]
+            if abs(min(vals) - a) > margin or abs(max(vals) - b) > margin:
+                return []
+    if result:
+        r["geometry_source"] = "cached surfaces" if cache else "embedded profile"
+    return result
+
+
+def make(r, cuts):
+    kind = r["kind"]
+    if kind == "Wall":
+        return wall(r, cuts)
+    if kind == "Floor" and "thickness_mm" in r:
+        return profile(r, r["top_mm"] - r["thickness_mm"], r["top_mm"])
+    if kind in ("Ceiling", "FootPrintRoof") and "bounds_3d_mm" in r:
+        a, b = r["bounds_3d_mm"]
+        return profile(r, a[2], b[2])
+    if kind == "Extrusion" and None not in (r["start_offset_mm"], r["end_offset_mm"]):
+        z = r["elevation_mm"]
+        return profile(r, z + r["start_offset_mm"], z + r["end_offset_mm"])
+    if kind == "FamilyInstance":
+        return family_mesh(r)
+    if kind in ("Pipe", "Duct", "CableTray", "Conduit") and r["length_mm"] > 0:
+        return run_mesh(r)
+    if kind in ("Grid", "ModelLine"):
+        return [[r["start_mm"], r["end_mm"]]]
+    return []
+
+
+def export(out, items):
+    cuts = defaultdict(list)
+    for r in items:
+        if r["kind"] == "Opening":
+            cuts[r["host"]].append(r)
+    meshes = {}
+    with (out / "geometry.obj").open("w", encoding="ascii") as f:
+        f.write("# Offline geometry, millimetres, experimental. No bounding proxies.\n")
+        count = 0
+        for r in items:
+            faces = make(r, cuts[r["id"]])
+            if not faces:
+                continue
+            vertices = {}
+            elements = []
+            for face in faces:
+                ids = []
+                for pt in face:
+                    key = tuple(round(x, 4) for x in pt)
+                    idx = vertices.setdefault(key, len(vertices))
+                    if idx not in ids:
+                        ids.append(idx)
+                if len(ids) >= 3 or len(ids) == len(face) == 2:
+                    elements.append(ids)
+            if not elements:
+                continue
+            meshes[r["id"]] = [list(vertices), elements]
+            f.write(f"o {r['kind']}_{r['id']}\n")
+            for x, y, z in vertices:
+                f.write(f"v {x} {y} {z}\n")
+            for ids in elements:
+                f.write(
+                    ("l " if len(ids) == 2 else "f ")
+                    + " ".join(str(count + 1 + i) for i in ids)
+                    + "\n"
+                )
+            count += len(vertices)
+    return meshes

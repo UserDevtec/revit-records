@@ -1,7 +1,8 @@
 """Read-only probe for Revit 2026 files. Local trusted files only."""
 
 from pathlib import Path
-from model import interpret, report, read_text
+from model import report
+from relations import Document
 import csv, hashlib, re, struct, zlib, olefile
 import xml.etree.ElementTree as ET
 from collections import defaultdict
@@ -30,8 +31,10 @@ def run(source, out):
             w.writerow(fields.split())
             w.writerows(rows)
 
-    types = {}
-    items = []
+    document = Document()
+    increments = b""
+    chosen = {}
+    duplicates = []
     streams = []
     blocks = []
     recs = []
@@ -79,10 +82,22 @@ def run(source, out):
                     (out / (re.sub("[^a-zA-Z0-9_-]", "_", name) + ".bin")).write_bytes(
                         data
                     )
+                    if name == "Global/DocumentIncrementTable":
+                        increments = data
                     if name == "Global/ElemTable":
                         count = struct.unpack_from("<I", data, 2)[0]
-                        check(len(data) == 6 + 40 * count + 24, "table length")
-                        rows = list(struct.iter_unpack("<qiiiq qi", data[6:-24]))
+                        end_rows = 6 + 40 * count
+                        check(
+                            len(data) >= end_rows + 24
+                            and len(data)
+                            == end_rows
+                            + 24
+                            + 32 * struct.unpack_from("<I", data, end_rows)[0],
+                            "table length",
+                        )
+                        rows = list(
+                            struct.iter_unpack("<qiiiq qi", data[6 : 6 + 40 * count])
+                        )
                         index = {r[0]: r for r in rows}
                         check(len(index) == count, "duplicate ID")
                         table("elements", "id a b c id2 ref flags", rows)
@@ -91,6 +106,22 @@ def run(source, out):
             if not path[1].isdigit():
                 continue
             part = int(path[1])
+            # Known incremental saves record logical generation, save number,
+            # object count and partition. Retain the original bytes for auditing.
+            revisions = set()
+            for match in re.finditer(
+                re.escape(struct.pack("<I", part + 1))
+                + b"...."
+                + re.escape(struct.pack("<II", part, part)),
+                increments,
+                re.S,
+            ):
+                if match.start() >= 16:
+                    rev, nxt, zero, _time, _save, num = struct.unpack_from(
+                        "<6I", increments, match.start() - 16
+                    )
+                    if rev + 1 == nxt and zero == 0 and num > 0:
+                        revisions.add(rev)
             base = len(layout)
             layout.extend(x)
             seq = -1
@@ -115,21 +146,24 @@ def run(source, out):
                         ("record", part, seq, t, j, n),
                     )
                     groups[part, seq, t].add(ident)
-                    if (
-                        t == 102
-                        and seq == 0
-                        and ident in index
-                        and source.suffix.lower() == ".rvt"
-                    ):
-                        payload = buf[pos : pos + n]
-                        off = {"5b02": 316, "4108": 153}.get(payload[:2].hex())
-                        if off is not None:
-                            label = read_text(payload, off)
-                            if label:
-                                types[ident] = label
-                        candidate = interpret(payload, ident)
-                        if candidate:
-                            items.append(dict(id=ident, partition=part, **candidate))
+                    if t in (101, 102, 103) and (seq or ident in index):
+                        rank = (not seq and revisions == {index[ident][2]}, part)
+                        prior = chosen.get((ident, t))
+                        if prior and not seq:
+                            duplicates.append(
+                                (
+                                    ident,
+                                    t,
+                                    prior[1],
+                                    part,
+                                    max(rank, prior)[1],
+                                    int(max(rank, prior)[0]),
+                                )
+                            )
+                        if seq or not prior or rank > prior:
+                            document.add(part, seq, t, ident, buf[pos : pos + n])
+                            if not seq:
+                                chosen[ident, t] = rank
                     recs.append(
                         (
                             part,
@@ -164,6 +198,8 @@ def run(source, out):
                         decode(prev, seq)
                     if t == 101:
                         seq += 1
+                        if seq and h >= 16:
+                            document.groups[part, seq] = x[h - 16 : h]
                     buf = bytearray()
                 blocks.append(
                     (part, seq, t, h, base + h, x[h + 2], a, l, u, len(buf), len(data))
@@ -200,9 +236,54 @@ def run(source, out):
                     len(groups[p, g, 102]),
                     len(groups[p, g, 103]),
                 )
-    for item in items:
-        if item.get("type_id") in types:
-            item["type_name"] = types[item["type_id"]]
+    if duplicates:
+        table(
+            "revisions",
+            "id kind previous candidate selected generation_match",
+            duplicates,
+        )
+    items = document.resolve()
+    table(
+        "metadata",
+        "id category_id parameter_keys bounds_3d_mm",
+        (
+            (key, m.get("category_id"), m.get("parameter_keys"), m.get("bounds_3d_mm"))
+            for key, m in document.headers.items()
+        ),
+    )
+    if document.definitions:
+        table(
+            "parameter_definitions",
+            "id name storage group spec",
+            (
+                (k, v["name"], v["storage"], v["group"], v.get("spec"))
+                for k, v in document.definitions.items()
+            ),
+        )
+        table(
+            "family_values",
+            "scope owner_id parameter_id name storage value_internal value_mm",
+            (
+                (
+                    scope,
+                    owner,
+                    val["id"],
+                    val["name"],
+                    val["storage"],
+                    val["value"],
+                    val.get("value_mm"),
+                )
+                for scope, rows in [
+                    ("type", document.symbol_rows),
+                    (
+                        "instance",
+                        {i["id"]: i.get("instance_parameters", []) for i in items},
+                    ),
+                ]
+                for owner, values in rows.items()
+                for val in values
+            ),
+        )
     if items:
         table(
             "properties",
@@ -211,7 +292,16 @@ def run(source, out):
                 (item["id"], item["kind"], k, v)
                 for item in items
                 for k, v in item.items()
-                if k not in ("id", "kind", "partition")
+                if k
+                not in (
+                    "id",
+                    "kind",
+                    "partition",
+                    "type_parameters",
+                    "instance_parameters",
+                    "local_extrusions",
+                    "_faces",
+                )
             ),
         )
     report(

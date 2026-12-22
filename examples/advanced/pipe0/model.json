@@ -1,0 +1,100 @@
+{
+  "counts": {
+    "streams": 12,
+    "blocks": 17,
+    "records": 7293,
+    "table_ids": 2431,
+    "matched_ids": 2431,
+    "drawn_objects": 1
+  },
+  "candidates": [
+    {
+      "id": 1959,
+      "partition": 0,
+      "kind": "Level",
+      "elevation_mm": 0.0,
+      "name": "Level 1",
+      "category_id": -2000240,
+      "parameter_keys": [
+        -1007102
+      ],
+      "category": "Levels"
+    },
+    {
+      "id": 2797,
+      "partition": 0,
+      "kind": "Level",
+      "elevation_mm": 0.0,
+      "name": "Ground 0",
+      "category_id": -2000240,
+      "parameter_keys": [
+        -1008000,
+        -1007102
+      ],
+      "category": "Levels"
+    },
+    {
+      "id": 2798,
+      "partition": 0,
+      "kind": "Pipe",
+      "type_id": 2361,
+      "level": 2797,
+      "mark": "pipe-0",
+      "comments": "Example pipe-0",
+      "start_mm": [
+        320.0,
+        -1700.0,
+        2200.0
+      ],
+      "end_mm": [
+        8500.0,
+        4300.0,
+        2200.0
+      ],
+      "length_mm": 10144.575,
+      "diameter_mm": 75.0,
+      "category_id": -2008044,
+      "parameter_keys": [
+        -1150468,
+        -1150434,
+        -1140324,
+        -1140279,
+        -1140278,
+        -1140256,
+        -1140237,
+        -1140225,
+        -1140211,
+        -1140210,
+        -1140209,
+        -1140208,
+        -1140207,
+        -1140206,
+        -1140205,
+        -1114240,
+        -1114132,
+        -1114120,
+        -1010106,
+        -1004005,
+        -1002052,
+        -1002051,
+        -1002050,
+        -1002008,
+        -1002000,
+        -1001203
+      ],
+      "bounds_3d_mm": [
+        [
+          297.821,
+          -1730.238,
+          2162.5
+        ],
+        [
+          8522.179,
+          4330.238,
+          2237.5
+        ]
+      ],
+      "category": "Pipes"
+    }
+  ]
+}

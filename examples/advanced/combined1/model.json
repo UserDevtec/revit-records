@@ -1,0 +1,602 @@
+{
+  "counts": {
+    "streams": 12,
+    "blocks": 33,
+    "records": 12306,
+    "table_ids": 2524,
+    "matched_ids": 2524,
+    "drawn_objects": 9
+  },
+  "candidates": [
+    {
+      "id": 1959,
+      "partition": 0,
+      "kind": "Level",
+      "elevation_mm": 0.0,
+      "name": "Level 1",
+      "category_id": -2000240,
+      "parameter_keys": [
+        -1007102
+      ],
+      "category": "Levels"
+    },
+    {
+      "id": 2797,
+      "partition": 0,
+      "kind": "Level",
+      "elevation_mm": 0.0,
+      "name": "Ground 1",
+      "category_id": -2000240,
+      "parameter_keys": [
+        -1008000,
+        -1007102
+      ],
+      "category": "Levels"
+    },
+    {
+      "id": 2798,
+      "partition": 0,
+      "kind": "Wall",
+      "level": 2797,
+      "mark": "Arc-1",
+      "comments": "Example Arc-1",
+      "type_id": 1990,
+      "base_offset_mm": 0.0,
+      "top_offset_mm": 0.0,
+      "height_mm": 3200.0,
+      "start_mm": [
+        3664.103,
+        14283.672,
+        0.0
+      ],
+      "end_mm": [
+        -1764.678,
+        17543.723,
+        0.0
+      ],
+      "mid_mm": [
+        1591.334,
+        16982.154,
+        0.0
+      ],
+      "center_mm": [
+        -800.0,
+        13000.0,
+        0.0
+      ],
+      "radius_mm": 4645.0,
+      "length_mm": 6967.5,
+      "sweep_rad": 1.5,
+      "category_id": -2000011,
+      "parameter_keys": [
+        -1010106,
+        -1002052,
+        -1002051,
+        -1002050,
+        -1002008,
+        -1002000,
+        -1001203,
+        -1001119,
+        -1001111,
+        -1001107,
+        -1001105,
+        -1001103,
+        -1001101
+      ],
+      "bounds_3d_mm": [
+        [
+          -1785.446,
+          14256.036,
+          0.0
+        ],
+        [
+          3760.208,
+          17745.0,
+          3200.0
+        ]
+      ],
+      "category": "Walls",
+      "width_mm": 200.0,
+      "type_name": "Wall 1"
+    },
+    {
+      "id": 2799,
+      "partition": 0,
+      "kind": "Wall",
+      "level": 2797,
+      "mark": "Front",
+      "comments": "Example Front",
+      "type_id": 1990,
+      "base_offset_mm": 0.0,
+      "top_offset_mm": 0.0,
+      "height_mm": 3400.0,
+      "start_mm": [
+        -2000.0,
+        -2600.0,
+        0.0
+      ],
+      "end_mm": [
+        10500.0,
+        -2600.0,
+        0.0
+      ],
+      "length_mm": 12500.0,
+      "category_id": -2000011,
+      "parameter_keys": [
+        -1010106,
+        -1002052,
+        -1002051,
+        -1002050,
+        -1002008,
+        -1002000,
+        -1001203,
+        -1001119,
+        -1001111,
+        -1001107,
+        -1001105,
+        -1001103,
+        -1001101
+      ],
+      "bounds_3d_mm": [
+        [
+          -2000.0,
+          -2700.0,
+          0.0
+        ],
+        [
+          10500.0,
+          -2500.0,
+          3400.0
+        ]
+      ],
+      "category": "Walls",
+      "width_mm": 200.0,
+      "type_name": "Wall 1"
+    },
+    {
+      "id": 2800,
+      "partition": 0,
+      "kind": "Opening",
+      "level": 2797,
+      "host": 2799,
+      "corners_mm": [
+        [
+          500.0,
+          -2600.0,
+          850.0
+        ],
+        [
+          2550.0,
+          -2600.0,
+          2350.0
+        ]
+      ],
+      "width_mm": 2050.0,
+      "height_mm": 1500.0,
+      "category_id": -2000997,
+      "parameter_keys": [],
+      "bounds_3d_mm": [
+        [
+          500.0,
+          -2700.0,
+          850.0
+        ],
+        [
+          2550.0,
+          -2500.0,
+          2350.0
+        ]
+      ],
+      "category": "Rectangular wall openings"
+    },
+    {
+      "id": 2803,
+      "partition": 0,
+      "kind": "Floor",
+      "level": 2797,
+      "mark": "Perforated",
+      "comments": "Example Perforated",
+      "outline_mm": [
+        [
+          -1000.0,
+          300.0
+        ],
+        [
+          11000.0,
+          300.0
+        ],
+        [
+          11000.0,
+          7800.0
+        ],
+        [
+          -1000.0,
+          7800.0
+        ]
+      ],
+      "bounds_mm": [
+        12000.0,
+        7500.0
+      ],
+      "elevation_mm": 0.0,
+      "area_m2": 83.1915,
+      "perimeter_mm": 53560.0,
+      "holes_mm": [
+        [
+          [
+            1100.0,
+            1500.0
+          ],
+          [
+            3030.0,
+            1500.0
+          ],
+          [
+            3030.0,
+            3950.0
+          ],
+          [
+            1100.0,
+            3950.0
+          ]
+        ],
+        [
+          [
+            6300.0,
+            4200.0
+          ],
+          [
+            7900.0,
+            4200.0
+          ],
+          [
+            7900.0,
+            5500.0
+          ],
+          [
+            6300.0,
+            5500.0
+          ]
+        ]
+      ],
+      "type_id": 2000,
+      "offset_mm": 0.0,
+      "thickness_mm": 300.0,
+      "top_mm": 0.0,
+      "structural": false,
+      "category_id": -2000032,
+      "parameter_keys": [
+        -1010106,
+        -1002052,
+        -1002051,
+        -1002050,
+        -1002008,
+        -1002000,
+        -1001954,
+        -1001598,
+        -1001561,
+        -1001203,
+        -1
+      ],
+      "bounds_3d_mm": [
+        [
+          -1000.0,
+          300.0,
+          -300.0
+        ],
+        [
+          11000.0,
+          7800.0,
+          0.0
+        ]
+      ],
+      "category": "Floors",
+      "type_name": "Floor 1"
+    },
+    {
+      "id": 2816,
+      "partition": 0,
+      "kind": "Grid",
+      "name": "Axis 1",
+      "length_mm": 14005.713,
+      "start_mm": [
+        0.0,
+        -4000.0,
+        0.0
+      ],
+      "end_mm": [
+        400.0,
+        10000.0,
+        0.0
+      ],
+      "category_id": -2000220,
+      "parameter_keys": [
+        -1008000,
+        -1002052,
+        -1002051,
+        -1002050,
+        -1002008,
+        -1002000
+      ],
+      "category": "Grids"
+    },
+    {
+      "id": 2817,
+      "partition": 0,
+      "kind": "Grid",
+      "name": "Axis 2",
+      "length_mm": 14005.713,
+      "start_mm": [
+        3900.0,
+        -4000.0,
+        0.0
+      ],
+      "end_mm": [
+        4300.0,
+        10000.0,
+        0.0
+      ],
+      "category_id": -2000220,
+      "parameter_keys": [
+        -1002052,
+        -1002051,
+        -1002050,
+        -1002008,
+        -1002000
+      ],
+      "category": "Grids"
+    },
+    {
+      "id": 2818,
+      "partition": 0,
+      "kind": "Grid",
+      "name": "Axis 3",
+      "length_mm": 14005.713,
+      "start_mm": [
+        7800.0,
+        -4000.0,
+        0.0
+      ],
+      "end_mm": [
+        8200.0,
+        10000.0,
+        0.0
+      ],
+      "category_id": -2000220,
+      "parameter_keys": [
+        -1002052,
+        -1002051,
+        -1002050,
+        -1002008,
+        -1002000
+      ],
+      "category": "Grids"
+    },
+    {
+      "id": 2820,
+      "partition": 0,
+      "kind": "ModelLine",
+      "start_mm": [
+        -3200.0,
+        6750.0,
+        0.0
+      ],
+      "end_mm": [
+        6700.0,
+        7250.0,
+        0.0
+      ],
+      "length_mm": 9912.618,
+      "category_id": -2000051,
+      "parameter_keys": [],
+      "bounds_3d_mm": [
+        [
+          -3200.0,
+          6750.0,
+          0.0
+        ],
+        [
+          6700.0,
+          7250.0,
+          0.0
+        ]
+      ],
+      "category": "Lines"
+    },
+    {
+      "id": 4485,
+      "partition": 0,
+      "kind": "FamilyInstance",
+      "level": 2797,
+      "mark": "Parent",
+      "comments": "Example Parent",
+      "origin_mm": [
+        3600.0,
+        5200.0,
+        0.0
+      ],
+      "basis_rows": [
+        [
+          0.955336489125606,
+          -0.2955202066613396,
+          0.0
+        ],
+        [
+          0.2955202066613396,
+          0.955336489125606,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "children": [
+        4486
+      ],
+      "geometry_id": 4468,
+      "type_id": 4468,
+      "family_id": 2821,
+      "family": "Carrier",
+      "local_extrusions": [
+        {
+          "id": 4427,
+          "kind": "Extrusion",
+          "start_offset_mm": 0.0,
+          "end_offset_mm": 150.0,
+          "outline_mm": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              1500.0,
+              0.0
+            ],
+            [
+              1500.0,
+              800.0
+            ],
+            [
+              0.0,
+              800.0
+            ]
+          ],
+          "bounds_mm": [
+            1500.0,
+            800.0
+          ],
+          "elevation_mm": 0.0,
+          "area_m2": 1.2,
+          "perimeter_mm": 4600.0,
+          "rectangle_m2": 1.2
+        }
+      ],
+      "category_id": -2000151,
+      "parameter_keys": [
+        -1012806,
+        -1010106,
+        -1002052,
+        -1002051,
+        -1002050,
+        -1002008,
+        -1002000,
+        -1001384,
+        -1001363,
+        -1001352,
+        -1001203
+      ],
+      "bounds_3d_mm": [
+        [
+          3363.584,
+          5200.0,
+          0.0
+        ],
+        [
+          5033.005,
+          6407.55,
+          800.0
+        ]
+      ],
+      "category": "Generic Models",
+      "type_name": "Assembly",
+      "geometry_source": "cached surfaces"
+    },
+    {
+      "id": 4486,
+      "partition": 0,
+      "kind": "FamilyInstance",
+      "level": 2797,
+      "origin_mm": [
+        3917.018,
+        5596.389,
+        150.0
+      ],
+      "basis_rows": [
+        [
+          0.955336489125606,
+          -0.2955202066613396,
+          0.0
+        ],
+        [
+          0.2955202066613396,
+          0.955336489125606,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "children": [],
+      "geometry_id": 4449,
+      "type_id": 4449,
+      "family_id": 4432,
+      "family": "Insert",
+      "local_extrusions": [
+        {
+          "id": 3852,
+          "kind": "Extrusion",
+          "start_offset_mm": 0.0,
+          "end_offset_mm": 650.0,
+          "outline_mm": [
+            [
+              0.0,
+              0.0
+            ],
+            [
+              320.0,
+              0.0
+            ],
+            [
+              320.0,
+              215.0
+            ],
+            [
+              0.0,
+              215.0
+            ]
+          ],
+          "bounds_mm": [
+            320.0,
+            215.0
+          ],
+          "elevation_mm": 0.0,
+          "area_m2": 0.0688,
+          "perimeter_mm": 1070.0,
+          "rectangle_m2": 0.0688
+        }
+      ],
+      "parent": 4485,
+      "category_id": -2000151,
+      "parameter_keys": [
+        -1012806,
+        -1002052,
+        -1002051,
+        -1002050,
+        -1002008,
+        -1002000,
+        -1001384,
+        -1001363,
+        -1001352
+      ],
+      "bounds_3d_mm": [
+        [
+          3853.481,
+          5596.389,
+          150.0
+        ],
+        [
+          4222.726,
+          5896.353,
+          800.0
+        ]
+      ],
+      "category": "Generic Models",
+      "type_name": "Small",
+      "geometry_source": "cached surfaces"
+    }
+  ]
+}

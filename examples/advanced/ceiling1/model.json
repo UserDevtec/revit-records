@@ -1,0 +1,97 @@
+{
+  "counts": {
+    "streams": 12,
+    "blocks": 17,
+    "records": 7302,
+    "table_ids": 2434,
+    "matched_ids": 2434,
+    "drawn_objects": 1
+  },
+  "candidates": [
+    {
+      "id": 1959,
+      "partition": 0,
+      "kind": "Level",
+      "elevation_mm": 0.0,
+      "name": "Level 1",
+      "category_id": -2000240,
+      "parameter_keys": [
+        -1007102
+      ],
+      "category": "Levels"
+    },
+    {
+      "id": 2797,
+      "partition": 0,
+      "kind": "Level",
+      "elevation_mm": 0.0,
+      "name": "Ground 1",
+      "category_id": -2000240,
+      "parameter_keys": [
+        -1008000,
+        -1007102
+      ],
+      "category": "Levels"
+    },
+    {
+      "id": 2800,
+      "partition": 0,
+      "kind": "Ceiling",
+      "level": 2797,
+      "mark": "Overhead",
+      "comments": "Example Overhead",
+      "outline_mm": [
+        [
+          -900.0,
+          1250.0
+        ],
+        [
+          10400.0,
+          1250.0
+        ],
+        [
+          10400.0,
+          7160.0
+        ],
+        [
+          -900.0,
+          7160.0
+        ]
+      ],
+      "bounds_mm": [
+        11300.0,
+        5910.0
+      ],
+      "elevation_mm": 0.0,
+      "area_m2": 66.783,
+      "perimeter_mm": 34420.0,
+      "rectangle_m2": 66.783,
+      "type_id": 2004,
+      "offset_mm": 3230.0,
+      "category_id": -2000038,
+      "parameter_keys": [
+        -1010106,
+        -1002300,
+        -1002052,
+        -1002051,
+        -1002050,
+        -1002008,
+        -1002000,
+        -1001203
+      ],
+      "bounds_3d_mm": [
+        [
+          -900.0,
+          1250.0,
+          3230.0
+        ],
+        [
+          10400.0,
+          7160.0,
+          3230.0
+        ]
+      ],
+      "category": "Ceilings"
+    }
+  ]
+}

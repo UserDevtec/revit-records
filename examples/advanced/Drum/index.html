@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Revit Records | Offline explorer</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#153342;background:#f2f5f6;font:14px/1.5 system-ui,sans-serif}
+header{background:#102e3c;color:white;padding:18px 26px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+h1,h2,p{margin:0}h1{font-size:20px;font-weight:550}h2{font-size:16px}header b{font-size:12px;letter-spacing:2px;color:#83dfcf}
+#stats{margin-left:auto;font-size:13px;color:#d4e4ea}
+main{padding:18px;display:grid;grid-template-columns: minmax(0,1fr) 345px;gap:16px}
+section,aside{border:1px solid #d6e0e3;border-radius:12px;background:white;overflow:hidden}
+nav{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:12px;border-bottom:1px solid #d6e0e3}
+button,input,select{font:inherit;color:inherit;background:white;border:1px solid #cad7dc;border-radius:6px;padding:7px 11px;cursor:pointer}
+button:hover,button:focus,button.active{background:#e1f3ef;border-color:#288576}
+canvas{display:block;width:100%;height:clamp(360px,65vh,900px);background-color:#f8fafb;background-image:radial-gradient(#d7e5e9 1px,transparent 1px);background-size:22px 22px;touch-action:none;cursor:grab}
+.caption{padding:13px 15px;color:#536975;font-size:13px;border-top:1px solid #d6e0e3}
+aside{padding:16px}input{width:100%;margin:12px 0;cursor:text}#list{max-height:28vh;overflow:auto}#list button{width:100%;text-align:left;margin-bottom:4px;display:flex;justify-content:space-between;gap:6px}
+#list span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#list small{color:#60757e}#props{max-height:36vh;overflow:auto;font-size:13px}
+#props div{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid #e8edef}
+#props span{color:#536975}#props strong{font-weight:550;text-align:right;overflow-wrap:anywhere;max-width:65%}
+#props h2{margin:14px 0 6px}label{cursor:pointer;display:flex;align-items:center;gap:6px}label input{margin:0;width:auto}
+footer{padding:0 22px 20px;font-size:12px;color:#536975}
+@media(max-width:850px){main{grid-template-columns:1fr;padding:8px}header{gap:8px;padding:12px}#stats{width:100%}canvas{height:45vh}#props{max-height:none}}
+</style>
+<header><b>REVIT RECORDS</b><h1>Model overview</h1><span id="stats"></span></header>
+<main><section><nav><button id="iso">3D</button><button id="top">Plan</button><button id="front">Front</button><button id="fit">Fit</button>
+<select aria-label="Filter by category" id="category"><option value="">All categories</option></select>
+<select aria-label="Filter by level" id="level"><option value="">All levels</option></select>
+<label><input id="boxes" type="checkbox" checked>Missing geometry bounds</label></nav>
+<canvas id="view" aria-label="Interactive geometry"></canvas>
+<p class="caption">Drag to orbit · Scroll to zoom · Click to inspect · Dashed boxes show bounds only. Orange frames mark openings.</p></section>
+<aside><h2 id="count"></h2><input placeholder="Find an ID, family or parameter" aria-label="Search elements" id="query"><div id="list"></div><div id="props"></div></aside></main>
+<footer>Experimental offline reconstruction · Dimensions in millimetres · Internal records can include inactive elements. Check quantities and geometry before use.</footer>
+<script id="data" type="application/json">{"counts":{"streams":12,"blocks":12,"records":6759,"table_ids":2029,"matched_ids":2029,"drawn_objects":4},"candidates":[{"id":21,"partition":0,"kind":"Level","name":"Ref. Level","elevation_mm":0.0,"category_id":-2000240,"parameter_keys":[],"category":"Levels"},{"id":659,"partition":0,"kind":"ModelLine","start_mm":[-12.7,-0.0,0.0],"end_mm":[0.0,-0.0,0.0],"length_mm":12.7,"category_id":-2000051,"parameter_keys":[],"category":"Lines"},{"id":660,"partition":0,"kind":"ModelLine","start_mm":[-12.7,-0.0,0.0],"end_mm":[-6.35,6.35,0.0],"length_mm":8.98,"category_id":-2000051,"parameter_keys":[],"category":"Lines"},{"id":661,"partition":0,"kind":"ModelLine","start_mm":[0.0,-0.0,0.0],"end_mm":[-6.35,6.35,0.0],"length_mm":8.98,"category_id":-2000051,"parameter_keys":[],"category":"Lines"},{"id":2808,"partition":0,"kind":"Extrusion","start_offset_mm":0.0,"end_offset_mm":875.0,"circles":[{"center_mm":[0.0,0.0,0.0],"radius_mm":430.0}],"outline_mm":[[430.0,0.0],[429.079,28.123],[426.321,56.126],[421.738,83.889],[415.348,111.292],[407.18,138.219],[397.268,164.554],[385.655,190.184],[372.391,215.0],[357.532,238.895],[341.142,261.767],[323.291,283.519],[304.056,304.056],[283.519,323.291],[261.767,341.142],[238.895,357.532],[215.0,372.391],[190.184,385.655],[164.554,397.268],[138.219,407.18],[111.292,415.348],[83.889,421.738],[56.126,426.321],[28.123,429.079],[0.0,430.0],[-28.123,429.079],[-56.126,426.321],[-83.889,421.738],[-111.292,415.348],[-138.219,407.18],[-164.554,397.268],[-190.184,385.655],[-215.0,372.391],[-238.895,357.532],[-261.767,341.142],[-283.519,323.291],[-304.056,304.056],[-323.291,283.519],[-341.142,261.767],[-357.532,238.895],[-372.391,215.0],[-385.655,190.184],[-397.268,164.554],[-407.18,138.219],[-415.348,111.292],[-421.738,83.889],[-426.321,56.126],[-429.079,28.123],[-430.0,0.0],[-429.079,-28.123],[-426.321,-56.126],[-421.738,-83.889],[-415.348,-111.292],[-407.18,-138.219],[-397.268,-164.554],[-385.655,-190.184],[-372.391,-215.0],[-357.532,-238.895],[-341.142,-261.767],[-323.291,-283.519],[-304.056,-304.056],[-283.519,-323.291],[-261.767,-341.142],[-238.895,-357.532],[-215.0,-372.391],[-190.184,-385.655],[-164.554,-397.268],[-138.219,-407.18],[-111.292,-415.348],[-83.889,-421.738],[-56.126,-426.321],[-28.123,-429.079],[-0.0,-430.0],[28.123,-429.079],[56.126,-426.321],[83.889,-421.738],[111.292,-415.348],[138.219,-407.18],[164.554,-397.268],[190.184,-385.655],[215.0,-372.391],[238.895,-357.532],[261.767,-341.142],[283.519,-323.291],[304.056,-304.056],[323.291,-283.519],[341.142,-261.767],[357.532,-238.895],[372.391,-215.0],[385.655,-190.184],[397.268,-164.554],[407.18,-138.219],[415.348,-111.292],[421.738,-83.889],[426.321,-56.126],[429.079,-28.123]],"holes_mm":[],"bounds_mm":[860.0,860.0],"area_m2":0.58088,"elevation_mm":0.0,"perimeter_mm":2701.77,"category_id":null,"parameter_keys":[],"bounds_3d_mm":[[-430.0,-428.531,0.0],[430.0,428.531,875.0]]}],"meshes":{"659":[[[-12.7,-0.0,0.0],[0.0,-0.0,0.0]],[[0,1]]],"660":[[[-12.7,-0.0,0.0],[-6.35,6.35,0.0]],[[0,1]]],"661":[[[0.0,-0.0,0.0],[-6.35,6.35,0.0]],[[0,1]]],"2808":[[[-430.0,0.0,875.0],[-429.079,-28.123,875.0],[-429.079,28.123,875.0],[-430.0,0.0,0.0],[-429.079,28.123,0.0],[-429.079,-28.123,0.0],[-426.321,-56.126,875.0],[-426.321,56.126,875.0],[-426.321,56.126,0.0],[-426.321,-56.126,0.0],[-421.738,-83.889,875.0],[-421.738,83.889,875.0],[-421.738,83.889,0.0],[-421.738,-83.889,0.0],[-415.348,-111.292,875.0],[-415.348,111.292,875.0],[-415.348,111.292,0.0],[-415.348,-111.292,0.0],[-407.18,-138.219,875.0],[-407.18,138.219,875.0],[-407.18,138.219,0.0],[-407.18,-138.219,0.0],[-397.268,-164.554,875.0],[-397.268,164.554,875.0],[-397.268,164.554,0.0],[-397.268,-164.554,0.0],[-385.655,-190.184,875.0],[-385.655,190.184,875.0],[-385.655,190.184,0.0],[-385.655,-190.184,0.0],[-372.391,-215.0,875.0],[-372.391,215.0,875.0],[-372.391,215.0,0.0],[-372.391,-215.0,0.0],[-357.532,-238.895,875.0],[-357.532,238.895,875.0],[-357.532,238.895,0.0],[-357.532,-238.895,0.0],[-341.142,-261.767,875.0],[-341.142,261.767,875.0],[-341.142,261.767,0.0],[-341.142,-261.767,0.0],[-323.291,-283.519,875.0],[-323.291,283.519,875.0],[-323.291,283.519,0.0],[-323.291,-283.519,0.0],[-304.056,-304.056,875.0],[-304.056,304.056,875.0],[-304.056,304.056,0.0],[-304.056,-304.056,0.0],[-283.519,-323.291,875.0],[-283.519,323.291,875.0],[-283.519,323.291,0.0],[-283.519,-323.291,0.0],[-261.767,-341.142,875.0],[-261.767,341.142,875.0],[-261.767,341.142,0.0],[-261.767,-341.142,0.0],[-238.895,-357.532,875.0],[-238.895,357.532,875.0],[-238.895,357.532,0.0],[-238.895,-357.532,0.0],[-215.0,-372.391,875.0],[-215.0,372.391,875.0],[-215.0,372.391,0.0],[-215.0,-372.391,0.0],[-190.184,-385.655,875.0],[-190.184,385.655,875.0],[-190.184,385.655,0.0],[-190.184,-385.655,0.0],[-164.554,-397.268,875.0],[-164.554,397.268,875.0],[-164.554,397.268,0.0],[-164.554,-397.268,0.0],[-138.219,-407.18,875.0],[-138.219,407.18,875.0],[-138.219,407.18,0.0],[-138.219,-407.18,0.0],[-111.292,-415.348,875.0],[-111.292,415.348,875.0],[-111.292,415.348,0.0],[-111.292,-415.348,0.0],[-83.889,-421.738,875.0],[-83.889,421.738,875.0],[-83.889,421.738,0.0],[-83.889,-421.738,0.0],[-56.126,-426.321,875.0],[-56.126,426.321,875.0],[-56.126,426.321,0.0],[-56.126,-426.321,0.0],[-28.123,-429.079,875.0],[-28.123,429.079,875.0],[-28.123,429.079,0.0],[-28.123,-429.079,0.0],[0.0,-430.0,875.0],[0.0,430.0,875.0],[0.0,430.0,0.0],[0.0,-430.0,0.0],[28.123,-429.079,875.0],[28.123,429.079,875.0],[28.123,429.079,0.0],[28.123,-429.079,0.0],[56.126,-426.321,875.0],[56.126,426.321,875.0],[56.126,426.321,0.0],[56.126,-426.321,0.0],[83.889,-421.738,875.0],[83.889,421.738,875.0],[83.889,421.738,0.0],[83.889,-421.738,0.0],[111.292,-415.348,875.0],[111.292,415.348,875.0],[111.292,415.348,0.0],[111.292,-415.348,0.0],[138.219,-407.18,875.0],[138.219,407.18,875.0],[138.219,407.18,0.0],[138.219,-407.18,0.0],[164.554,-397.268,875.0],[164.554,397.268,875.0],[164.554,397.268,0.0],[164.554,-397.268,0.0],[190.184,-385.655,875.0],[190.184,385.655,875.0],[190.184,385.655,0.0],[190.184,-385.655,0.0],[215.0,-372.391,875.0],[215.0,372.391,875.0],[215.0,372.391,0.0],[215.0,-372.391,0.0],[238.895,-357.532,875.0],[238.895,357.532,875.0],[238.895,357.532,0.0],[238.895,-357.532,0.0],[261.767,-341.142,875.0],[261.767,341.142,875.0],[261.767,341.142,0.0],[261.767,-341.142,0.0],[283.519,-323.291,875.0],[283.519,323.291,875.0],[283.519,323.291,0.0],[283.519,-323.291,0.0],[304.056,-304.056,875.0],[304.056,304.056,875.0],[304.056,304.056,0.0],[304.056,-304.056,0.0],[323.291,-283.519,875.0],[323.291,283.519,875.0],[323.291,283.519,0.0],[323.291,-283.519,0.0],[341.142,-261.767,875.0],[341.142,261.767,875.0],[341.142,261.767,0.0],[341.142,-261.767,0.0],[357.532,-238.895,875.0],[357.532,238.895,875.0],[357.532,238.895,0.0],[357.532,-238.895,0.0],[372.391,-215.0,875.0],[372.391,215.0,875.0],[372.391,215.0,0.0],[372.391,-215.0,0.0],[385.655,-190.184,875.0],[385.655,190.184,875.0],[385.655,190.184,0.0],[385.655,-190.184,0.0],[397.268,-164.554,875.0],[397.268,164.554,875.0],[397.268,164.554,0.0],[397.268,-164.554,0.0],[407.18,-138.219,875.0],[407.18,138.219,875.0],[407.18,138.219,0.0],[407.18,-138.219,0.0],[415.348,-111.292,875.0],[415.348,111.292,875.0],[415.348,111.292,0.0],[415.348,-111.292,0.0],[421.738,-83.889,875.0],[421.738,83.889,875.0],[421.738,83.889,0.0],[421.738,-83.889,0.0],[426.321,-56.126,875.0],[426.321,56.126,875.0],[426.321,56.126,0.0],[426.321,-56.126,0.0],[429.079,-28.123,875.0],[429.079,28.123,875.0],[429.079,28.123,0.0],[429.079,-28.123,0.0],[430.0,0.0,875.0],[430.0,0.0,0.0]],[[0,1,2],[3,4,5],[1,6,7,2],[4,8,9,5],[6,10,11,7],[8,12,13,9],[10,14,15,11],[12,16,17,13],[14,18,19,15],[16,20,21,17],[18,22,23,19],[20,24,25,21],[22,26,27,23],[24,28,29,25],[26,30,31,27],[28,32,33,29],[30,34,35,31],[32,36,37,33],[34,38,39,35],[36,40,41,37],[38,42,43,39],[40,44,45,41],[42,46,47,43],[44,48,49,45],[46,50,51,47],[48,52,53,49],[50,54,55,51],[52,56,57,53],[54,58,59,55],[56,60,61,57],[58,62,63,59],[60,64,65,61],[62,66,67,63],[64,68,69,65],[66,70,71,67],[68,72,73,69],[70,74,75,71],[72,76,77,73],[74,78,79,75],[76,80,81,77],[78,82,83,79],[80,84,85,81],[82,86,87,83],[84,88,89,85],[86,90,91,87],[88,92,93,89],[90,94,95,91],[92,96,97,93],[94,98,99,95],[96,100,101,97],[98,102,103,99],[100,104,105,101],[102,106,107,103],[104,108,109,105],[106,110,111,107],[108,112,113,109],[110,114,115,111],[112,116,117,113],[114,118,119,115],[116,120,121,117],[118,122,123,119],[120,124,125,121],[122,126,127,123],[124,128,129,125],[126,130,131,127],[128,132,133,129],[130,134,135,131],[132,136,137,133],[134,138,139,135],[136,140,141,137],[138,142,143,139],[140,144,145,141],[142,146,147,143],[144,148,149,145],[146,150,151,147],[148,152,153,149],[150,154,155,151],[152,156,157,153],[154,158,159,155],[156,160,161,157],[158,162,163,159],[160,164,165,161],[162,166,167,163],[164,168,169,165],[166,170,171,167],[168,172,173,169],[170,174,175,171],[172,176,177,173],[174,178,179,175],[176,180,181,177],[178,182,183,179],[180,184,185,181],[182,186,187,183],[184,188,189,185],[186,190,187],[188,191,189],[191,188,187,190],[188,184,183,187],[184,180,179,183],[180,176,175,179],[176,172,171,175],[172,168,167,171],[168,164,163,167],[164,160,159,163],[160,156,155,159],[156,152,151,155],[152,148,147,151],[148,144,143,147],[144,140,139,143],[140,136,135,139],[136,132,131,135],[132,128,127,131],[128,124,123,127],[124,120,119,123],[120,116,115,119],[116,112,111,115],[112,108,107,111],[108,104,103,107],[104,100,99,103],[100,96,95,99],[96,92,91,95],[92,88,87,91],[88,84,83,87],[84,80,79,83],[80,76,75,79],[76,72,71,75],[72,68,67,71],[68,64,63,67],[64,60,59,63],[60,56,55,59],[56,52,51,55],[52,48,47,51],[48,44,43,47],[44,40,39,43],[40,36,35,39],[36,32,31,35],[32,28,27,31],[28,24,23,27],[24,20,19,23],[20,16,15,19],[16,12,11,15],[12,8,7,11],[8,4,2,7],[4,3,0,2],[3,5,1,0],[5,9,6,1],[9,13,10,6],[13,17,14,10],[17,21,18,14],[21,25,22,18],[25,29,26,22],[29,33,30,26],[33,37,34,30],[37,41,38,34],[41,45,42,38],[45,49,46,42],[49,53,50,46],[53,57,54,50],[57,61,58,54],[61,65,62,58],[65,69,66,62],[69,73,70,66],[73,77,74,70],[77,81,78,74],[81,85,82,78],[85,89,86,82],[89,93,90,86],[93,97,94,90],[97,101,98,94],[101,105,102,98],[105,109,106,102],[109,113,110,106],[113,117,114,110],[117,121,118,114],[121,125,122,118],[125,129,126,122],[129,133,130,126],[133,137,134,130],[137,141,138,134],[141,145,142,138],[145,149,146,142],[149,153,150,146],[153,157,154,150],[157,161,158,154],[161,165,162,158],[165,169,166,162],[169,173,170,166],[173,177,174,170],[177,181,178,174],[181,185,182,178],[185,189,186,182],[189,191,190,186]]]}}</script>
+<script>
+const $=id=>document.getElementById(id),{counts,candidates,meshes}=JSON.parse($('data').textContent);
+const canvas=$('view'),ctx=canvas.getContext('2d'),colors={Wall:'#24758a',Floor:'#68c5af',Grid:'#6388aa',ModelLine:'#314e75',FamilyInstance:'#e78947',Extrusion:'#33898a',Ceiling:'#c9a854',FootPrintRoof:'#bf6761',Pipe:'#3d9d97',CableTray:'#6394c4',Duct:'#8a70ba',Conduit:'#8d694a'};
+$('stats').textContent=counts.matched_ids.toLocaleString()+' matched IDs  /  '+counts.drawn_objects+' drawn objects  /  Offline';
+let visible=[],selected=null,az=-.48,el=.62,zoom=1,center=[0,0,0],radius=1,drag=null,faces=[];
+const sorted=[...new Set(candidates.map(o=>o.category||o.kind))].sort();
+for(const k of sorted)$('category').add(new Option(k,k));
+for(const r of candidates.filter(x=>x.kind==='Level'))$('level').add(new Option(r.name||String(r.id),r.id));
+const names=r=>[r.family,r.type_name,r.name,r.mark].filter(Boolean).join(' · ');
+function box([a,b]){
+ let points=Array.from({length:8},(_,i)=>a.map((v,j)=>i&(1<<j)?b[j]:v));
+ return [points,[[0,1],[1,3],[3,2],[2,0],[4,5],[5,7],[7,6],[6,4],[0,4],[1,5],[2,6],[3,7]]]
+}
+function shape(r){
+ if(meshes[r.id])return meshes[r.id];
+ if(r.corners_mm){let [a,b]=r.corners_mm;return [[a,[b[0],b[1],a[2]],b,[a[0],a[1],b[2]]],[[0,1],[1,2],[2,3],[3,0]]]}
+ if($('boxes').checked&&r.bounds_3d_mm)return box(r.bounds_3d_mm);
+ return [[],[]]
+}
+function fit(){
+ let a=[Infinity,Infinity,Infinity],b=a.map(x=>-x);
+ for(const r of visible)for(const p of shape(r)[0])p.forEach((v,j)=>{a[j]=Math.min(a[j],v);b[j]=Math.max(b[j],v)});
+ center=a.map((v,i)=>isFinite(v)?(v+b[i])/2:0);radius=isFinite(a[0])?Math.max(1,Math.hypot(...a.map((v,i)=>b[i]-v))):1;zoom=1;draw()
+}
+function draw(){
+ let w=canvas.clientWidth,h=canvas.clientHeight,dpr=Math.min(devicePixelRatio,2);
+ canvas.width=w*dpr;canvas.height=h*dpr;ctx.scale(dpr,dpr);
+ const s=Math.min(w,h)*.97*zoom/radius,ca=Math.cos(az),sa=Math.sin(az),ce=Math.cos(el),se=Math.sin(el);
+ function project(p){let [x,y,z]=p.map((t,i)=>t-center[i]),t=x*sa+y*ca;
+ return [w/2+s*(x*ca-y*sa),h/2-s*(z*ce+t*se),z*se-t*ce]}
+ faces=[];
+ for(let r of visible){
+ let [verts,polys]=shape(r),pts=verts.map(project);
+ for(let poly of polys){
+ let q=poly.map(i=>pts[i]),depth=q.reduce((u,p)=>u+p[2],0)/q.length;
+ faces.push({q,r,depth:depth+(r.kind==='Opening'?radius:0),proxy:!meshes[r.id]&&!r.corners_mm})
+ }}
+ // Rasterize filled triangles with per-pixel depth. Keep linework separate.
+ const W=canvas.width,H=canvas.height,buffer=ctx.createImageData(W,H),pix=buffer.data;
+ const depth=new Float32Array(W*H).fill(-Infinity),hit=new Int32Array(W*H).fill(-1);
+ const palette={};
+ function triangle(a,b,c,shade,index){
+   const ax=a[0]*dpr,ay=a[1]*dpr,bx=b[0]*dpr,by=b[1]*dpr,cx=c[0]*dpr,cy=c[1]*dpr;
+   const det=(by-cy)*(ax-cx)+(cx-bx)*(ay-cy);
+   if(Math.abs(det)<.001)return;
+   const x0=Math.max(0,Math.floor(Math.min(ax,bx,cx))),x1=Math.min(W-1,Math.ceil(Math.max(ax,bx,cx)));
+   const y0=Math.max(0,Math.floor(Math.min(ay,by,cy))),y1=Math.min(H-1,Math.ceil(Math.max(ay,by,cy)));
+   const dx=((by-cy)*(a[2]-c[2])+(cy-ay)*(b[2]-c[2]))*dpr/(det*s);
+   const dy=((cx-bx)*(a[2]-c[2])+(ax-cx)*(b[2]-c[2]))*dpr/(det*s);
+   const light=.64+.36*Math.abs((.82+.26*dx+.5*dy)/Math.hypot(1,dx,dy));
+   const rgb=palette[shade]??=parseInt(shade.slice(1),16);
+   for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+     const u=((by-cy)*(x+.5-cx)+(cx-bx)*(y+.5-cy))/det;
+     const v=((cy-ay)*(x+.5-cx)+(ax-cx)*(y+.5-cy))/det;
+     if(u<0||v<0||u+v>1)continue;
+     const z=u*a[2]+v*b[2]+(1-u-v)*c[2],i=y*W+x;
+     if(z<=depth[i])continue;
+     depth[i]=z;hit[i]=index;
+     pix[4*i]=(rgb>>16)*light;pix[4*i+1]=((rgb>>8)&255)*light;pix[4*i+2]=(rgb&255)*light;pix[4*i+3]=255;
+   }
+ }
+ faces.forEach(({q,r},index)=>{
+    const shade=r.id===selected?.id?'#ffbf63':colors[r.kind]||'#7b9ba6';
+    for(let i=1;i<q.length-1;i++)triangle(q[0],q[i],q[i+1],shade,index)
+ });
+ ctx.putImageData(buffer,0,0);
+ canvas.pick=(x,y)=>faces[hit[Math.floor(y*dpr)*W+Math.floor(x*dpr)]];
+
+ for(let f of faces){
+ if(f.q.length>2)continue;
+ const {q,r,proxy}=f,active=r.id===selected?.id;
+ let path=new Path2D();path.moveTo(...q[0].slice(0,2));for(let p of q.slice(1))path.lineTo(p[0],p[1]);f.path=path;
+ ctx.setLineDash(proxy?[4,4]:[]);
+
+ ctx.strokeStyle=active?'#bd5511':r.kind==='Opening'?'#ff8b38':proxy?'#8099aa88':q.length===2?'#376994':'#12394a66';
+ ctx.lineWidth=active?2:r.kind==='Opening'?3:q.length===2?1.4:.6;ctx.stroke(path)
+ }
+ if(!faces.length){ctx.fillStyle='#426174';ctx.textAlign='center';ctx.fillText('No supported geometry in this selection',w/2,h/2)}
+}
+function select(r){
+ selected=r;const panel=$('props');panel.replaceChildren();
+ function add(tag,txt){let e=document.createElement(tag);e.textContent=txt;panel.append(e)}
+ function row(label,value){let div=document.createElement('div'),k=document.createElement('span'),v=document.createElement('strong');k.textContent=label;v.textContent=value;div.append(k,v);panel.append(div)}
+ if(r){
+ add('h2',r.kind+' '+r.id);
+ for(let [k,v] of Object.entries(r)){
+ if(['kind','id','local_extrusions','instance_parameters','type_parameters','outline_mm','holes_mm','basis_rows','parameter_keys','circles'].includes(k)||v==null)continue;
+ row(k.replaceAll('_',' '),Array.isArray(v)?v.join(', '):v)
+ }
+ for(let group of ['instance_parameters','type_parameters'])if(r[group]){
+ add('h2',group==='type_parameters'?'Type parameters':'Instance parameters');for(let p of r[group])row(p.name,p.value_mm!=null?p.value_mm+' mm':p.value)
+ }
+ } else add('p','Select an element to see its properties.');
+ for(let b of $('list').children)b.classList.toggle('active',b.dataset.id===String(r?.id));
+ draw()
+}
+function filter(){
+ let q=$('query').value.toLowerCase(),k=$('category').value,l=$('level').value;
+ visible=candidates.filter(r=>(!k||(r.category||r.kind)===k)&&(!l||String(r.level)===l||String(r.id)===l)&&(!q||JSON.stringify(r).toLowerCase().includes(q)));
+ $('count').textContent=visible.length+' element candidates';$('list').replaceChildren();
+ for(const r of visible){let b=document.createElement('button'),t=document.createElement('span'),n=document.createElement('small');b.dataset.id=r.id;t.textContent=r.kind+' '+names(r);n.textContent=r.id;b.append(t,n);b.onclick=()=>select(r);$('list').append(b)}
+ select(null);fit()
+}
+canvas.onpointerdown=e=>{drag=[e.offsetX,e.offsetY,az,el];canvas.setPointerCapture(e.pointerId)};
+canvas.onpointermove=e=>{if(!drag)return;az=drag[2]+(e.offsetX-drag[0])*.009;el=Math.max(-1.57,Math.min(1.57,drag[3]+(e.offsetY-drag[1])*.009));draw()};
+canvas.onpointerup=e=>{if(drag&&Math.hypot(drag[0]-e.offsetX,drag[1]-e.offsetY)<4){
+ ctx.save();ctx.resetTransform();ctx.lineWidth=8;
+ let f=faces.find(f=>f.path&&!f.proxy&&ctx.isPointInStroke(f.path,e.offsetX,e.offsetY))||canvas.pick(e.offsetX,e.offsetY)||faces.find(f=>f.path&&ctx.isPointInStroke(f.path,e.offsetX,e.offsetY));ctx.restore();select(f?.r)}drag=null};
+canvas.onpointercancel=()=>drag=null;
+canvas.onwheel=e=>{e.preventDefault();zoom=Math.max(.15,Math.min(30,zoom*Math.exp(-e.deltaY*.001)));draw()};
+$('query').oninput=filter;$('category').onchange=$('level').onchange=filter;$('boxes').onchange=fit;
+$('top').onclick=()=>{az=0;el=Math.PI/2;fit()};$('front').onclick=()=>{az=el=0;fit()};$('iso').onclick=()=>{az=-.48;el=.62;fit()};$('fit').onclick=fit;
+window.onresize=draw;filter();
+</script></html>

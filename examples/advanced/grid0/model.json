@@ -1,0 +1,147 @@
+{
+  "counts": {
+    "streams": 12,
+    "blocks": 17,
+    "records": 7296,
+    "table_ids": 2432,
+    "matched_ids": 2432,
+    "drawn_objects": 4
+  },
+  "candidates": [
+    {
+      "id": 1959,
+      "partition": 0,
+      "kind": "Level",
+      "elevation_mm": 0.0,
+      "name": "Level 1",
+      "category_id": -2000240,
+      "parameter_keys": [
+        -1007102
+      ],
+      "category": "Levels"
+    },
+    {
+      "id": 2797,
+      "partition": 0,
+      "kind": "Level",
+      "elevation_mm": 0.0,
+      "name": "Ground 0",
+      "category_id": -2000240,
+      "parameter_keys": [
+        -1008000,
+        -1007102
+      ],
+      "category": "Levels"
+    },
+    {
+      "id": 2798,
+      "partition": 0,
+      "kind": "Grid",
+      "name": "Axis 1",
+      "length_mm": 14000.0,
+      "start_mm": [
+        0.0,
+        -4000.0,
+        0.0
+      ],
+      "end_mm": [
+        0.0,
+        10000.0,
+        0.0
+      ],
+      "category_id": -2000220,
+      "parameter_keys": [
+        -1008000,
+        -1002052,
+        -1002051,
+        -1002050,
+        -1002008,
+        -1002000
+      ],
+      "category": "Grids"
+    },
+    {
+      "id": 2799,
+      "partition": 0,
+      "kind": "Grid",
+      "name": "Axis 2",
+      "length_mm": 14000.0,
+      "start_mm": [
+        3900.0,
+        -4000.0,
+        0.0
+      ],
+      "end_mm": [
+        3900.0,
+        10000.0,
+        0.0
+      ],
+      "category_id": -2000220,
+      "parameter_keys": [
+        -1002052,
+        -1002051,
+        -1002050,
+        -1002008,
+        -1002000
+      ],
+      "category": "Grids"
+    },
+    {
+      "id": 2800,
+      "partition": 0,
+      "kind": "Grid",
+      "name": "Axis 3",
+      "length_mm": 14000.0,
+      "start_mm": [
+        7800.0,
+        -4000.0,
+        0.0
+      ],
+      "end_mm": [
+        7800.0,
+        10000.0,
+        0.0
+      ],
+      "category_id": -2000220,
+      "parameter_keys": [
+        -1002052,
+        -1002051,
+        -1002050,
+        -1002008,
+        -1002000
+      ],
+      "category": "Grids"
+    },
+    {
+      "id": 2802,
+      "partition": 0,
+      "kind": "ModelLine",
+      "start_mm": [
+        -3200.0,
+        6750.0,
+        0.0
+      ],
+      "end_mm": [
+        6700.0,
+        7250.0,
+        0.0
+      ],
+      "length_mm": 9912.618,
+      "category_id": -2000051,
+      "parameter_keys": [],
+      "bounds_3d_mm": [
+        [
+          -3200.0,
+          6750.0,
+          0.0
+        ],
+        [
+          6700.0,
+          7250.0,
+          0.0
+        ]
+      ],
+      "category": "Lines"
+    }
+  ]
+}

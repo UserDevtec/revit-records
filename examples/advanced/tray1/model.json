@@ -1,0 +1,88 @@
+{
+  "counts": {
+    "streams": 12,
+    "blocks": 17,
+    "records": 7284,
+    "table_ids": 2428,
+    "matched_ids": 2428,
+    "drawn_objects": 1
+  },
+  "candidates": [
+    {
+      "id": 1959,
+      "partition": 0,
+      "kind": "Level",
+      "elevation_mm": 0.0,
+      "name": "Level 1",
+      "category_id": -2000240,
+      "parameter_keys": [
+        -1007102
+      ],
+      "category": "Levels"
+    },
+    {
+      "id": 2797,
+      "partition": 0,
+      "kind": "Level",
+      "elevation_mm": 0.0,
+      "name": "Ground 1",
+      "category_id": -2000240,
+      "parameter_keys": [
+        -1008000,
+        -1007102
+      ],
+      "category": "Levels"
+    },
+    {
+      "id": 2798,
+      "partition": 0,
+      "kind": "CableTray",
+      "type_id": 2363,
+      "level": 2797,
+      "mark": "tray-1",
+      "comments": "Example tray-1",
+      "start_mm": [
+        1020.0,
+        -1700.0,
+        2200.0
+      ],
+      "end_mm": [
+        8500.0,
+        5400.0,
+        2500.0
+      ],
+      "length_mm": 10317.48,
+      "width_mm": 304.8,
+      "height_mm": 76.2,
+      "category_id": -2008130,
+      "parameter_keys": [
+        -1140122,
+        -1140121,
+        -1114240,
+        -1114132,
+        -1114120,
+        -1010106,
+        -1004005,
+        -1002052,
+        -1002051,
+        -1002050,
+        -1002008,
+        -1002000,
+        -1001203
+      ],
+      "bounds_3d_mm": [
+        [
+          914.278,
+          -1811.297,
+          2161.916
+        ],
+        [
+          8605.722,
+          5511.297,
+          2538.084
+        ]
+      ],
+      "category": "Cable Trays"
+    }
+  ]
+}

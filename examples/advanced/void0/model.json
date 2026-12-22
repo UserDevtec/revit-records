@@ -1,0 +1,123 @@
+{
+  "counts": {
+    "streams": 12,
+    "blocks": 17,
+    "records": 7317,
+    "table_ids": 2439,
+    "matched_ids": 2439,
+    "drawn_objects": 1
+  },
+  "candidates": [
+    {
+      "id": 1959,
+      "partition": 0,
+      "kind": "Level",
+      "elevation_mm": 0.0,
+      "name": "Level 1",
+      "category_id": -2000240,
+      "parameter_keys": [
+        -1007102
+      ],
+      "category": "Levels"
+    },
+    {
+      "id": 2797,
+      "partition": 0,
+      "kind": "Level",
+      "elevation_mm": 0.0,
+      "name": "Ground 0",
+      "category_id": -2000240,
+      "parameter_keys": [
+        -1008000,
+        -1007102
+      ],
+      "category": "Levels"
+    },
+    {
+      "id": 2800,
+      "partition": 0,
+      "kind": "Floor",
+      "level": 2797,
+      "mark": "Perforated",
+      "comments": "Example Perforated",
+      "outline_mm": [
+        [
+          -1000.0,
+          300.0
+        ],
+        [
+          11000.0,
+          300.0
+        ],
+        [
+          11000.0,
+          7800.0
+        ],
+        [
+          -1000.0,
+          7800.0
+        ]
+      ],
+      "bounds_mm": [
+        12000.0,
+        7500.0
+      ],
+      "elevation_mm": 0.0,
+      "area_m2": 85.5165,
+      "perimeter_mm": 47560.0,
+      "holes_mm": [
+        [
+          [
+            500.0,
+            1500.0
+          ],
+          [
+            2330.0,
+            1500.0
+          ],
+          [
+            2330.0,
+            3950.0
+          ],
+          [
+            500.0,
+            3950.0
+          ]
+        ]
+      ],
+      "type_id": 2000,
+      "offset_mm": 0.0,
+      "thickness_mm": 300.0,
+      "top_mm": 0.0,
+      "structural": false,
+      "category_id": -2000032,
+      "parameter_keys": [
+        -1010106,
+        -1002052,
+        -1002051,
+        -1002050,
+        -1002008,
+        -1002000,
+        -1001954,
+        -1001598,
+        -1001561,
+        -1001203,
+        -1
+      ],
+      "bounds_3d_mm": [
+        [
+          -1000.0,
+          300.0,
+          -300.0
+        ],
+        [
+          11000.0,
+          7800.0,
+          0.0
+        ]
+      ],
+      "category": "Floors",
+      "type_name": "Floor 1"
+    }
+  ]
+}

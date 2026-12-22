@@ -1,0 +1,509 @@
+{
+  "arc0": {
+    "passed": {
+      "category": 2423,
+      "element": 3,
+      "name": 2,
+      "type": 1,
+      "level": 1,
+      "start": 1,
+      "end": 1,
+      "center": 1,
+      "radius_mm": 1,
+      "length_mm": 1,
+      "arc midpoint": 1,
+      "comments": 1,
+      "mark": 1,
+      "height_mm": 1,
+      "curved mesh extent": 1
+    },
+    "errors": []
+  },
+  "cut0": {
+    "passed": {
+      "category": 2424,
+      "element": 4,
+      "name": 2,
+      "type": 1,
+      "level": 2,
+      "start": 1,
+      "end": 1,
+      "radius_mm": 1,
+      "length_mm": 1,
+      "comments": 1,
+      "mark": 1,
+      "height_mm": 2,
+      "mesh extent": 1,
+      "corners": 1,
+      "host": 1
+    },
+    "errors": []
+  },
+  "void0": {
+    "passed": {
+      "category": 2434,
+      "element": 3,
+      "name": 2,
+      "type": 1,
+      "level": 1,
+      "area": 1,
+      "comments": 1,
+      "perimeter": 1,
+      "offset_mm": 1,
+      "thickness_mm": 1,
+      "mark": 1,
+      "mesh extent": 1
+    },
+    "errors": []
+  },
+  "grid0": {
+    "passed": {
+      "category": 2427,
+      "element": 6,
+      "name": 5,
+      "start": 4,
+      "end": 4,
+      "radius_mm": 4,
+      "length_mm": 4
+    },
+    "errors": []
+  },
+  "Insert": {
+    "passed": {
+      "category": 1828,
+      "element": 2,
+      "name": 1,
+      "end_offset_mm": 1,
+      "start_offset_mm": 1,
+      "mesh extent": 1,
+      "custom_Double": 3
+    },
+    "errors": []
+  },
+  "Carrier": {
+    "passed": {
+      "category": 1833,
+      "element": 3,
+      "name": 1,
+      "type": 1,
+      "origin": 1,
+      "parent": 1,
+      "children": 1,
+      "family": 1,
+      "type name": 1,
+      "comments": 1,
+      "mark": 1,
+      "mesh extent": 2,
+      "end_offset_mm": 1,
+      "start_offset_mm": 1,
+      "custom_Double": 3
+    },
+    "errors": []
+  },
+  "nested0": {
+    "passed": {
+      "category": 2465,
+      "element": 4,
+      "name": 2,
+      "type": 2,
+      "level": 2,
+      "origin": 2,
+      "parent": 2,
+      "children": 2,
+      "family": 2,
+      "type name": 2,
+      "comments": 1,
+      "mark": 1,
+      "mesh extent": 2
+    },
+    "errors": []
+  },
+  "combined1": {
+    "passed": {
+      "category": 2489,
+      "element": 12,
+      "name": 5,
+      "type": 5,
+      "level": 6,
+      "start": 6,
+      "end": 6,
+      "center": 1,
+      "radius_mm": 6,
+      "length_mm": 6,
+      "arc midpoint": 1,
+      "comments": 4,
+      "mark": 4,
+      "height_mm": 3,
+      "curved mesh extent": 1,
+      "mesh extent": 4,
+      "corners": 1,
+      "host": 1,
+      "area": 1,
+      "perimeter": 1,
+      "offset_mm": 1,
+      "thickness_mm": 1,
+      "origin": 2,
+      "parent": 2,
+      "children": 2,
+      "family": 2,
+      "type name": 2
+    },
+    "errors": []
+  },
+  "combined2": {
+    "passed": {
+      "category": 2489,
+      "element": 12,
+      "name": 5,
+      "type": 5,
+      "level": 6,
+      "start": 6,
+      "end": 6,
+      "center": 1,
+      "radius_mm": 6,
+      "length_mm": 6,
+      "arc midpoint": 1,
+      "comments": 4,
+      "mark": 4,
+      "height_mm": 3,
+      "curved mesh extent": 1,
+      "mesh extent": 4,
+      "corners": 1,
+      "host": 1,
+      "area": 1,
+      "perimeter": 1,
+      "offset_mm": 1,
+      "thickness_mm": 1,
+      "origin": 2,
+      "parent": 2,
+      "children": 2,
+      "family": 2,
+      "type name": 2
+    },
+    "errors": []
+  },
+  "ceiling0": {
+    "passed": {
+      "category": 2429,
+      "element": 3,
+      "name": 2,
+      "type": 1,
+      "level": 1,
+      "area": 1,
+      "comments": 1,
+      "offset_mm": 1,
+      "mark": 1,
+      "mesh extent": 1
+    },
+    "errors": []
+  },
+  "ceiling1": {
+    "passed": {
+      "category": 2429,
+      "element": 3,
+      "name": 2,
+      "type": 1,
+      "level": 1,
+      "area": 1,
+      "comments": 1,
+      "offset_mm": 1,
+      "mark": 1,
+      "mesh extent": 1
+    },
+    "errors": []
+  },
+  "roof0": {
+    "passed": {
+      "category": 2439,
+      "element": 3,
+      "name": 2,
+      "type": 1,
+      "level": 1,
+      "area": 1,
+      "comments": 1,
+      "offset_mm": 1,
+      "mark": 1,
+      "mesh extent": 1
+    },
+    "errors": []
+  },
+  "roof1": {
+    "passed": {
+      "category": 2439,
+      "element": 3,
+      "name": 2,
+      "type": 1,
+      "level": 1,
+      "area": 1,
+      "comments": 1,
+      "offset_mm": 1,
+      "mark": 1,
+      "mesh extent": 1
+    },
+    "errors": []
+  },
+  "pipe0": {
+    "passed": {
+      "category": 2426,
+      "element": 3,
+      "name": 2,
+      "type": 1,
+      "level": 1,
+      "start": 1,
+      "end": 1,
+      "radius_mm": 1,
+      "length_mm": 1,
+      "diameter_mm": 1,
+      "comments": 1,
+      "mark": 1
+    },
+    "errors": []
+  },
+  "pipe1": {
+    "passed": {
+      "category": 2426,
+      "element": 3,
+      "name": 2,
+      "type": 1,
+      "level": 1,
+      "start": 1,
+      "end": 1,
+      "radius_mm": 1,
+      "length_mm": 1,
+      "diameter_mm": 1,
+      "comments": 1,
+      "mark": 1
+    },
+    "errors": []
+  },
+  "duct0": {
+    "passed": {
+      "category": 2424,
+      "element": 3,
+      "name": 2,
+      "type": 1,
+      "level": 1,
+      "start": 1,
+      "end": 1,
+      "radius_mm": 1,
+      "length_mm": 1,
+      "height_mm": 1,
+      "width_mm": 1,
+      "comments": 1,
+      "mark": 1
+    },
+    "errors": []
+  },
+  "duct1": {
+    "passed": {
+      "category": 2424,
+      "element": 3,
+      "name": 2,
+      "type": 1,
+      "level": 1,
+      "start": 1,
+      "end": 1,
+      "radius_mm": 1,
+      "length_mm": 1,
+      "height_mm": 1,
+      "width_mm": 1,
+      "comments": 1,
+      "mark": 1
+    },
+    "errors": []
+  },
+  "tray0": {
+    "passed": {
+      "category": 2423,
+      "element": 3,
+      "name": 2,
+      "type": 1,
+      "level": 1,
+      "start": 1,
+      "end": 1,
+      "radius_mm": 1,
+      "length_mm": 1,
+      "width_mm": 1,
+      "height_mm": 1,
+      "comments": 1,
+      "mark": 1
+    },
+    "errors": []
+  },
+  "tray1": {
+    "passed": {
+      "category": 2423,
+      "element": 3,
+      "name": 2,
+      "type": 1,
+      "level": 1,
+      "start": 1,
+      "end": 1,
+      "radius_mm": 1,
+      "length_mm": 1,
+      "width_mm": 1,
+      "height_mm": 1,
+      "comments": 1,
+      "mark": 1
+    },
+    "errors": []
+  },
+  "conduit0": {
+    "passed": {
+      "category": 2424,
+      "element": 3,
+      "name": 2,
+      "type": 1,
+      "level": 1,
+      "start": 1,
+      "end": 1,
+      "radius_mm": 1,
+      "length_mm": 1,
+      "outside_diameter_mm": 1,
+      "comments": 1,
+      "mark": 1
+    },
+    "errors": []
+  },
+  "conduit1": {
+    "passed": {
+      "category": 2424,
+      "element": 3,
+      "name": 2,
+      "type": 1,
+      "level": 1,
+      "start": 1,
+      "end": 1,
+      "radius_mm": 1,
+      "length_mm": 1,
+      "outside_diameter_mm": 1,
+      "comments": 1,
+      "mark": 1
+    },
+    "errors": []
+  },
+  "circle0": {
+    "passed": {
+      "category": 2429,
+      "element": 3,
+      "name": 2,
+      "type": 1,
+      "level": 1,
+      "circular area within 0.02%": 1,
+      "comments": 1,
+      "perimeter": 1,
+      "offset_mm": 1,
+      "thickness_mm": 1,
+      "mark": 1,
+      "curved mesh extent": 1
+    },
+    "errors": []
+  },
+  "circle1": {
+    "passed": {
+      "category": 2432,
+      "element": 3,
+      "name": 2,
+      "type": 1,
+      "level": 1,
+      "circular area within 0.02%": 1,
+      "comments": 1,
+      "perimeter": 1,
+      "offset_mm": 1,
+      "thickness_mm": 1,
+      "mark": 1,
+      "curved mesh extent": 1
+    },
+    "errors": []
+  },
+  "equipment0": {
+    "passed": {
+      "category": 2481,
+      "element": 6,
+      "name": 2,
+      "custom_String": 4,
+      "type": 4,
+      "level": 4,
+      "origin": 4,
+      "parent": 4,
+      "children": 4,
+      "family": 4,
+      "type name": 4,
+      "comments": 4,
+      "mark": 4,
+      "curved mesh extent": 1,
+      "mesh extent": 3,
+      "custom_Double": 4
+    },
+    "errors": []
+  },
+  "equipment1": {
+    "passed": {
+      "category": 2481,
+      "element": 6,
+      "name": 2,
+      "custom_String": 4,
+      "type": 4,
+      "level": 4,
+      "origin": 4,
+      "parent": 4,
+      "children": 4,
+      "family": 4,
+      "type name": 4,
+      "comments": 4,
+      "mark": 4,
+      "curved mesh extent": 1,
+      "mesh extent": 3,
+      "custom_Double": 4
+    },
+    "errors": []
+  },
+  "Drum": {
+    "passed": {
+      "category": 1792,
+      "element": 2,
+      "name": 1,
+      "end_offset_mm": 1,
+      "start_offset_mm": 1,
+      "curved mesh extent": 1,
+      "custom_Double": 3
+    },
+    "errors": []
+  },
+  "Locker": {
+    "passed": {
+      "category": 1811,
+      "element": 2,
+      "name": 1,
+      "end_offset_mm": 1,
+      "start_offset_mm": 1,
+      "mesh extent": 1,
+      "custom_Double": 3
+    },
+    "errors": []
+  },
+  "Panel": {
+    "passed": {
+      "category": 1797,
+      "element": 2,
+      "name": 1,
+      "end_offset_mm": 1,
+      "start_offset_mm": 1,
+      "mesh extent": 1,
+      "custom_Double": 3
+    },
+    "errors": []
+  },
+  "Unit": {
+    "passed": {
+      "category": 1797,
+      "element": 2,
+      "name": 1,
+      "end_offset_mm": 1,
+      "start_offset_mm": 1,
+      "mesh extent": 1,
+      "custom_Double": 3
+    },
+    "errors": []
+  }
+}

@@ -3,7 +3,7 @@
 Numbers are little-endian. Offsets start at zero. These observations describe the tested files and may change with the model.
 
 1. Open the compound document with olefile. In large streams, retain the first 64,896 bytes of each 65,249-byte span. The intervening bytes have unknown meaning. Gzip checksums validate the reconstructed data in the tested files.
-2. Inflate Global/ElemTable. A two-byte tag and four-byte count precede 40-byte rows and a 24-byte tail. Each row begins with a signed 64-bit ID.
+2. Inflate Global/ElemTable. A two-byte tag and four-byte count precede 40-byte rows and a tail of 24 + 32 × N bytes, where N is the first uint32 of the tail. Each row begins with a signed 64-bit ID.
 3. Scan normalized Partitions streams for tag 0x0F28, four uint32 fields (flags, candidate record starts, L, candidate payload size), then a uint64 kind. Decode L minus 8 bytes of gzip. Check tag 0x0F21 and repeated L. Join adjacent blocks of the same kind before parsing records.
 4. Records have a signed 64-bit ID, four additional bytes for kinds 102 and 103, a uint32 payload length, the payload and a repeated length. ID -1 marks a terminator. Keep partition and group alongside each ID.
 
@@ -19,13 +19,19 @@ Offsets are relative to the payload. Tags below are raw bytes in file order. Geo
 
 ### Polygonal slabs
 
-Read a uint32 at end minus 142 and subtract eight for the candidate edge count. Starting at end minus 250, step backwards 84 bytes per edge. Each tested entry begins with an eight-byte index, marker 0x01080004 and eight doubles. These give a negative length, a near-zero value, the start XYZ and a reversed unit vector. Add the signed length times that vector to the start to get the next vertex. Check each index, vector, endpoint and loop closure. Compute horizontal area by the shoelace formula in millimetres. Bounds are spans in X and Y. The tested records contain one straight-edged outer ring. Holes, curved segments and sloped profiles remain unsupported.
+Read a uint32 at end minus 142 and subtract eight for the candidate edge count. Starting at end minus 250, step backwards 84 bytes per edge. Each tested entry begins with an eight-byte index, marker 0x01080004 and eight doubles. These give a negative length, a near-zero value, the start XYZ and a reversed unit vector. Add the signed length times that vector to the start to get the next vertex. Check each index, vector, endpoint and loop closure. Compute horizontal area by the shoelace formula in millimetres. Bounds are spans in X and Y. The tested records contain one straight-edged outer ring. The newer loop reader also recognizes multiple rings and paired semicircles. Sloped profiles remain unsupported.
 
 ### IDs and parameters
 
 In the two tested element classes the marker fd 02 01 00 00 00 precedes the element ID and level ID. The type ID starts at marker plus 150 for walls and plus 122 for floors. Type names are candidate UTF-16LE strings on type records tagged 5b 02 or 41 08. Text fields have an int64 parameter ID followed by a uint32 code unit count and UTF-16LE text. Mark uses -1001203 and Comments uses -1010106. Tested length values are doubles immediately **before** the signed ID, including -1001105 for wall height, -1001108 for base offset and -1001951 for floor offset. These are local patterns and may match unrelated bytes. Parameter values are cross-checked against the API on generated projects.
 
-Kind 101 and 103 payloads remain largely uninterpreted.
+## Common structures across the advanced examples
+
+- **101, e5 05**. At byte 2 read a uint32 count. Each 22-byte entry starts with an int64 key. At B = 6 + 22 × count read the signed category ID. When B + 60 contains ff ff 61 01 ff ff ff ff f1 05, six doubles at B + 70 give low and high XYZ.
+- **102, paths**. After 04 00 08 01 a line stores two parameters, an origin and a unit vector. Evaluate both endpoints as origin plus parameter times direction. For a wall arc the preceding int64 is one. Read two angles, two orthogonal unit vectors, radius and centre instead. See geometry.py for checks and closed profiles.
+- **102, c5 07**. After ff ff ff ff ca 07 read nine basis coefficients by row and a translation in feet. The geometry ID follows at marker + 102. The counted value slots start at +118. A symbol (e6 07) has slots following the counted name after ff ff ff ff e8 07. Join each slot to its definition (50 0c or 4f 0c) to select text, double, integer or ID. See parameters.py for variable fields.
+- **103, 9e 08**. The geometry ID selects a cache. Candidate face frames begin with 04 00 08 00. Edges starting with 04 82 08 00 or e4 82 08 00 reference two frames. Each point has two UV pairs. Project through both frames and require agreement within 0.05 mm. Join the paths, fill planar loops by even-odd strips and connect compatible cylindrical arcs. Separate connected components before applying the placement and rejecting incompatible bounds. The parent envelope can include nested geometry.
+- **Revisions**. When multiple partitions store one ID, prefer a unique save generation from Global/DocumentIncrementTable matching the element table row. Break ties by partition number. This heuristic is recorded in revisions.csv. Embedded family groups have separate ID scopes.
 
 ## Optional Ghidra inspection
 

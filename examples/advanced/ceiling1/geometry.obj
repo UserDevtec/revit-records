@@ -1,0 +1,7 @@
+# Offline geometry, millimetres, experimental. No bounding proxies.
+o Ceiling_2800
+v -900.0 1250.0 3230.0
+v 10400.0 1250.0 3230.0
+v 10400.0 7160.0 3230.0
+v -900.0 7160.0 3230.0
+f 1 2 3 4

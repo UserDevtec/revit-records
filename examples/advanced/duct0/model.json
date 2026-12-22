@@ -1,0 +1,103 @@
+{
+  "counts": {
+    "streams": 12,
+    "blocks": 17,
+    "records": 7287,
+    "table_ids": 2429,
+    "matched_ids": 2429,
+    "drawn_objects": 1
+  },
+  "candidates": [
+    {
+      "id": 1959,
+      "partition": 0,
+      "kind": "Level",
+      "elevation_mm": 0.0,
+      "name": "Level 1",
+      "category_id": -2000240,
+      "parameter_keys": [
+        -1007102
+      ],
+      "category": "Levels"
+    },
+    {
+      "id": 2797,
+      "partition": 0,
+      "kind": "Level",
+      "elevation_mm": 0.0,
+      "name": "Ground 0",
+      "category_id": -2000240,
+      "parameter_keys": [
+        -1008000,
+        -1007102
+      ],
+      "category": "Levels"
+    },
+    {
+      "id": 2798,
+      "partition": 0,
+      "kind": "Duct",
+      "type_id": 2356,
+      "level": 2797,
+      "mark": "duct-0",
+      "comments": "Example duct-0",
+      "start_mm": [
+        320.0,
+        -1700.0,
+        2200.0
+      ],
+      "end_mm": [
+        8500.0,
+        4300.0,
+        2200.0
+      ],
+      "length_mm": 10144.575,
+      "width_mm": 304.8,
+      "height_mm": 304.8,
+      "category_id": -2008000,
+      "parameter_keys": [
+        -1150468,
+        -1150435,
+        -1150434,
+        -1140324,
+        -1140255,
+        -1140240,
+        -1140239,
+        -1114240,
+        -1114132,
+        -1114129,
+        -1114128,
+        -1114127,
+        -1114124,
+        -1114121,
+        -1114120,
+        -1114116,
+        -1114108,
+        -1114107,
+        -1114102,
+        -1114101,
+        -1010106,
+        -1004005,
+        -1002052,
+        -1002051,
+        -1002050,
+        -1002008,
+        -1002000,
+        -1001203
+      ],
+      "bounds_3d_mm": [
+        [
+          229.863,
+          -1822.887,
+          2047.6
+        ],
+        [
+          8590.137,
+          4422.887,
+          2352.4
+        ]
+      ],
+      "category": "Ducts"
+    }
+  ]
+}

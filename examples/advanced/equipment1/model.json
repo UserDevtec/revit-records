@@ -1,0 +1,915 @@
+{
+  "counts": {
+    "streams": 12,
+    "blocks": 47,
+    "records": 16668,
+    "table_ids": 2554,
+    "matched_ids": 2554,
+    "drawn_objects": 4
+  },
+  "candidates": [
+    {
+      "id": 1959,
+      "partition": 0,
+      "kind": "Level",
+      "elevation_mm": 0.0,
+      "name": "Level 1",
+      "category_id": -2000240,
+      "parameter_keys": [
+        -1007102
+      ],
+      "category": "Levels"
+    },
+    {
+      "id": 2797,
+      "partition": 0,
+      "kind": "Level",
+      "elevation_mm": 0.0,
+      "name": "Ground 1",
+      "category_id": -2000240,
+      "parameter_keys": [
+        -1008000,
+        -1007102
+      ],
+      "category": "Levels"
+    },
+    {
+      "id": 3608,
+      "partition": 0,
+      "kind": "FamilyInstance",
+      "level": 2797,
+      "mark": "Drum-1",
+      "comments": "Example Drum-1",
+      "origin_mm": [
+        1200.0,
+        2130.0,
+        0.0
+      ],
+      "basis_rows": [
+        [
+          0.8869949227792843,
+          -0.46177917554148296,
+          0.0
+        ],
+        [
+          0.46177917554148296,
+          0.8869949227792843,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "children": [],
+      "geometry_id": 3593,
+      "instance_parameters": [
+        {
+          "id": 3592,
+          "name": "Service code",
+          "storage": "String",
+          "group": "autodesk.parameter.group:identityData-1.0.0",
+          "value": "Unit 11"
+        }
+      ],
+      "type_id": 3593,
+      "type_parameters": [
+        {
+          "id": 3591,
+          "name": "Test span",
+          "storage": "Double",
+          "group": "autodesk.parameter.group:dimensions-1.0.0",
+          "spec": "autodesk.spec.aec:length-2.0.1",
+          "value": 4.806430446194225,
+          "value_mm": 1465.0
+        },
+        {
+          "id": 3592,
+          "name": "Service code",
+          "storage": "String",
+          "group": "autodesk.parameter.group:identityData-1.0.0",
+          "value": "Item Drum"
+        }
+      ],
+      "family_id": 2798,
+      "family": "Drum",
+      "local_extrusions": [
+        {
+          "id": 3571,
+          "kind": "Extrusion",
+          "start_offset_mm": 0.0,
+          "end_offset_mm": 875.0,
+          "circles": [
+            {
+              "center_mm": [
+                0.0,
+                0.0,
+                0.0
+              ],
+              "radius_mm": 430.0
+            }
+          ],
+          "outline_mm": [
+            [
+              430.0,
+              0.0
+            ],
+            [
+              429.079,
+              28.123
+            ],
+            [
+              426.321,
+              56.126
+            ],
+            [
+              421.738,
+              83.889
+            ],
+            [
+              415.348,
+              111.292
+            ],
+            [
+              407.18,
+              138.219
+            ],
+            [
+              397.268,
+              164.554
+            ],
+            [
+              385.655,
+              190.184
+            ],
+            [
+              372.391,
+              215.0
+            ],
+            [
+              357.532,
+              238.895
+            ],
+            [
+              341.142,
+              261.767
+            ],
+            [
+              323.291,
+              283.519
+            ],
+            [
+              304.056,
+              304.056
+            ],
+            [
+              283.519,
+              323.291
+            ],
+            [
+              261.767,
+              341.142
+            ],
+            [
+              238.895,
+              357.532
+            ],
+            [
+              215.0,
+              372.391
+            ],
+            [
+              190.184,
+              385.655
+            ],
+            [
+              164.554,
+              397.268
+            ],
+            [
+              138.219,
+              407.18
+            ],
+            [
+              111.292,
+              415.348
+            ],
+            [
+              83.889,
+              421.738
+            ],
+            [
+              56.126,
+              426.321
+            ],
+            [
+              28.123,
+              429.079
+            ],
+            [
+              0.0,
+              430.0
+            ],
+            [
+              -28.123,
+              429.079
+            ],
+            [
+              -56.126,
+              426.321
+            ],
+            [
+              -83.889,
+              421.738
+            ],
+            [
+              -111.292,
+              415.348
+            ],
+            [
+              -138.219,
+              407.18
+            ],
+            [
+              -164.554,
+              397.268
+            ],
+            [
+              -190.184,
+              385.655
+            ],
+            [
+              -215.0,
+              372.391
+            ],
+            [
+              -238.895,
+              357.532
+            ],
+            [
+              -261.767,
+              341.142
+            ],
+            [
+              -283.519,
+              323.291
+            ],
+            [
+              -304.056,
+              304.056
+            ],
+            [
+              -323.291,
+              283.519
+            ],
+            [
+              -341.142,
+              261.767
+            ],
+            [
+              -357.532,
+              238.895
+            ],
+            [
+              -372.391,
+              215.0
+            ],
+            [
+              -385.655,
+              190.184
+            ],
+            [
+              -397.268,
+              164.554
+            ],
+            [
+              -407.18,
+              138.219
+            ],
+            [
+              -415.348,
+              111.292
+            ],
+            [
+              -421.738,
+              83.889
+            ],
+            [
+              -426.321,
+              56.126
+            ],
+            [
+              -429.079,
+              28.123
+            ],
+            [
+              -430.0,
+              0.0
+            ],
+            [
+              -429.079,
+              -28.123
+            ],
+            [
+              -426.321,
+              -56.126
+            ],
+            [
+              -421.738,
+              -83.889
+            ],
+            [
+              -415.348,
+              -111.292
+            ],
+            [
+              -407.18,
+              -138.219
+            ],
+            [
+              -397.268,
+              -164.554
+            ],
+            [
+              -385.655,
+              -190.184
+            ],
+            [
+              -372.391,
+              -215.0
+            ],
+            [
+              -357.532,
+              -238.895
+            ],
+            [
+              -341.142,
+              -261.767
+            ],
+            [
+              -323.291,
+              -283.519
+            ],
+            [
+              -304.056,
+              -304.056
+            ],
+            [
+              -283.519,
+              -323.291
+            ],
+            [
+              -261.767,
+              -341.142
+            ],
+            [
+              -238.895,
+              -357.532
+            ],
+            [
+              -215.0,
+              -372.391
+            ],
+            [
+              -190.184,
+              -385.655
+            ],
+            [
+              -164.554,
+              -397.268
+            ],
+            [
+              -138.219,
+              -407.18
+            ],
+            [
+              -111.292,
+              -415.348
+            ],
+            [
+              -83.889,
+              -421.738
+            ],
+            [
+              -56.126,
+              -426.321
+            ],
+            [
+              -28.123,
+              -429.079
+            ],
+            [
+              -0.0,
+              -430.0
+            ],
+            [
+              28.123,
+              -429.079
+            ],
+            [
+              56.126,
+              -426.321
+            ],
+            [
+              83.889,
+              -421.738
+            ],
+            [
+              111.292,
+              -415.348
+            ],
+            [
+              138.219,
+              -407.18
+            ],
+            [
+              164.554,
+              -397.268
+            ],
+            [
+              190.184,
+              -385.655
+            ],
+            [
+              215.0,
+              -372.391
+            ],
+            [
+              238.895,
+              -357.532
+            ],
+            [
+              261.767,
+              -341.142
+            ],
+            [
+              283.519,
+              -323.291
+            ],
+            [
+              304.056,
+              -304.056
+            ],
+            [
+              323.291,
+              -283.519
+            ],
+            [
+              341.142,
+              -261.767
+            ],
+            [
+              357.532,
+              -238.895
+            ],
+            [
+              372.391,
+              -215.0
+            ],
+            [
+              385.655,
+              -190.184
+            ],
+            [
+              397.268,
+              -164.554
+            ],
+            [
+              407.18,
+              -138.219
+            ],
+            [
+              415.348,
+              -111.292
+            ],
+            [
+              421.738,
+              -83.889
+            ],
+            [
+              426.321,
+              -56.126
+            ],
+            [
+              429.079,
+              -28.123
+            ]
+          ],
+          "holes_mm": [],
+          "bounds_mm": [
+            860.0,
+            860.0
+          ],
+          "area_m2": 0.58088,
+          "elevation_mm": 0.0,
+          "perimeter_mm": 2701.77
+        }
+      ],
+      "category_id": -2000080,
+      "parameter_keys": [
+        -1012806,
+        -1010106,
+        -1002052,
+        -1002051,
+        -1002050,
+        -1002008,
+        -1002000,
+        -1001384,
+        -1001363,
+        -1001352,
+        -1001203
+      ],
+      "bounds_3d_mm": [
+        [
+          620.705,
+          1551.33,
+          0.0
+        ],
+        [
+          1779.295,
+          2708.67,
+          875.0
+        ]
+      ],
+      "category": "Furniture",
+      "type_name": "Drum A",
+      "geometry_source": "cached surfaces"
+    },
+    {
+      "id": 4410,
+      "partition": 0,
+      "kind": "FamilyInstance",
+      "level": 2797,
+      "mark": "Locker-1",
+      "comments": "Example Locker-1",
+      "origin_mm": [
+        3560.351,
+        2109.358,
+        0.0
+      ],
+      "basis_rows": [
+        [
+          0.8869949227792843,
+          -0.46177917554148296,
+          0.0
+        ],
+        [
+          0.46177917554148296,
+          0.8869949227792843,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "children": [],
+      "geometry_id": 4395,
+      "instance_parameters": [
+        {
+          "id": 4394,
+          "name": "Service code",
+          "storage": "String",
+          "group": "autodesk.parameter.group:identityData-1.0.0",
+          "value": "Unit 12"
+        }
+      ],
+      "type_id": 4395,
+      "type_parameters": [
+        {
+          "id": 4393,
+          "name": "Test span",
+          "storage": "Double",
+          "group": "autodesk.parameter.group:dimensions-1.0.0",
+          "spec": "autodesk.spec.aec:length-2.0.1",
+          "value": 4.806430446194225,
+          "value_mm": 1465.0
+        },
+        {
+          "id": 4394,
+          "name": "Service code",
+          "storage": "String",
+          "group": "autodesk.parameter.group:identityData-1.0.0",
+          "value": "Item Locker"
+        }
+      ],
+      "family_id": 3609,
+      "family": "Locker",
+      "local_extrusions": [
+        {
+          "id": 4367,
+          "kind": "Extrusion",
+          "start_offset_mm": 0.0,
+          "end_offset_mm": 875.0,
+          "outline_mm": [
+            [
+              -230.0,
+              -170.0
+            ],
+            [
+              230.0,
+              -170.0
+            ],
+            [
+              230.0,
+              170.0
+            ],
+            [
+              -230.0,
+              170.0
+            ]
+          ],
+          "bounds_mm": [
+            460.0,
+            340.0
+          ],
+          "elevation_mm": 0.0,
+          "area_m2": 0.1564,
+          "perimeter_mm": 1600.0,
+          "rectangle_m2": 0.1564
+        }
+      ],
+      "category_id": -2001000,
+      "parameter_keys": [
+        -1012806,
+        -1010106,
+        -1002052,
+        -1002051,
+        -1002050,
+        -1002008,
+        -1002000,
+        -1001384,
+        -1001363,
+        -1001352,
+        -1001203
+      ],
+      "bounds_3d_mm": [
+        [
+          3122.35,
+          1390.002,
+          -0.0
+        ],
+        [
+          4276.215,
+          2488.59,
+          900.0
+        ]
+      ],
+      "category": "Casework",
+      "type_name": "Locker A",
+      "geometry_source": "cached surfaces"
+    },
+    {
+      "id": 5194,
+      "partition": 0,
+      "kind": "FamilyInstance",
+      "level": 2797,
+      "mark": "Panel-1",
+      "comments": "Example Panel-1",
+      "origin_mm": [
+        6000.0,
+        2130.0,
+        0.0
+      ],
+      "basis_rows": [
+        [
+          0.8869949227792843,
+          -0.46177917554148296,
+          0.0
+        ],
+        [
+          0.46177917554148296,
+          0.8869949227792843,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "children": [],
+      "geometry_id": 5179,
+      "instance_parameters": [
+        {
+          "id": 5178,
+          "name": "Service code",
+          "storage": "String",
+          "group": "autodesk.parameter.group:identityData-1.0.0",
+          "value": "Unit 13"
+        }
+      ],
+      "type_id": 5179,
+      "type_parameters": [
+        {
+          "id": 5177,
+          "name": "Test span",
+          "storage": "Double",
+          "group": "autodesk.parameter.group:dimensions-1.0.0",
+          "spec": "autodesk.spec.aec:length-2.0.1",
+          "value": 4.806430446194225,
+          "value_mm": 1465.0
+        },
+        {
+          "id": 5178,
+          "name": "Service code",
+          "storage": "String",
+          "group": "autodesk.parameter.group:identityData-1.0.0",
+          "value": "Item Panel"
+        }
+      ],
+      "family_id": 4411,
+      "family": "Panel",
+      "local_extrusions": [
+        {
+          "id": 5155,
+          "kind": "Extrusion",
+          "start_offset_mm": 0.0,
+          "end_offset_mm": 875.0,
+          "outline_mm": [
+            [
+              -230.0,
+              -170.0
+            ],
+            [
+              230.0,
+              -170.0
+            ],
+            [
+              230.0,
+              170.0
+            ],
+            [
+              -230.0,
+              170.0
+            ]
+          ],
+          "bounds_mm": [
+            460.0,
+            340.0
+          ],
+          "elevation_mm": 0.0,
+          "area_m2": 0.1564,
+          "perimeter_mm": 1600.0,
+          "rectangle_m2": 0.1564
+        }
+      ],
+      "category_id": -2001040,
+      "parameter_keys": [
+        -1012806,
+        -1010106,
+        -1002052,
+        -1002051,
+        -1002050,
+        -1002008,
+        -1002000,
+        -1001384,
+        -1001363,
+        -1001352,
+        -1001203
+      ],
+      "bounds_3d_mm": [
+        [
+          5717.489,
+          1873.002,
+          0.0
+        ],
+        [
+          6282.511,
+          2386.998,
+          875.0
+        ]
+      ],
+      "category": "Electrical Equipment",
+      "type_name": "Panel A",
+      "geometry_source": "cached surfaces"
+    },
+    {
+      "id": 5978,
+      "partition": 0,
+      "kind": "FamilyInstance",
+      "level": 2797,
+      "mark": "Unit-1",
+      "comments": "Example Unit-1",
+      "origin_mm": [
+        8400.0,
+        2130.0,
+        0.0
+      ],
+      "basis_rows": [
+        [
+          0.8869949227792843,
+          -0.46177917554148296,
+          0.0
+        ],
+        [
+          0.46177917554148296,
+          0.8869949227792843,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "children": [],
+      "geometry_id": 5963,
+      "instance_parameters": [
+        {
+          "id": 5962,
+          "name": "Service code",
+          "storage": "String",
+          "group": "autodesk.parameter.group:identityData-1.0.0",
+          "value": "Unit 14"
+        }
+      ],
+      "type_id": 5963,
+      "type_parameters": [
+        {
+          "id": 5961,
+          "name": "Test span",
+          "storage": "Double",
+          "group": "autodesk.parameter.group:dimensions-1.0.0",
+          "spec": "autodesk.spec.aec:length-2.0.1",
+          "value": 4.806430446194225,
+          "value_mm": 1465.0
+        },
+        {
+          "id": 5962,
+          "name": "Service code",
+          "storage": "String",
+          "group": "autodesk.parameter.group:identityData-1.0.0",
+          "value": "Item Unit"
+        }
+      ],
+      "family_id": 5195,
+      "family": "Unit",
+      "local_extrusions": [
+        {
+          "id": 5939,
+          "kind": "Extrusion",
+          "start_offset_mm": 0.0,
+          "end_offset_mm": 875.0,
+          "outline_mm": [
+            [
+              -230.0,
+              -170.0
+            ],
+            [
+              230.0,
+              -170.0
+            ],
+            [
+              230.0,
+              170.0
+            ],
+            [
+              -230.0,
+              170.0
+            ]
+          ],
+          "bounds_mm": [
+            460.0,
+            340.0
+          ],
+          "elevation_mm": 0.0,
+          "area_m2": 0.1564,
+          "perimeter_mm": 1600.0,
+          "rectangle_m2": 0.1564
+        }
+      ],
+      "category_id": -2001140,
+      "parameter_keys": [
+        -1012806,
+        -1010106,
+        -1002052,
+        -1002051,
+        -1002050,
+        -1002008,
+        -1002000,
+        -1001384,
+        -1001363,
+        -1001352,
+        -1001203
+      ],
+      "bounds_3d_mm": [
+        [
+          8117.489,
+          1873.002,
+          0.0
+        ],
+        [
+          8682.511,
+          2386.998,
+          875.0
+        ]
+      ],
+      "category": "Mechanical Equipment",
+      "type_name": "Unit A",
+      "geometry_source": "cached surfaces"
+    }
+  ]
+}

@@ -10,3 +10,4 @@ native/bin/
 native/obj/
 *.jsonl
 native/*.dll
+RevitRecords.spec

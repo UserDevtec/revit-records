@@ -71,6 +71,23 @@ public static class Extractor
         }
     }
 
+    static object? LocationOf(Element element)
+    {
+        if (element is Opening op && op.IsRectBoundary)
+            return new { host = op.Host?.Id.Value, corners = op.BoundaryRect.Cast<XYZ>().Select(Point).ToArray() };
+        if (element is FamilyInstance fi)
+            return new { origin = Point(fi.GetTransform().Origin), parent = fi.SuperComponent?.Id.Value,
+                         children = fi.GetSubComponentIds().Select(e => e.Value).ToArray(), family = fi.Symbol.Family.Name };
+        Curve? c = element is Grid g ? g.Curve : (element.Location as LocationCurve)?.Curve;
+        if (c != null && c.IsBound)
+            return new { start = Point(c.GetEndPoint(0)), end = Point(c.GetEndPoint(1)),
+                         mid = Point(c.Evaluate(0.5,true)), length_mm = c.Length * 304.8,
+                         center = c is Arc a ? Point(a.Center) : null,
+                         radius_mm = c is Arc arc ? (double?)(arc.Radius * 304.8) : null };
+        if (element.Location is LocationPoint pt) return new { origin = Point(pt.Point) };
+        return null;
+    }
+
     static object Describe(Element element, Options options)
     {
         var errors = new List<string>();
@@ -97,7 +114,11 @@ public static class Extractor
             }
             catch (Exception ex) { errors.Add("geometry " + ex.Message); }
         }
+        object? location = null;
+        try { location = LocationOf(element); }
+        catch (Exception ex) { errors.Add("location " + ex.Message); }
         return new {
+            location,
             id = element.Id.Value, uid = element.UniqueId, name = element.Name,
             category = element.Category?.Name, category_id = element.Category?.Id.Value,
             type_id = element.GetTypeId().Value, level_id = element.LevelId.Value,

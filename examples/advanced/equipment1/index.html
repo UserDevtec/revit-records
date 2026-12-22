@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Revit Records | Offline explorer</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#153342;background:#f2f5f6;font:14px/1.5 system-ui,sans-serif}
+header{background:#102e3c;color:white;padding:18px 26px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+h1,h2,p{margin:0}h1{font-size:20px;font-weight:550}h2{font-size:16px}header b{font-size:12px;letter-spacing:2px;color:#83dfcf}
+#stats{margin-left:auto;font-size:13px;color:#d4e4ea}
+main{padding:18px;display:grid;grid-template-columns: minmax(0,1fr) 345px;gap:16px}
+section,aside{border:1px solid #d6e0e3;border-radius:12px;background:white;overflow:hidden}
+nav{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:12px;border-bottom:1px solid #d6e0e3}
+button,input,select{font:inherit;color:inherit;background:white;border:1px solid #cad7dc;border-radius:6px;padding:7px 11px;cursor:pointer}
+button:hover,button:focus,button.active{background:#e1f3ef;border-color:#288576}
+canvas{display:block;width:100%;height:clamp(360px,65vh,900px);background-color:#f8fafb;background-image:radial-gradient(#d7e5e9 1px,transparent 1px);background-size:22px 22px;touch-action:none;cursor:grab}
+.caption{padding:13px 15px;color:#536975;font-size:13px;border-top:1px solid #d6e0e3}
+aside{padding:16px}input{width:100%;margin:12px 0;cursor:text}#list{max-height:28vh;overflow:auto}#list button{width:100%;text-align:left;margin-bottom:4px;display:flex;justify-content:space-between;gap:6px}
+#list span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#list small{color:#60757e}#props{max-height:36vh;overflow:auto;font-size:13px}
+#props div{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid #e8edef}
+#props span{color:#536975}#props strong{font-weight:550;text-align:right;overflow-wrap:anywhere;max-width:65%}
+#props h2{margin:14px 0 6px}label{cursor:pointer;display:flex;align-items:center;gap:6px}label input{margin:0;width:auto}
+footer{padding:0 22px 20px;font-size:12px;color:#536975}
+@media(max-width:850px){main{grid-template-columns:1fr;padding:8px}header{gap:8px;padding:12px}#stats{width:100%}canvas{height:45vh}#props{max-height:none}}
+</style>
+<header><b>REVIT RECORDS</b><h1>Model overview</h1><span id="stats"></span></header>
+<main><section><nav><button id="iso">3D</button><button id="top">Plan</button><button id="front">Front</button><button id="fit">Fit</button>
+<select aria-label="Filter by category" id="category"><option value="">All categories</option></select>
+<select aria-label="Filter by level" id="level"><option value="">All levels</option></select>
+<label><input id="boxes" type="checkbox" checked>Missing geometry bounds</label></nav>
+<canvas id="view" aria-label="Interactive geometry"></canvas>
+<p class="caption">Drag to orbit · Scroll to zoom · Click to inspect · Dashed boxes show bounds only. Orange frames mark openings.</p></section>
+<aside><h2 id="count"></h2><input placeholder="Find an ID, family or parameter" aria-label="Search elements" id="query"><div id="list"></div><div id="props"></div></aside></main>
+<footer>Experimental offline reconstruction · Dimensions in millimetres · Internal records can include inactive elements. Check quantities and geometry before use.</footer>
+<script id="data" type="application/json">{"counts":{"streams":12,"blocks":47,"records":16668,"table_ids":2554,"matched_ids":2554,"drawn_objects":4},"candidates":[{"id":1959,"partition":0,"kind":"Level","elevation_mm":0.0,"name":"Level 1","category_id":-2000240,"parameter_keys":[-1007102],"category":"Levels"},{"id":2797,"partition":0,"kind":"Level","elevation_mm":0.0,"name":"Ground 1","category_id":-2000240,"parameter_keys":[-1008000,-1007102],"category":"Levels"},{"id":3608,"partition":0,"kind":"FamilyInstance","level":2797,"mark":"Drum-1","comments":"Example Drum-1","origin_mm":[1200.0,2130.0,0.0],"basis_rows":[[0.8869949227792843,-0.46177917554148296,0.0],[0.46177917554148296,0.8869949227792843,0.0],[0.0,0.0,1.0]],"children":[],"geometry_id":3593,"instance_parameters":[{"id":3592,"name":"Service code","storage":"String","group":"autodesk.parameter.group:identityData-1.0.0","value":"Unit 11"}],"type_id":3593,"type_parameters":[{"id":3591,"name":"Test span","storage":"Double","group":"autodesk.parameter.group:dimensions-1.0.0","spec":"autodesk.spec.aec:length-2.0.1","value":4.806430446194225,"value_mm":1465.0},{"id":3592,"name":"Service code","storage":"String","group":"autodesk.parameter.group:identityData-1.0.0","value":"Item Drum"}],"family_id":2798,"family":"Drum","local_extrusions":[{"id":3571,"kind":"Extrusion","start_offset_mm":0.0,"end_offset_mm":875.0,"circles":[{"center_mm":[0.0,0.0,0.0],"radius_mm":430.0}],"outline_mm":[[430.0,0.0],[429.079,28.123],[426.321,56.126],[421.738,83.889],[415.348,111.292],[407.18,138.219],[397.268,164.554],[385.655,190.184],[372.391,215.0],[357.532,238.895],[341.142,261.767],[323.291,283.519],[304.056,304.056],[283.519,323.291],[261.767,341.142],[238.895,357.532],[215.0,372.391],[190.184,385.655],[164.554,397.268],[138.219,407.18],[111.292,415.348],[83.889,421.738],[56.126,426.321],[28.123,429.079],[0.0,430.0],[-28.123,429.079],[-56.126,426.321],[-83.889,421.738],[-111.292,415.348],[-138.219,407.18],[-164.554,397.268],[-190.184,385.655],[-215.0,372.391],[-238.895,357.532],[-261.767,341.142],[-283.519,323.291],[-304.056,304.056],[-323.291,283.519],[-341.142,261.767],[-357.532,238.895],[-372.391,215.0],[-385.655,190.184],[-397.268,164.554],[-407.18,138.219],[-415.348,111.292],[-421.738,83.889],[-426.321,56.126],[-429.079,28.123],[-430.0,0.0],[-429.079,-28.123],[-426.321,-56.126],[-421.738,-83.889],[-415.348,-111.292],[-407.18,-138.219],[-397.268,-164.554],[-385.655,-190.184],[-372.391,-215.0],[-357.532,-238.895],[-341.142,-261.767],[-323.291,-283.519],[-304.056,-304.056],[-283.519,-323.291],[-261.767,-341.142],[-238.895,-357.532],[-215.0,-372.391],[-190.184,-385.655],[-164.554,-397.268],[-138.219,-407.18],[-111.292,-415.348],[-83.889,-421.738],[-56.126,-426.321],[-28.123,-429.079],[-0.0,-430.0],[28.123,-429.079],[56.126,-426.321],[83.889,-421.738],[111.292,-415.348],[138.219,-407.18],[164.554,-397.268],[190.184,-385.655],[215.0,-372.391],[238.895,-357.532],[261.767,-341.142],[283.519,-323.291],[304.056,-304.056],[323.291,-283.519],[341.142,-261.767],[357.532,-238.895],[372.391,-215.0],[385.655,-190.184],[397.268,-164.554],[407.18,-138.219],[415.348,-111.292],[421.738,-83.889],[426.321,-56.126],[429.079,-28.123]],"holes_mm":[],"bounds_mm":[860.0,860.0],"area_m2":0.58088,"elevation_mm":0.0,"perimeter_mm":2701.77}],"category_id":-2000080,"parameter_keys":[-1012806,-1010106,-1002052,-1002051,-1002050,-1002008,-1002000,-1001384,-1001363,-1001352,-1001203],"bounds_3d_mm":[[620.705,1551.33,0.0],[1779.295,2708.67,875.0]],"category":"Furniture","type_name":"Drum A","geometry_source":"cached surfaces"},{"id":4410,"partition":0,"kind":"FamilyInstance","level":2797,"mark":"Locker-1","comments":"Example Locker-1","origin_mm":[3560.351,2109.358,0.0],"basis_rows":[[0.8869949227792843,-0.46177917554148296,0.0],[0.46177917554148296,0.8869949227792843,0.0],[0.0,0.0,1.0]],"children":[],"geometry_id":4395,"instance_parameters":[{"id":4394,"name":"Service code","storage":"String","group":"autodesk.parameter.group:identityData-1.0.0","value":"Unit 12"}],"type_id":4395,"type_parameters":[{"id":4393,"name":"Test span","storage":"Double","group":"autodesk.parameter.group:dimensions-1.0.0","spec":"autodesk.spec.aec:length-2.0.1","value":4.806430446194225,"value_mm":1465.0},{"id":4394,"name":"Service code","storage":"String","group":"autodesk.parameter.group:identityData-1.0.0","value":"Item Locker"}],"family_id":3609,"family":"Locker","local_extrusions":[{"id":4367,"kind":"Extrusion","start_offset_mm":0.0,"end_offset_mm":875.0,"outline_mm":[[-230.0,-170.0],[230.0,-170.0],[230.0,170.0],[-230.0,170.0]],"bounds_mm":[460.0,340.0],"elevation_mm":0.0,"area_m2":0.1564,"perimeter_mm":1600.0,"rectangle_m2":0.1564}],"category_id":-2001000,"parameter_keys":[-1012806,-1010106,-1002052,-1002051,-1002050,-1002008,-1002000,-1001384,-1001363,-1001352,-1001203],"bounds_3d_mm":[[3122.35,1390.002,-0.0],[4276.215,2488.59,900.0]],"category":"Casework","type_name":"Locker A","geometry_source":"cached surfaces"},{"id":5194,"partition":0,"kind":"FamilyInstance","level":2797,"mark":"Panel-1","comments":"Example Panel-1","origin_mm":[6000.0,2130.0,0.0],"basis_rows":[[0.8869949227792843,-0.46177917554148296,0.0],[0.46177917554148296,0.8869949227792843,0.0],[0.0,0.0,1.0]],"children":[],"geometry_id":5179,"instance_parameters":[{"id":5178,"name":"Service code","storage":"String","group":"autodesk.parameter.group:identityData-1.0.0","value":"Unit 13"}],"type_id":5179,"type_parameters":[{"id":5177,"name":"Test span","storage":"Double","group":"autodesk.parameter.group:dimensions-1.0.0","spec":"autodesk.spec.aec:length-2.0.1","value":4.806430446194225,"value_mm":1465.0},{"id":5178,"name":"Service code","storage":"String","group":"autodesk.parameter.group:identityData-1.0.0","value":"Item Panel"}],"family_id":4411,"family":"Panel","local_extrusions":[{"id":5155,"kind":"Extrusion","start_offset_mm":0.0,"end_offset_mm":875.0,"outline_mm":[[-230.0,-170.0],[230.0,-170.0],[230.0,170.0],[-230.0,170.0]],"bounds_mm":[460.0,340.0],"elevation_mm":0.0,"area_m2":0.1564,"perimeter_mm":1600.0,"rectangle_m2":0.1564}],"category_id":-2001040,"parameter_keys":[-1012806,-1010106,-1002052,-1002051,-1002050,-1002008,-1002000,-1001384,-1001363,-1001352,-1001203],"bounds_3d_mm":[[5717.489,1873.002,0.0],[6282.511,2386.998,875.0]],"category":"Electrical Equipment","type_name":"Panel A","geometry_source":"cached surfaces"},{"id":5978,"partition":0,"kind":"FamilyInstance","level":2797,"mark":"Unit-1","comments":"Example Unit-1","origin_mm":[8400.0,2130.0,0.0],"basis_rows":[[0.8869949227792843,-0.46177917554148296,0.0],[0.46177917554148296,0.8869949227792843,0.0],[0.0,0.0,1.0]],"children":[],"geometry_id":5963,"instance_parameters":[{"id":5962,"name":"Service code","storage":"String","group":"autodesk.parameter.group:identityData-1.0.0","value":"Unit 14"}],"type_id":5963,"type_parameters":[{"id":5961,"name":"Test span","storage":"Double","group":"autodesk.parameter.group:dimensions-1.0.0","spec":"autodesk.spec.aec:length-2.0.1","value":4.806430446194225,"value_mm":1465.0},{"id":5962,"name":"Service code","storage":"String","group":"autodesk.parameter.group:identityData-1.0.0","value":"Item Unit"}],"family_id":5195,"family":"Unit","local_extrusions":[{"id":5939,"kind":"Extrusion","start_offset_mm":0.0,"end_offset_mm":875.0,"outline_mm":[[-230.0,-170.0],[230.0,-170.0],[230.0,170.0],[-230.0,170.0]],"bounds_mm":[460.0,340.0],"elevation_mm":0.0,"area_m2":0.1564,"perimeter_mm":1600.0,"rectangle_m2":0.1564}],"category_id":-2001140,"parameter_keys":[-1012806,-1010106,-1002052,-1002051,-1002050,-1002008,-1002000,-1001384,-1001363,-1001352,-1001203],"bounds_3d_mm":[[8117.489,1873.002,0.0],[8682.511,2386.998,875.0]],"category":"Mechanical Equipment","type_name":"Unit A","geometry_source":"cached surfaces"}],"meshes":{"3608":[[[1581.4078,2328.565,875.0],[1543.5232,2388.6345,875.0],[1543.5232,2388.6345,0.0],[1581.4078,2328.565,0.0],[1496.2681,2441.6492,875.0],[1496.2681,2441.6492,0.0],[1440.9316,2486.1628,875.0],[1440.9316,2486.1628,0.0],[1379.0232,2520.9613,875.0],[1379.0232,2520.9613,0.0],[1312.2314,2545.0953,875.0],[1312.2314,2545.0953,0.0],[1242.3783,2557.9066,875.0],[1242.3783,2557.9066,0.0],[1171.3692,2559.0458,875.0],[1171.3692,2559.0458,0.0],[1101.1411,2548.4817,875.0],[1101.1411,2548.4817,0.0],[1033.6096,2526.5025,875.0],[1033.6096,2526.5025,0.0],[970.6167,2493.7077,875.0],[970.6167,2493.7077,0.0],[913.8809,2450.992,875.0],[913.8809,2450.992,0.0],[864.9497,2399.5204,875.0],[864.9497,2399.5204,0.0],[825.1577,2340.6971,875.0],[825.1577,2340.6971,0.0],[795.5905,2276.1264,875.0],[795.5905,2276.1264,0.0],[777.0545,2207.5698,875.0],[777.0545,2207.5698,0.0],[770.0553,2136.8973,875.0],[770.0553,2136.8973,0.0],[774.7839,2066.0367,875.0],[774.7839,2066.0367,0.0],[791.1114,1996.9208,875.0],[791.1114,1996.9208,0.0],[818.5922,1931.435,875.0],[818.5922,1931.435,0.0],[856.4768,1871.3655,875.0],[856.4768,1871.3655,0.0],[903.7319,1818.3508,875.0],[903.7319,1818.3508,0.0],[959.0684,1773.8372,875.0],[959.0684,1773.8372,0.0],[1020.9768,1739.0387,875.0],[1020.9768,1739.0387,0.0],[1087.7686,1714.9047,875.0],[1087.7686,1714.9047,0.0],[1157.6217,1702.0934,875.0],[1157.6217,1702.0934,0.0],[1228.6308,1700.9542,875.0],[1228.6308,1700.9542,0.0],[1298.8589,1711.5183,875.0],[1298.8589,1711.5183,0.0],[1366.3904,1733.4975,875.0],[1366.3904,1733.4975,0.0],[1429.3833,1766.2923,875.0],[1429.3833,1766.2923,0.0],[1486.1191,1809.008,875.0],[1486.1191,1809.008,0.0],[1535.0503,1860.4796,875.0],[1535.0503,1860.4796,0.0],[1574.8423,1919.3029,875.0],[1574.8423,1919.3029,0.0],[1604.4095,1983.8736,875.0],[1604.4095,1983.8736,0.0],[1622.9455,2052.4302,875.0],[1622.9455,2052.4302,0.0],[1629.9447,2123.1027,875.0],[1629.9447,2123.1027,0.0],[1625.2161,2193.9633,875.0],[1625.2161,2193.9633,0.0],[1608.8886,2263.0792,875.0],[1608.8886,2263.0792,0.0]],[[0,1,2,3],[1,4,5,2],[4,6,7,5],[6,8,9,7],[8,10,11,9],[10,12,13,11],[12,14,15,13],[14,16,17,15],[16,18,19,17],[18,20,21,19],[20,22,23,21],[22,24,25,23],[24,26,27,25],[26,28,29,27],[28,30,31,29],[30,32,33,31],[32,34,35,33],[34,36,37,35],[36,38,39,37],[38,40,41,39],[40,42,43,41],[42,44,45,43],[44,46,47,45],[46,48,49,47],[48,50,51,49],[50,52,53,51],[52,54,55,53],[54,56,57,55],[56,58,59,57],[58,60,61,59],[60,62,63,61],[62,64,65,63],[64,66,67,65],[66,68,69,67],[68,70,71,69],[70,72,73,71],[72,74,75,73],[74,0,3,75]]],"4410":[[[3842.8623,2064.7781,875.0],[3685.8574,2366.3563,875.0],[3277.8397,2153.9379,875.0],[3434.8446,1852.3597,875.0],[3434.8446,1852.3597,0.0],[3842.8623,2064.7781,0.0],[3277.8397,2153.9379,0.0],[3685.8574,2366.3563,0.0]],[[0,1,2,3],[3,4,5,0],[2,6,4,3],[1,7,6,2],[0,5,7,1],[7,5,4,6]]],"5194":[[[6282.5113,2085.4201,875.0],[6125.5064,2386.9983,875.0],[5717.4887,2174.5799,875.0],[5874.4936,1873.0017,875.0],[5874.4936,1873.0017,0.0],[6282.5113,2085.4201,0.0],[5717.4887,2174.5799,0.0],[6125.5064,2386.9983,0.0]],[[0,1,2,3],[3,4,5,0],[2,6,4,3],[1,7,6,2],[0,5,7,1],[7,5,4,6]]],"5978":[[[8682.5113,2085.4201,875.0],[8525.5064,2386.9983,875.0],[8117.4887,2174.5799,875.0],[8274.4936,1873.0017,875.0],[8274.4936,1873.0017,0.0],[8682.5113,2085.4201,0.0],[8117.4887,2174.5799,0.0],[8525.5064,2386.9983,0.0]],[[0,1,2,3],[3,4,5,0],[2,6,4,3],[1,7,6,2],[0,5,7,1],[7,5,4,6]]]}}</script>
+<script>
+const $=id=>document.getElementById(id),{counts,candidates,meshes}=JSON.parse($('data').textContent);
+const canvas=$('view'),ctx=canvas.getContext('2d'),colors={Wall:'#24758a',Floor:'#68c5af',Grid:'#6388aa',ModelLine:'#314e75',FamilyInstance:'#e78947',Extrusion:'#33898a',Ceiling:'#c9a854',FootPrintRoof:'#bf6761',Pipe:'#3d9d97',CableTray:'#6394c4',Duct:'#8a70ba',Conduit:'#8d694a'};
+$('stats').textContent=counts.matched_ids.toLocaleString()+' matched IDs  /  '+counts.drawn_objects+' drawn objects  /  Offline';
+let visible=[],selected=null,az=-.48,el=.62,zoom=1,center=[0,0,0],radius=1,drag=null,faces=[];
+const sorted=[...new Set(candidates.map(o=>o.category||o.kind))].sort();
+for(const k of sorted)$('category').add(new Option(k,k));
+for(const r of candidates.filter(x=>x.kind==='Level'))$('level').add(new Option(r.name||String(r.id),r.id));
+const names=r=>[r.family,r.type_name,r.name,r.mark].filter(Boolean).join(' · ');
+function box([a,b]){
+ let points=Array.from({length:8},(_,i)=>a.map((v,j)=>i&(1<<j)?b[j]:v));
+ return [points,[[0,1],[1,3],[3,2],[2,0],[4,5],[5,7],[7,6],[6,4],[0,4],[1,5],[2,6],[3,7]]]
+}
+function shape(r){
+ if(meshes[r.id])return meshes[r.id];
+ if(r.corners_mm){let [a,b]=r.corners_mm;return [[a,[b[0],b[1],a[2]],b,[a[0],a[1],b[2]]],[[0,1],[1,2],[2,3],[3,0]]]}
+ if($('boxes').checked&&r.bounds_3d_mm)return box(r.bounds_3d_mm);
+ return [[],[]]
+}
+function fit(){
+ let a=[Infinity,Infinity,Infinity],b=a.map(x=>-x);
+ for(const r of visible)for(const p of shape(r)[0])p.forEach((v,j)=>{a[j]=Math.min(a[j],v);b[j]=Math.max(b[j],v)});
+ center=a.map((v,i)=>isFinite(v)?(v+b[i])/2:0);radius=isFinite(a[0])?Math.max(1,Math.hypot(...a.map((v,i)=>b[i]-v))):1;zoom=1;draw()
+}
+function draw(){
+ let w=canvas.clientWidth,h=canvas.clientHeight,dpr=Math.min(devicePixelRatio,2);
+ canvas.width=w*dpr;canvas.height=h*dpr;ctx.scale(dpr,dpr);
+ const s=Math.min(w,h)*.97*zoom/radius,ca=Math.cos(az),sa=Math.sin(az),ce=Math.cos(el),se=Math.sin(el);
+ function project(p){let [x,y,z]=p.map((t,i)=>t-center[i]),t=x*sa+y*ca;
+ return [w/2+s*(x*ca-y*sa),h/2-s*(z*ce+t*se),z*se-t*ce]}
+ faces=[];
+ for(let r of visible){
+ let [verts,polys]=shape(r),pts=verts.map(project);
+ for(let poly of polys){
+ let q=poly.map(i=>pts[i]),depth=q.reduce((u,p)=>u+p[2],0)/q.length;
+ faces.push({q,r,depth:depth+(r.kind==='Opening'?radius:0),proxy:!meshes[r.id]&&!r.corners_mm})
+ }}
+ // Rasterize filled triangles with per-pixel depth. Keep linework separate.
+ const W=canvas.width,H=canvas.height,buffer=ctx.createImageData(W,H),pix=buffer.data;
+ const depth=new Float32Array(W*H).fill(-Infinity),hit=new Int32Array(W*H).fill(-1);
+ const palette={};
+ function triangle(a,b,c,shade,index){
+   const ax=a[0]*dpr,ay=a[1]*dpr,bx=b[0]*dpr,by=b[1]*dpr,cx=c[0]*dpr,cy=c[1]*dpr;
+   const det=(by-cy)*(ax-cx)+(cx-bx)*(ay-cy);
+   if(Math.abs(det)<.001)return;
+   const x0=Math.max(0,Math.floor(Math.min(ax,bx,cx))),x1=Math.min(W-1,Math.ceil(Math.max(ax,bx,cx)));
+   const y0=Math.max(0,Math.floor(Math.min(ay,by,cy))),y1=Math.min(H-1,Math.ceil(Math.max(ay,by,cy)));
+   const dx=((by-cy)*(a[2]-c[2])+(cy-ay)*(b[2]-c[2]))*dpr/(det*s);
+   const dy=((cx-bx)*(a[2]-c[2])+(ax-cx)*(b[2]-c[2]))*dpr/(det*s);
+   const light=.64+.36*Math.abs((.82+.26*dx+.5*dy)/Math.hypot(1,dx,dy));
+   const rgb=palette[shade]??=parseInt(shade.slice(1),16);
+   for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+     const u=((by-cy)*(x+.5-cx)+(cx-bx)*(y+.5-cy))/det;
+     const v=((cy-ay)*(x+.5-cx)+(ax-cx)*(y+.5-cy))/det;
+     if(u<0||v<0||u+v>1)continue;
+     const z=u*a[2]+v*b[2]+(1-u-v)*c[2],i=y*W+x;
+     if(z<=depth[i])continue;
+     depth[i]=z;hit[i]=index;
+     pix[4*i]=(rgb>>16)*light;pix[4*i+1]=((rgb>>8)&255)*light;pix[4*i+2]=(rgb&255)*light;pix[4*i+3]=255;
+   }
+ }
+ faces.forEach(({q,r},index)=>{
+    const shade=r.id===selected?.id?'#ffbf63':colors[r.kind]||'#7b9ba6';
+    for(let i=1;i<q.length-1;i++)triangle(q[0],q[i],q[i+1],shade,index)
+ });
+ ctx.putImageData(buffer,0,0);
+ canvas.pick=(x,y)=>faces[hit[Math.floor(y*dpr)*W+Math.floor(x*dpr)]];
+
+ for(let f of faces){
+ if(f.q.length>2)continue;
+ const {q,r,proxy}=f,active=r.id===selected?.id;
+ let path=new Path2D();path.moveTo(...q[0].slice(0,2));for(let p of q.slice(1))path.lineTo(p[0],p[1]);f.path=path;
+ ctx.setLineDash(proxy?[4,4]:[]);
+
+ ctx.strokeStyle=active?'#bd5511':r.kind==='Opening'?'#ff8b38':proxy?'#8099aa88':q.length===2?'#376994':'#12394a66';
+ ctx.lineWidth=active?2:r.kind==='Opening'?3:q.length===2?1.4:.6;ctx.stroke(path)
+ }
+ if(!faces.length){ctx.fillStyle='#426174';ctx.textAlign='center';ctx.fillText('No supported geometry in this selection',w/2,h/2)}
+}
+function select(r){
+ selected=r;const panel=$('props');panel.replaceChildren();
+ function add(tag,txt){let e=document.createElement(tag);e.textContent=txt;panel.append(e)}
+ function row(label,value){let div=document.createElement('div'),k=document.createElement('span'),v=document.createElement('strong');k.textContent=label;v.textContent=value;div.append(k,v);panel.append(div)}
+ if(r){
+ add('h2',r.kind+' '+r.id);
+ for(let [k,v] of Object.entries(r)){
+ if(['kind','id','local_extrusions','instance_parameters','type_parameters','outline_mm','holes_mm','basis_rows','parameter_keys','circles'].includes(k)||v==null)continue;
+ row(k.replaceAll('_',' '),Array.isArray(v)?v.join(', '):v)
+ }
+ for(let group of ['instance_parameters','type_parameters'])if(r[group]){
+ add('h2',group==='type_parameters'?'Type parameters':'Instance parameters');for(let p of r[group])row(p.name,p.value_mm!=null?p.value_mm+' mm':p.value)
+ }
+ } else add('p','Select an element to see its properties.');
+ for(let b of $('list').children)b.classList.toggle('active',b.dataset.id===String(r?.id));
+ draw()
+}
+function filter(){
+ let q=$('query').value.toLowerCase(),k=$('category').value,l=$('level').value;
+ visible=candidates.filter(r=>(!k||(r.category||r.kind)===k)&&(!l||String(r.level)===l||String(r.id)===l)&&(!q||JSON.stringify(r).toLowerCase().includes(q)));
+ $('count').textContent=visible.length+' element candidates';$('list').replaceChildren();
+ for(const r of visible){let b=document.createElement('button'),t=document.createElement('span'),n=document.createElement('small');b.dataset.id=r.id;t.textContent=r.kind+' '+names(r);n.textContent=r.id;b.append(t,n);b.onclick=()=>select(r);$('list').append(b)}
+ select(null);fit()
+}
+canvas.onpointerdown=e=>{drag=[e.offsetX,e.offsetY,az,el];canvas.setPointerCapture(e.pointerId)};
+canvas.onpointermove=e=>{if(!drag)return;az=drag[2]+(e.offsetX-drag[0])*.009;el=Math.max(-1.57,Math.min(1.57,drag[3]+(e.offsetY-drag[1])*.009));draw()};
+canvas.onpointerup=e=>{if(drag&&Math.hypot(drag[0]-e.offsetX,drag[1]-e.offsetY)<4){
+ ctx.save();ctx.resetTransform();ctx.lineWidth=8;
+ let f=faces.find(f=>f.path&&!f.proxy&&ctx.isPointInStroke(f.path,e.offsetX,e.offsetY))||canvas.pick(e.offsetX,e.offsetY)||faces.find(f=>f.path&&ctx.isPointInStroke(f.path,e.offsetX,e.offsetY));ctx.restore();select(f?.r)}drag=null};
+canvas.onpointercancel=()=>drag=null;
+canvas.onwheel=e=>{e.preventDefault();zoom=Math.max(.15,Math.min(30,zoom*Math.exp(-e.deltaY*.001)));draw()};
+$('query').oninput=filter;$('category').onchange=$('level').onchange=filter;$('boxes').onchange=fit;
+$('top').onclick=()=>{az=0;el=Math.PI/2;fit()};$('front').onclick=()=>{az=el=0;fit()};$('iso').onclick=()=>{az=-.48;el=.62;fit()};$('fit').onclick=fit;
+window.onresize=draw;filter();
+</script></html>
