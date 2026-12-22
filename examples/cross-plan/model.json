@@ -1,0 +1,239 @@
+{
+  "counts": {
+    "streams": 12,
+    "blocks": 19,
+    "records": 7401,
+    "table_ids": 2467,
+    "matched_ids": 2467
+  },
+  "candidates": [
+    {
+      "id": 1959,
+      "partition": 0,
+      "kind": "Level",
+      "elevation_mm": 0.0
+    },
+    {
+      "id": 2797,
+      "partition": 0,
+      "kind": "Level",
+      "elevation_mm": 0.0
+    },
+    {
+      "id": 2798,
+      "partition": 0,
+      "kind": "Wall",
+      "level": 2797,
+      "length_mm": 4000.0,
+      "height_mm": 3400.0,
+      "start_mm": [
+        4000.0,
+        0.0,
+        0.0
+      ],
+      "end_mm": [
+        8000.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "id": 2799,
+      "partition": 0,
+      "kind": "Wall",
+      "level": 2797,
+      "length_mm": 4000.0,
+      "height_mm": 3400.0,
+      "start_mm": [
+        8000.0,
+        0.0,
+        0.0
+      ],
+      "end_mm": [
+        8000.0,
+        4000.0,
+        0.0
+      ]
+    },
+    {
+      "id": 2800,
+      "partition": 0,
+      "kind": "Wall",
+      "level": 2797,
+      "length_mm": 4000.0,
+      "height_mm": 3400.0,
+      "start_mm": [
+        8000.0,
+        4000.0,
+        0.0
+      ],
+      "end_mm": [
+        12000.0,
+        4000.0,
+        0.0
+      ]
+    },
+    {
+      "id": 2801,
+      "partition": 0,
+      "kind": "Wall",
+      "level": 2797,
+      "length_mm": 4000.0,
+      "height_mm": 3400.0,
+      "start_mm": [
+        12000.0,
+        4000.0,
+        0.0
+      ],
+      "end_mm": [
+        12000.0,
+        8000.0,
+        0.0
+      ]
+    },
+    {
+      "id": 2802,
+      "partition": 0,
+      "kind": "Wall",
+      "level": 2797,
+      "length_mm": 4000.0,
+      "height_mm": 3400.0,
+      "start_mm": [
+        12000.0,
+        8000.0,
+        0.0
+      ],
+      "end_mm": [
+        8000.0,
+        8000.0,
+        0.0
+      ]
+    },
+    {
+      "id": 2803,
+      "partition": 0,
+      "kind": "Wall",
+      "level": 2797,
+      "length_mm": 4000.0,
+      "height_mm": 3400.0,
+      "start_mm": [
+        8000.0,
+        8000.0,
+        0.0
+      ],
+      "end_mm": [
+        8000.0,
+        12000.0,
+        0.0
+      ]
+    },
+    {
+      "id": 2804,
+      "partition": 0,
+      "kind": "Wall",
+      "level": 2797,
+      "length_mm": 4000.0,
+      "height_mm": 3400.0,
+      "start_mm": [
+        8000.0,
+        12000.0,
+        0.0
+      ],
+      "end_mm": [
+        4000.0,
+        12000.0,
+        0.0
+      ]
+    },
+    {
+      "id": 2805,
+      "partition": 0,
+      "kind": "Wall",
+      "level": 2797,
+      "length_mm": 4000.0,
+      "height_mm": 3400.0,
+      "start_mm": [
+        4000.0,
+        12000.0,
+        0.0
+      ],
+      "end_mm": [
+        4000.0,
+        8000.0,
+        0.0
+      ]
+    },
+    {
+      "id": 2806,
+      "partition": 0,
+      "kind": "Wall",
+      "level": 2797,
+      "length_mm": 4000.0,
+      "height_mm": 3400.0,
+      "start_mm": [
+        4000.0,
+        8000.0,
+        0.0
+      ],
+      "end_mm": [
+        0.0,
+        8000.0,
+        0.0
+      ]
+    },
+    {
+      "id": 2807,
+      "partition": 0,
+      "kind": "Wall",
+      "level": 2797,
+      "length_mm": 4000.0,
+      "height_mm": 3400.0,
+      "start_mm": [
+        0.0,
+        8000.0,
+        0.0
+      ],
+      "end_mm": [
+        0.0,
+        4000.0,
+        0.0
+      ]
+    },
+    {
+      "id": 2808,
+      "partition": 0,
+      "kind": "Wall",
+      "level": 2797,
+      "length_mm": 4000.0,
+      "height_mm": 3400.0,
+      "start_mm": [
+        0.0,
+        4000.0,
+        0.0
+      ],
+      "end_mm": [
+        4000.0,
+        4000.0,
+        0.0
+      ]
+    },
+    {
+      "id": 2809,
+      "partition": 0,
+      "kind": "Wall",
+      "level": 2797,
+      "length_mm": 4000.0,
+      "height_mm": 3400.0,
+      "start_mm": [
+        4000.0,
+        4000.0,
+        0.0
+      ],
+      "end_mm": [
+        4000.0,
+        0.0,
+        0.0
+      ]
+    }
+  ]
+}

@@ -2,7 +2,9 @@
 
 Read an experimental subset of Revit 2026 files with Python. Open the resulting HTML report locally, examine element candidates in JSON, or trace an ID back to its binary records. Reading works without Revit or Ghidra.
 
-[Four-storey example data](examples/block.json) · [Download the example report](examples/block.html) · [Binary format notes](FORMAT.md)
+**[Browse 24 generated Revit projects](examples/README.md)** with reference drawings, JSON and downloadable reports. The gallery covers setbacks, varying heights, rotated walls and eight unresolved floor profiles.
+
+[Four-storey example data](examples/block.json) Â· [Download the example report](examples/block.html) Â· [Binary format notes](FORMAT.md)
 
 ## Read a trusted local file
 
@@ -28,10 +30,10 @@ Four fresh metric projects generated with Revit 2026 passed the reference checks
 
 | Project | Storeys | Footprint (mm) | Height per storey (mm) | Global IDs matched | Created elements checked |
 |---|---:|---|---:|---:|---:|
-| Studio | 1 | 6200 × 4300 | 2850 | 2443 / 2443 | 6 |
-| Duplex | 2 | 9500 × 7200 | 3200 | 2460 / 2460 | 12 |
-| Tower | 3 | 12800 × 8100 | 3650 | 2477 / 2477 | 18 |
-| Block | 4 | 7375 × 5160 | 3075 | 2494 / 2494 | 24 |
+| Studio | 1 | 6200 Ã— 4300 | 2850 | 2443 / 2443 | 6 |
+| Duplex | 2 | 9500 Ã— 7200 | 3200 | 2460 / 2460 | 12 |
+| Tower | 3 | 12800 Ã— 8100 | 3650 | 2477 / 2477 | 18 |
+| Block | 4 | 7375 Ã— 5160 | 3075 | 2494 / 2494 | 24 |
 
 The reference checks compare IDs from the creation API and intended design dimensions with decoded level links, elevations, wall endpoints, heights and rectangular areas. All four buildings share a construction pattern. Expect unrelated layouts, openings, curved walls, moved origins, complex slabs, different templates or versions to break these assumptions. Floor bounds do not establish the floor profile or net area. There is no general decoder for doors, windows, MEP, constraints or arbitrary solids.
 

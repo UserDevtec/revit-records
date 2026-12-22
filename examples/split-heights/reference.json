@@ -1,0 +1,343 @@
+{
+  "design": [
+    {
+      "height_mm": 4200,
+      "outline_mm": [
+        [
+          0,
+          0
+        ],
+        [
+          12250,
+          0
+        ],
+        [
+          12250,
+          9300
+        ],
+        [
+          0,
+          9300
+        ]
+      ]
+    },
+    {
+      "height_mm": 2700,
+      "outline_mm": [
+        [
+          0,
+          0
+        ],
+        [
+          12250,
+          0
+        ],
+        [
+          12250,
+          9300
+        ],
+        [
+          0,
+          9300
+        ]
+      ]
+    },
+    {
+      "height_mm": 3100,
+      "outline_mm": [
+        [
+          0,
+          0
+        ],
+        [
+          12250,
+          0
+        ],
+        [
+          12250,
+          9300
+        ],
+        [
+          0,
+          9300
+        ]
+      ]
+    },
+    {
+      "height_mm": 3800,
+      "outline_mm": [
+        [
+          0,
+          0
+        ],
+        [
+          12250,
+          0
+        ],
+        [
+          12250,
+          9300
+        ],
+        [
+          0,
+          9300
+        ]
+      ]
+    },
+    {
+      "height_mm": 2900,
+      "outline_mm": [
+        [
+          0,
+          0
+        ],
+        [
+          12250,
+          0
+        ],
+        [
+          12250,
+          9300
+        ],
+        [
+          0,
+          9300
+        ]
+      ]
+    }
+  ],
+  "created_ids": [
+    {
+      "level": 2797,
+      "walls": [
+        2798,
+        2799,
+        2800,
+        2801
+      ],
+      "floor": 2804
+    },
+    {
+      "level": 2809,
+      "walls": [
+        2810,
+        2811,
+        2812,
+        2813
+      ],
+      "floor": 2816
+    },
+    {
+      "level": 2821,
+      "walls": [
+        2822,
+        2823,
+        2824,
+        2825
+      ],
+      "floor": 2828
+    },
+    {
+      "level": 2833,
+      "walls": [
+        2834,
+        2835,
+        2836,
+        2837
+      ],
+      "floor": 2840
+    },
+    {
+      "level": 2845,
+      "walls": [
+        2846,
+        2847,
+        2848,
+        2849
+      ],
+      "floor": 2852
+    }
+  ],
+  "checks": [
+    {
+      "id": 2797,
+      "kind": "Level",
+      "status": "pass",
+      "fields": []
+    },
+    {
+      "id": 2798,
+      "kind": "Wall",
+      "status": "pass",
+      "fields": []
+    },
+    {
+      "id": 2799,
+      "kind": "Wall",
+      "status": "pass",
+      "fields": []
+    },
+    {
+      "id": 2800,
+      "kind": "Wall",
+      "status": "pass",
+      "fields": []
+    },
+    {
+      "id": 2801,
+      "kind": "Wall",
+      "status": "pass",
+      "fields": []
+    },
+    {
+      "id": 2804,
+      "kind": "Floor",
+      "status": "pass",
+      "fields": []
+    },
+    {
+      "id": 2809,
+      "kind": "Level",
+      "status": "pass",
+      "fields": []
+    },
+    {
+      "id": 2810,
+      "kind": "Wall",
+      "status": "pass",
+      "fields": []
+    },
+    {
+      "id": 2811,
+      "kind": "Wall",
+      "status": "pass",
+      "fields": []
+    },
+    {
+      "id": 2812,
+      "kind": "Wall",
+      "status": "pass",
+      "fields": []
+    },
+    {
+      "id": 2813,
+      "kind": "Wall",
+      "status": "pass",
+      "fields": []
+    },
+    {
+      "id": 2816,
+      "kind": "Floor",
+      "status": "pass",
+      "fields": []
+    },
+    {
+      "id": 2821,
+      "kind": "Level",
+      "status": "pass",
+      "fields": []
+    },
+    {
+      "id": 2822,
+      "kind": "Wall",
+      "status": "pass",
+      "fields": []
+    },
+    {
+      "id": 2823,
+      "kind": "Wall",
+      "status": "pass",
+      "fields": []
+    },
+    {
+      "id": 2824,
+      "kind": "Wall",
+      "status": "pass",
+      "fields": []
+    },
+    {
+      "id": 2825,
+      "kind": "Wall",
+      "status": "pass",
+      "fields": []
+    },
+    {
+      "id": 2828,
+      "kind": "Floor",
+      "status": "pass",
+      "fields": []
+    },
+    {
+      "id": 2833,
+      "kind": "Level",
+      "status": "pass",
+      "fields": []
+    },
+    {
+      "id": 2834,
+      "kind": "Wall",
+      "status": "pass",
+      "fields": []
+    },
+    {
+      "id": 2835,
+      "kind": "Wall",
+      "status": "pass",
+      "fields": []
+    },
+    {
+      "id": 2836,
+      "kind": "Wall",
+      "status": "pass",
+      "fields": []
+    },
+    {
+      "id": 2837,
+      "kind": "Wall",
+      "status": "pass",
+      "fields": []
+    },
+    {
+      "id": 2840,
+      "kind": "Floor",
+      "status": "pass",
+      "fields": []
+    },
+    {
+      "id": 2845,
+      "kind": "Level",
+      "status": "pass",
+      "fields": []
+    },
+    {
+      "id": 2846,
+      "kind": "Wall",
+      "status": "pass",
+      "fields": []
+    },
+    {
+      "id": 2847,
+      "kind": "Wall",
+      "status": "pass",
+      "fields": []
+    },
+    {
+      "id": 2848,
+      "kind": "Wall",
+      "status": "pass",
+      "fields": []
+    },
+    {
+      "id": 2849,
+      "kind": "Wall",
+      "status": "pass",
+      "fields": []
+    },
+    {
+      "id": 2852,
+      "kind": "Floor",
+      "status": "pass",
+      "fields": []
+    }
+  ]
+}

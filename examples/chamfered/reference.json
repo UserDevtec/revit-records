@@ -1,0 +1,124 @@
+{
+  "design": [
+    {
+      "height_mm": 3400,
+      "outline_mm": [
+        [
+          2000,
+          0
+        ],
+        [
+          10000,
+          0
+        ],
+        [
+          12000,
+          2000
+        ],
+        [
+          12000,
+          8000
+        ],
+        [
+          10000,
+          10000
+        ],
+        [
+          2000,
+          10000
+        ],
+        [
+          0,
+          8000
+        ],
+        [
+          0,
+          2000
+        ]
+      ]
+    }
+  ],
+  "created_ids": [
+    {
+      "level": 2797,
+      "walls": [
+        2798,
+        2799,
+        2800,
+        2801,
+        2802,
+        2803,
+        2804,
+        2805
+      ],
+      "floor": 2808
+    }
+  ],
+  "checks": [
+    {
+      "id": 2797,
+      "kind": "Level",
+      "status": "pass",
+      "fields": []
+    },
+    {
+      "id": 2798,
+      "kind": "Wall",
+      "status": "pass",
+      "fields": []
+    },
+    {
+      "id": 2799,
+      "kind": "Wall",
+      "status": "pass",
+      "fields": []
+    },
+    {
+      "id": 2800,
+      "kind": "Wall",
+      "status": "pass",
+      "fields": []
+    },
+    {
+      "id": 2801,
+      "kind": "Wall",
+      "status": "pass",
+      "fields": []
+    },
+    {
+      "id": 2802,
+      "kind": "Wall",
+      "status": "pass",
+      "fields": []
+    },
+    {
+      "id": 2803,
+      "kind": "Wall",
+      "status": "pass",
+      "fields": []
+    },
+    {
+      "id": 2804,
+      "kind": "Wall",
+      "status": "pass",
+      "fields": []
+    },
+    {
+      "id": 2805,
+      "kind": "Wall",
+      "status": "pass",
+      "fields": []
+    },
+    {
+      "id": 2808,
+      "kind": "Floor",
+      "status": "missing",
+      "fields": [
+        "kind",
+        "level",
+        "bounds_mm",
+        "rectangle_m2"
+      ]
+    }
+  ]
+}

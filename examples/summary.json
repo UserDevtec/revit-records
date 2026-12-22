@@ -1,0 +1,170 @@
+[
+  {
+    "name": "micro-cabin",
+    "storeys": 1,
+    "walls": 4,
+    "passed": 6,
+    "total": 6
+  },
+  {
+    "name": "long-gallery",
+    "storeys": 1,
+    "walls": 4,
+    "passed": 6,
+    "total": 6
+  },
+  {
+    "name": "square-pavilion",
+    "storeys": 1,
+    "walls": 4,
+    "passed": 6,
+    "total": 6
+  },
+  {
+    "name": "warehouse",
+    "storeys": 1,
+    "walls": 4,
+    "passed": 6,
+    "total": 6
+  },
+  {
+    "name": "narrow-house",
+    "storeys": 3,
+    "walls": 12,
+    "passed": 18,
+    "total": 18
+  },
+  {
+    "name": "double-height",
+    "storeys": 2,
+    "walls": 8,
+    "passed": 12,
+    "total": 12
+  },
+  {
+    "name": "garden-terrace",
+    "storeys": 2,
+    "walls": 8,
+    "passed": 12,
+    "total": 12
+  },
+  {
+    "name": "cantilever",
+    "storeys": 2,
+    "walls": 8,
+    "passed": 12,
+    "total": 12
+  },
+  {
+    "name": "stepped-pyramid",
+    "storeys": 5,
+    "walls": 20,
+    "passed": 30,
+    "total": 30
+  },
+  {
+    "name": "alternating-wings",
+    "storeys": 6,
+    "walls": 24,
+    "passed": 36,
+    "total": 36
+  },
+  {
+    "name": "podium-tower",
+    "storeys": 8,
+    "walls": 32,
+    "passed": 48,
+    "total": 48
+  },
+  {
+    "name": "slender-tower",
+    "storeys": 12,
+    "walls": 48,
+    "passed": 72,
+    "total": 72
+  },
+  {
+    "name": "split-heights",
+    "storeys": 5,
+    "walls": 20,
+    "passed": 30,
+    "total": 30
+  },
+  {
+    "name": "tapered-depth",
+    "storeys": 6,
+    "walls": 24,
+    "passed": 36,
+    "total": 36
+  },
+  {
+    "name": "millimetre-grid",
+    "storeys": 2,
+    "walls": 8,
+    "passed": 12,
+    "total": 12
+  },
+  {
+    "name": "stepped-width",
+    "storeys": 7,
+    "walls": 28,
+    "passed": 42,
+    "total": 42
+  },
+  {
+    "name": "l-plan",
+    "storeys": 1,
+    "walls": 6,
+    "passed": 7,
+    "total": 8
+  },
+  {
+    "name": "u-plan",
+    "storeys": 1,
+    "walls": 8,
+    "passed": 9,
+    "total": 10
+  },
+  {
+    "name": "t-plan",
+    "storeys": 1,
+    "walls": 8,
+    "passed": 9,
+    "total": 10
+  },
+  {
+    "name": "cross-plan",
+    "storeys": 1,
+    "walls": 12,
+    "passed": 13,
+    "total": 14
+  },
+  {
+    "name": "trapezoid",
+    "storeys": 1,
+    "walls": 4,
+    "passed": 5,
+    "total": 6
+  },
+  {
+    "name": "chamfered",
+    "storeys": 1,
+    "walls": 8,
+    "passed": 9,
+    "total": 10
+  },
+  {
+    "name": "triangle",
+    "storeys": 1,
+    "walls": 3,
+    "passed": 4,
+    "total": 5
+  },
+  {
+    "name": "rotated-square",
+    "storeys": 1,
+    "walls": 4,
+    "passed": 5,
+    "total": 6
+  }
+]

@@ -13,8 +13,8 @@ def interpret(v):
         return round(x * 304.8, 3)
 
     if tag == "e709" and len(v) >= 704:
-        z = read("d", 539)
-        if z == read("d", 696) and abs(z) < 100000:
+        z = read("d", -213)
+        if z == read("d", -56) and abs(z) < 100000:
             return dict(kind="Level", elevation_mm=mm(z))
     if tag == "020f" and len(v) in (3822, 3758, 3694):
         length, x, y, z, a, b, c = struct.unpack_from("<7d", v, -1342)

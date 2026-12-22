@@ -1,0 +1,95 @@
+{
+  "counts": {
+    "streams": 12,
+    "blocks": 17,
+    "records": 7332,
+    "table_ids": 2444,
+    "matched_ids": 2444
+  },
+  "candidates": [
+    {
+      "id": 1959,
+      "partition": 0,
+      "kind": "Level",
+      "elevation_mm": 0.0
+    },
+    {
+      "id": 2797,
+      "partition": 0,
+      "kind": "Level",
+      "elevation_mm": 0.0
+    },
+    {
+      "id": 2798,
+      "partition": 0,
+      "kind": "Wall",
+      "level": 2797,
+      "length_mm": 8485.281,
+      "height_mm": 3400.0,
+      "start_mm": [
+        0.0,
+        -6000.0,
+        0.0
+      ],
+      "end_mm": [
+        6000.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "id": 2799,
+      "partition": 0,
+      "kind": "Wall",
+      "level": 2797,
+      "length_mm": 8485.281,
+      "height_mm": 3400.0,
+      "start_mm": [
+        6000.0,
+        0.0,
+        0.0
+      ],
+      "end_mm": [
+        0.0,
+        6000.0,
+        0.0
+      ]
+    },
+    {
+      "id": 2800,
+      "partition": 0,
+      "kind": "Wall",
+      "level": 2797,
+      "length_mm": 8485.281,
+      "height_mm": 3400.0,
+      "start_mm": [
+        0.0,
+        6000.0,
+        0.0
+      ],
+      "end_mm": [
+        -6000.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "id": 2801,
+      "partition": 0,
+      "kind": "Wall",
+      "level": 2797,
+      "length_mm": 8485.281,
+      "height_mm": 3400.0,
+      "start_mm": [
+        -6000.0,
+        0.0,
+        0.0
+      ],
+      "end_mm": [
+        0.0,
+        -6000.0,
+        0.0
+      ]
+    }
+  ]
+}

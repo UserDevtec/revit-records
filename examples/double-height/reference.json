@@ -1,0 +1,142 @@
+{
+  "design": [
+    {
+      "height_mm": 5900,
+      "outline_mm": [
+        [
+          0,
+          0
+        ],
+        [
+          9500,
+          0
+        ],
+        [
+          9500,
+          8400
+        ],
+        [
+          0,
+          8400
+        ]
+      ]
+    },
+    {
+      "height_mm": 2750,
+      "outline_mm": [
+        [
+          0,
+          0
+        ],
+        [
+          9500,
+          0
+        ],
+        [
+          9500,
+          8400
+        ],
+        [
+          0,
+          8400
+        ]
+      ]
+    }
+  ],
+  "created_ids": [
+    {
+      "level": 2797,
+      "walls": [
+        2798,
+        2799,
+        2800,
+        2801
+      ],
+      "floor": 2804
+    },
+    {
+      "level": 2809,
+      "walls": [
+        2810,
+        2811,
+        2812,
+        2813
+      ],
+      "floor": 2816
+    }
+  ],
+  "checks": [
+    {
+      "id": 2797,
+      "kind": "Level",
+      "status": "pass",
+      "fields": []
+    },
+    {
+      "id": 2798,
+      "kind": "Wall",
+      "status": "pass",
+      "fields": []
+    },
+    {
+      "id": 2799,
+      "kind": "Wall",
+      "status": "pass",
+      "fields": []
+    },
+    {
+      "id": 2800,
+      "kind": "Wall",
+      "status": "pass",
+      "fields": []
+    },
+    {
+      "id": 2801,
+      "kind": "Wall",
+      "status": "pass",
+      "fields": []
+    },
+    {
+      "id": 2804,
+      "kind": "Floor",
+      "status": "pass",
+      "fields": []
+    },
+    {
+      "id": 2809,
+      "kind": "Level",
+      "status": "pass",
+      "fields": []
+    },
+    {
+      "id": 2810,
+      "kind": "Wall",
+      "status": "pass",
+      "fields": []
+    },
+    {
+      "id": 2811,
+      "kind": "Wall",
+      "status": "pass",
+      "fields": []
+    },
+    {
+      "id": 2812,
+      "kind": "Wall",
+      "status": "pass",
+      "fields": []
+    },
+    {
+      "id": 2813,
+      "kind": "Wall",
+      "status": "pass",
+      "fields": []
+    },
+    {
+      "id": 2816,
+      "kind": "Floor",
+      "status": "pass",
+      "fields": []
+    }
+  ]
+}

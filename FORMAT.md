@@ -13,7 +13,7 @@ Offsets are relative to the payload. Tags below are raw bytes in file order. Geo
 
 | Tag | Candidate | Observed fields |
 |---|---|---|
-| e7 09 | Level | Elevation at 539 and 696 |
+| e7 09 | Level | Elevation at 213 and 56 bytes before the payload end. Absolute offsets vary with the level name |
 | 02 0f | Straight wall | Level ID at 54, height at 356 and 372. Starting 1342 bytes before the end, seven doubles give length, start XYZ and unit direction XYZ. |
 | 3f 08 | Floor | Level ID at 56. Five doubles at 1135 appear consistent with origin-based bounds in these rectangles. |
 
