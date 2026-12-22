@@ -1,0 +1,373 @@
+{
+  "counts": {
+    "streams": 12,
+    "blocks": 19,
+    "records": 7482,
+    "table_ids": 2494,
+    "matched_ids": 2494
+  },
+  "candidates": [
+    {
+      "id": 1959,
+      "partition": 0,
+      "kind": "Level",
+      "elevation_mm": 0.0
+    },
+    {
+      "id": 2797,
+      "partition": 0,
+      "kind": "Level",
+      "elevation_mm": 0.0
+    },
+    {
+      "id": 2798,
+      "partition": 0,
+      "kind": "Wall",
+      "level": 2797,
+      "length_mm": 7375.0,
+      "height_mm": 3075.0,
+      "start_mm": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "end_mm": [
+        7375.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "id": 2799,
+      "partition": 0,
+      "kind": "Wall",
+      "level": 2797,
+      "length_mm": 5160.0,
+      "height_mm": 3075.0,
+      "start_mm": [
+        7375.0,
+        0.0,
+        0.0
+      ],
+      "end_mm": [
+        7375.0,
+        5160.0,
+        0.0
+      ]
+    },
+    {
+      "id": 2800,
+      "partition": 0,
+      "kind": "Wall",
+      "level": 2797,
+      "length_mm": 7375.0,
+      "height_mm": 3075.0,
+      "start_mm": [
+        7375.0,
+        5160.0,
+        0.0
+      ],
+      "end_mm": [
+        0.0,
+        5160.0,
+        0.0
+      ]
+    },
+    {
+      "id": 2801,
+      "partition": 0,
+      "kind": "Wall",
+      "level": 2797,
+      "length_mm": 5160.0,
+      "height_mm": 3075.0,
+      "start_mm": [
+        0.0,
+        5160.0,
+        0.0
+      ],
+      "end_mm": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "id": 2804,
+      "partition": 0,
+      "kind": "Floor",
+      "level": 2797,
+      "bounds_mm": [
+        7375.0,
+        5160.0
+      ],
+      "rectangle_m2": 38.055
+    },
+    {
+      "id": 2809,
+      "partition": 0,
+      "kind": "Level",
+      "elevation_mm": 3075.0
+    },
+    {
+      "id": 2810,
+      "partition": 0,
+      "kind": "Wall",
+      "level": 2809,
+      "length_mm": 7375.0,
+      "height_mm": 3075.0,
+      "start_mm": [
+        0.0,
+        0.0,
+        3075.0
+      ],
+      "end_mm": [
+        7375.0,
+        0.0,
+        3075.0
+      ]
+    },
+    {
+      "id": 2811,
+      "partition": 0,
+      "kind": "Wall",
+      "level": 2809,
+      "length_mm": 5160.0,
+      "height_mm": 3075.0,
+      "start_mm": [
+        7375.0,
+        0.0,
+        3075.0
+      ],
+      "end_mm": [
+        7375.0,
+        5160.0,
+        3075.0
+      ]
+    },
+    {
+      "id": 2812,
+      "partition": 0,
+      "kind": "Wall",
+      "level": 2809,
+      "length_mm": 7375.0,
+      "height_mm": 3075.0,
+      "start_mm": [
+        7375.0,
+        5160.0,
+        3075.0
+      ],
+      "end_mm": [
+        0.0,
+        5160.0,
+        3075.0
+      ]
+    },
+    {
+      "id": 2813,
+      "partition": 0,
+      "kind": "Wall",
+      "level": 2809,
+      "length_mm": 5160.0,
+      "height_mm": 3075.0,
+      "start_mm": [
+        0.0,
+        5160.0,
+        3075.0
+      ],
+      "end_mm": [
+        0.0,
+        0.0,
+        3075.0
+      ]
+    },
+    {
+      "id": 2816,
+      "partition": 0,
+      "kind": "Floor",
+      "level": 2809,
+      "bounds_mm": [
+        7375.0,
+        5160.0
+      ],
+      "rectangle_m2": 38.055
+    },
+    {
+      "id": 2821,
+      "partition": 0,
+      "kind": "Level",
+      "elevation_mm": 6150.0
+    },
+    {
+      "id": 2822,
+      "partition": 0,
+      "kind": "Wall",
+      "level": 2821,
+      "length_mm": 7375.0,
+      "height_mm": 3075.0,
+      "start_mm": [
+        0.0,
+        0.0,
+        6150.0
+      ],
+      "end_mm": [
+        7375.0,
+        0.0,
+        6150.0
+      ]
+    },
+    {
+      "id": 2823,
+      "partition": 0,
+      "kind": "Wall",
+      "level": 2821,
+      "length_mm": 5160.0,
+      "height_mm": 3075.0,
+      "start_mm": [
+        7375.0,
+        0.0,
+        6150.0
+      ],
+      "end_mm": [
+        7375.0,
+        5160.0,
+        6150.0
+      ]
+    },
+    {
+      "id": 2824,
+      "partition": 0,
+      "kind": "Wall",
+      "level": 2821,
+      "length_mm": 7375.0,
+      "height_mm": 3075.0,
+      "start_mm": [
+        7375.0,
+        5160.0,
+        6150.0
+      ],
+      "end_mm": [
+        0.0,
+        5160.0,
+        6150.0
+      ]
+    },
+    {
+      "id": 2825,
+      "partition": 0,
+      "kind": "Wall",
+      "level": 2821,
+      "length_mm": 5160.0,
+      "height_mm": 3075.0,
+      "start_mm": [
+        0.0,
+        5160.0,
+        6150.0
+      ],
+      "end_mm": [
+        0.0,
+        0.0,
+        6150.0
+      ]
+    },
+    {
+      "id": 2828,
+      "partition": 0,
+      "kind": "Floor",
+      "level": 2821,
+      "bounds_mm": [
+        7375.0,
+        5160.0
+      ],
+      "rectangle_m2": 38.055
+    },
+    {
+      "id": 2833,
+      "partition": 0,
+      "kind": "Level",
+      "elevation_mm": 9225.0
+    },
+    {
+      "id": 2834,
+      "partition": 0,
+      "kind": "Wall",
+      "level": 2833,
+      "length_mm": 7375.0,
+      "height_mm": 3075.0,
+      "start_mm": [
+        0.0,
+        0.0,
+        9225.0
+      ],
+      "end_mm": [
+        7375.0,
+        0.0,
+        9225.0
+      ]
+    },
+    {
+      "id": 2835,
+      "partition": 0,
+      "kind": "Wall",
+      "level": 2833,
+      "length_mm": 5160.0,
+      "height_mm": 3075.0,
+      "start_mm": [
+        7375.0,
+        0.0,
+        9225.0
+      ],
+      "end_mm": [
+        7375.0,
+        5160.0,
+        9225.0
+      ]
+    },
+    {
+      "id": 2836,
+      "partition": 0,
+      "kind": "Wall",
+      "level": 2833,
+      "length_mm": 7375.0,
+      "height_mm": 3075.0,
+      "start_mm": [
+        7375.0,
+        5160.0,
+        9225.0
+      ],
+      "end_mm": [
+        0.0,
+        5160.0,
+        9225.0
+      ]
+    },
+    {
+      "id": 2837,
+      "partition": 0,
+      "kind": "Wall",
+      "level": 2833,
+      "length_mm": 5160.0,
+      "height_mm": 3075.0,
+      "start_mm": [
+        0.0,
+        5160.0,
+        9225.0
+      ],
+      "end_mm": [
+        0.0,
+        0.0,
+        9225.0
+      ]
+    },
+    {
+      "id": 2840,
+      "partition": 0,
+      "kind": "Floor",
+      "level": 2833,
+      "bounds_mm": [
+        7375.0,
+        5160.0
+      ],
+      "rectangle_m2": 38.055
+    }
+  ]
+}

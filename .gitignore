@@ -1,0 +1,8 @@
+fixtures/
+__pycache__/
+*.rvt
+*.rfa
+*.rte
+*.bin
+*.log
+output/
