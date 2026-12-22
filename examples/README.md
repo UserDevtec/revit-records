@@ -2,7 +2,7 @@
 
 Choose a drawing to open a project. Each preview shows the intended ground plan and front elevation at independent scales. The reports compare Python’s output with geometry supplied to Revit and IDs assigned by its API.
 
-**24 projects · 72 storeys · 309 walls · 72 floors.** All walls and levels matched. The reader recovered 64 rectangular floors. Seven other floors were missing. The trapezoid returned a 96 m² bounding rectangle for a 76 m² floor.
+**24 projects · 72 storeys · 309 walls · 72 floors.** All 453 created elements matched, including the floor outline vertices, areas and elevations. The trapezoid has an area of 76 m² inside a 96 m² bounding rectangle.
 
 [Design inputs](designs.json) · [Results by project](summary.json) · [Original four-storey report](block.html)
 
@@ -19,14 +19,14 @@ Choose a drawing to open a project. Each preview shows the intended ground plan 
 | [![Split Heights](split-heights/plan.svg)](split-heights/)<br>**[Split Heights](split-heights/)** · 30/30 matched | [![Tapered Depth](tapered-depth/plan.svg)](tapered-depth/)<br>**[Tapered Depth](tapered-depth/)** · 36/36 matched |
 | [![Millimetre Grid](millimetre-grid/plan.svg)](millimetre-grid/)<br>**[Millimetre Grid](millimetre-grid/)** · 12/12 matched | [![Stepped Width](stepped-width/plan.svg)](stepped-width/)<br>**[Stepped Width](stepped-width/)** · 42/42 matched |
 
-## Floor shapes that challenge the reader
+## Polygonal and rotated floors
 
 | Project | Project |
 |---|---|
-| [![L Plan](l-plan/plan.svg)](l-plan/)<br>**[L Plan](l-plan/)** · 7/8 matched | [![U Plan](u-plan/plan.svg)](u-plan/)<br>**[U Plan](u-plan/)** · 9/10 matched |
-| [![T Plan](t-plan/plan.svg)](t-plan/)<br>**[T Plan](t-plan/)** · 9/10 matched | [![Cross Plan](cross-plan/plan.svg)](cross-plan/)<br>**[Cross Plan](cross-plan/)** · 13/14 matched |
-| [![Trapezoid](trapezoid/plan.svg)](trapezoid/)<br>**[Trapezoid](trapezoid/)** · 5/6 matched | [![Chamfered](chamfered/plan.svg)](chamfered/)<br>**[Chamfered](chamfered/)** · 9/10 matched |
-| [![Triangle](triangle/plan.svg)](triangle/)<br>**[Triangle](triangle/)** · 4/5 matched | [![Rotated Square](rotated-square/plan.svg)](rotated-square/)<br>**[Rotated Square](rotated-square/)** · 5/6 matched |
+| [![L Plan](l-plan/plan.svg)](l-plan/)<br>**[L Plan](l-plan/)** · 8/8 matched | [![U Plan](u-plan/plan.svg)](u-plan/)<br>**[U Plan](u-plan/)** · 10/10 matched |
+| [![T Plan](t-plan/plan.svg)](t-plan/)<br>**[T Plan](t-plan/)** · 10/10 matched | [![Cross Plan](cross-plan/plan.svg)](cross-plan/)<br>**[Cross Plan](cross-plan/)** · 14/14 matched |
+| [![Trapezoid](trapezoid/plan.svg)](trapezoid/)<br>**[Trapezoid](trapezoid/)** · 6/6 matched | [![Chamfered](chamfered/plan.svg)](chamfered/)<br>**[Chamfered](chamfered/)** · 10/10 matched |
+| [![Triangle](triangle/plan.svg)](triangle/)<br>**[Triangle](triangle/)** · 5/5 matched | [![Rotated Square](rotated-square/plan.svg)](rotated-square/)<br>**[Rotated Square](rotated-square/)** · 6/6 matched |
 
 ## Reading an example
 

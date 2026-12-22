@@ -68,13 +68,8 @@
     {
       "id": 2804,
       "kind": "Floor",
-      "status": "missing",
-      "fields": [
-        "kind",
-        "level",
-        "bounds_mm",
-        "rectangle_m2"
-      ]
+      "status": "pass",
+      "fields": []
     }
   ]
 }

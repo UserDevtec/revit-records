@@ -11,19 +11,24 @@
       "id": 1959,
       "partition": 0,
       "kind": "Level",
-      "elevation_mm": 0.0
+      "elevation_mm": 0.0,
+      "name": "Level 1"
     },
     {
       "id": 2797,
       "partition": 0,
       "kind": "Level",
-      "elevation_mm": 0.0
+      "elevation_mm": 0.0,
+      "name": "Example storey 1"
     },
     {
       "id": 2798,
       "partition": 0,
       "kind": "Wall",
       "level": 2797,
+      "type_id": 1990,
+      "base_offset_mm": 0.0,
+      "top_offset_mm": 0.0,
       "length_mm": 26000.0,
       "height_mm": 5500.0,
       "start_mm": [
@@ -35,13 +40,17 @@
         26000.0,
         0.0,
         0.0
-      ]
+      ],
+      "type_name": "Wall 1"
     },
     {
       "id": 2799,
       "partition": 0,
       "kind": "Wall",
       "level": 2797,
+      "type_id": 1990,
+      "base_offset_mm": 0.0,
+      "top_offset_mm": 0.0,
       "length_mm": 22000.0,
       "height_mm": 5500.0,
       "start_mm": [
@@ -53,13 +62,17 @@
         26000.0,
         22000.0,
         0.0
-      ]
+      ],
+      "type_name": "Wall 1"
     },
     {
       "id": 2800,
       "partition": 0,
       "kind": "Wall",
       "level": 2797,
+      "type_id": 1990,
+      "base_offset_mm": 0.0,
+      "top_offset_mm": 0.0,
       "length_mm": 26000.0,
       "height_mm": 5500.0,
       "start_mm": [
@@ -71,13 +84,17 @@
         0.0,
         22000.0,
         0.0
-      ]
+      ],
+      "type_name": "Wall 1"
     },
     {
       "id": 2801,
       "partition": 0,
       "kind": "Wall",
       "level": 2797,
+      "type_id": 1990,
+      "base_offset_mm": 0.0,
+      "top_offset_mm": 0.0,
       "length_mm": 22000.0,
       "height_mm": 5500.0,
       "start_mm": [
@@ -89,30 +106,62 @@
         0.0,
         0.0,
         0.0
-      ]
+      ],
+      "type_name": "Wall 1"
     },
     {
       "id": 2804,
       "partition": 0,
       "kind": "Floor",
       "level": 2797,
+      "type_id": 2000,
+      "offset_mm": 0.0,
+      "outline_mm": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          26000.0,
+          0.0
+        ],
+        [
+          26000.0,
+          22000.0
+        ],
+        [
+          0.0,
+          22000.0
+        ]
+      ],
       "bounds_mm": [
         26000.0,
         22000.0
       ],
-      "rectangle_m2": 572.0
+      "elevation_mm": 0.0,
+      "area_m2": 572.0,
+      "perimeter_mm": 96000.0,
+      "thickness_mm": 300.0,
+      "top_mm": 0.0,
+      "structural": false,
+      "rectangle_m2": 572.0,
+      "type_name": "Floor 1"
     },
     {
       "id": 2809,
       "partition": 0,
       "kind": "Level",
-      "elevation_mm": 5500.0
+      "elevation_mm": 5500.0,
+      "name": "Example storey 2"
     },
     {
       "id": 2810,
       "partition": 0,
       "kind": "Wall",
       "level": 2809,
+      "type_id": 1990,
+      "base_offset_mm": 0.0,
+      "top_offset_mm": 0.0,
       "length_mm": 24000.0,
       "height_mm": 4400.0,
       "start_mm": [
@@ -124,13 +173,17 @@
         24000.0,
         0.0,
         5500.0
-      ]
+      ],
+      "type_name": "Wall 1"
     },
     {
       "id": 2811,
       "partition": 0,
       "kind": "Wall",
       "level": 2809,
+      "type_id": 1990,
+      "base_offset_mm": 0.0,
+      "top_offset_mm": 0.0,
       "length_mm": 21000.0,
       "height_mm": 4400.0,
       "start_mm": [
@@ -142,13 +195,17 @@
         24000.0,
         21000.0,
         5500.0
-      ]
+      ],
+      "type_name": "Wall 1"
     },
     {
       "id": 2812,
       "partition": 0,
       "kind": "Wall",
       "level": 2809,
+      "type_id": 1990,
+      "base_offset_mm": 0.0,
+      "top_offset_mm": 0.0,
       "length_mm": 24000.0,
       "height_mm": 4400.0,
       "start_mm": [
@@ -160,13 +217,17 @@
         0.0,
         21000.0,
         5500.0
-      ]
+      ],
+      "type_name": "Wall 1"
     },
     {
       "id": 2813,
       "partition": 0,
       "kind": "Wall",
       "level": 2809,
+      "type_id": 1990,
+      "base_offset_mm": 0.0,
+      "top_offset_mm": 0.0,
       "length_mm": 21000.0,
       "height_mm": 4400.0,
       "start_mm": [
@@ -178,30 +239,62 @@
         0.0,
         0.0,
         5500.0
-      ]
+      ],
+      "type_name": "Wall 1"
     },
     {
       "id": 2816,
       "partition": 0,
       "kind": "Floor",
       "level": 2809,
+      "type_id": 2000,
+      "offset_mm": 0.0,
+      "outline_mm": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          24000.0,
+          0.0
+        ],
+        [
+          24000.0,
+          21000.0
+        ],
+        [
+          0.0,
+          21000.0
+        ]
+      ],
       "bounds_mm": [
         24000.0,
         21000.0
       ],
-      "rectangle_m2": 504.0
+      "elevation_mm": 5500.0,
+      "area_m2": 504.0,
+      "perimeter_mm": 90000.0,
+      "thickness_mm": 300.0,
+      "top_mm": 5500.0,
+      "structural": false,
+      "rectangle_m2": 504.0,
+      "type_name": "Floor 1"
     },
     {
       "id": 2821,
       "partition": 0,
       "kind": "Level",
-      "elevation_mm": 9900.0
+      "elevation_mm": 9900.0,
+      "name": "Example storey 3"
     },
     {
       "id": 2822,
       "partition": 0,
       "kind": "Wall",
       "level": 2821,
+      "type_id": 1990,
+      "base_offset_mm": 0.0,
+      "top_offset_mm": 0.0,
       "length_mm": 12500.0,
       "height_mm": 3200.0,
       "start_mm": [
@@ -213,13 +306,17 @@
         12500.0,
         0.0,
         9900.0
-      ]
+      ],
+      "type_name": "Wall 1"
     },
     {
       "id": 2823,
       "partition": 0,
       "kind": "Wall",
       "level": 2821,
+      "type_id": 1990,
+      "base_offset_mm": 0.0,
+      "top_offset_mm": 0.0,
       "length_mm": 11500.0,
       "height_mm": 3200.0,
       "start_mm": [
@@ -231,13 +328,17 @@
         12500.0,
         11500.0,
         9900.0
-      ]
+      ],
+      "type_name": "Wall 1"
     },
     {
       "id": 2824,
       "partition": 0,
       "kind": "Wall",
       "level": 2821,
+      "type_id": 1990,
+      "base_offset_mm": 0.0,
+      "top_offset_mm": 0.0,
       "length_mm": 12500.0,
       "height_mm": 3200.0,
       "start_mm": [
@@ -249,13 +350,17 @@
         0.0,
         11500.0,
         9900.0
-      ]
+      ],
+      "type_name": "Wall 1"
     },
     {
       "id": 2825,
       "partition": 0,
       "kind": "Wall",
       "level": 2821,
+      "type_id": 1990,
+      "base_offset_mm": 0.0,
+      "top_offset_mm": 0.0,
       "length_mm": 11500.0,
       "height_mm": 3200.0,
       "start_mm": [
@@ -267,30 +372,62 @@
         0.0,
         0.0,
         9900.0
-      ]
+      ],
+      "type_name": "Wall 1"
     },
     {
       "id": 2828,
       "partition": 0,
       "kind": "Floor",
       "level": 2821,
+      "type_id": 2000,
+      "offset_mm": 0.0,
+      "outline_mm": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          12500.0,
+          0.0
+        ],
+        [
+          12500.0,
+          11500.0
+        ],
+        [
+          0.0,
+          11500.0
+        ]
+      ],
       "bounds_mm": [
         12500.0,
         11500.0
       ],
-      "rectangle_m2": 143.75
+      "elevation_mm": 9900.0,
+      "area_m2": 143.75,
+      "perimeter_mm": 48000.0,
+      "thickness_mm": 300.0,
+      "top_mm": 9900.0,
+      "structural": false,
+      "rectangle_m2": 143.75,
+      "type_name": "Floor 1"
     },
     {
       "id": 2833,
       "partition": 0,
       "kind": "Level",
-      "elevation_mm": 13100.0
+      "elevation_mm": 13100.0,
+      "name": "Example storey 4"
     },
     {
       "id": 2834,
       "partition": 0,
       "kind": "Wall",
       "level": 2833,
+      "type_id": 1990,
+      "base_offset_mm": 0.0,
+      "top_offset_mm": 0.0,
       "length_mm": 12500.0,
       "height_mm": 3200.0,
       "start_mm": [
@@ -302,13 +439,17 @@
         12500.0,
         0.0,
         13100.0
-      ]
+      ],
+      "type_name": "Wall 1"
     },
     {
       "id": 2835,
       "partition": 0,
       "kind": "Wall",
       "level": 2833,
+      "type_id": 1990,
+      "base_offset_mm": 0.0,
+      "top_offset_mm": 0.0,
       "length_mm": 11500.0,
       "height_mm": 3200.0,
       "start_mm": [
@@ -320,13 +461,17 @@
         12500.0,
         11500.0,
         13100.0
-      ]
+      ],
+      "type_name": "Wall 1"
     },
     {
       "id": 2836,
       "partition": 0,
       "kind": "Wall",
       "level": 2833,
+      "type_id": 1990,
+      "base_offset_mm": 0.0,
+      "top_offset_mm": 0.0,
       "length_mm": 12500.0,
       "height_mm": 3200.0,
       "start_mm": [
@@ -338,13 +483,17 @@
         0.0,
         11500.0,
         13100.0
-      ]
+      ],
+      "type_name": "Wall 1"
     },
     {
       "id": 2837,
       "partition": 0,
       "kind": "Wall",
       "level": 2833,
+      "type_id": 1990,
+      "base_offset_mm": 0.0,
+      "top_offset_mm": 0.0,
       "length_mm": 11500.0,
       "height_mm": 3200.0,
       "start_mm": [
@@ -356,30 +505,62 @@
         0.0,
         0.0,
         13100.0
-      ]
+      ],
+      "type_name": "Wall 1"
     },
     {
       "id": 2840,
       "partition": 0,
       "kind": "Floor",
       "level": 2833,
+      "type_id": 2000,
+      "offset_mm": 0.0,
+      "outline_mm": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          12500.0,
+          0.0
+        ],
+        [
+          12500.0,
+          11500.0
+        ],
+        [
+          0.0,
+          11500.0
+        ]
+      ],
       "bounds_mm": [
         12500.0,
         11500.0
       ],
-      "rectangle_m2": 143.75
+      "elevation_mm": 13100.0,
+      "area_m2": 143.75,
+      "perimeter_mm": 48000.0,
+      "thickness_mm": 300.0,
+      "top_mm": 13100.0,
+      "structural": false,
+      "rectangle_m2": 143.75,
+      "type_name": "Floor 1"
     },
     {
       "id": 2845,
       "partition": 0,
       "kind": "Level",
-      "elevation_mm": 16300.0
+      "elevation_mm": 16300.0,
+      "name": "Example storey 5"
     },
     {
       "id": 2846,
       "partition": 0,
       "kind": "Wall",
       "level": 2845,
+      "type_id": 1990,
+      "base_offset_mm": 0.0,
+      "top_offset_mm": 0.0,
       "length_mm": 12500.0,
       "height_mm": 3200.0,
       "start_mm": [
@@ -391,13 +572,17 @@
         12500.0,
         0.0,
         16300.0
-      ]
+      ],
+      "type_name": "Wall 1"
     },
     {
       "id": 2847,
       "partition": 0,
       "kind": "Wall",
       "level": 2845,
+      "type_id": 1990,
+      "base_offset_mm": 0.0,
+      "top_offset_mm": 0.0,
       "length_mm": 11500.0,
       "height_mm": 3200.0,
       "start_mm": [
@@ -409,13 +594,17 @@
         12500.0,
         11500.0,
         16300.0
-      ]
+      ],
+      "type_name": "Wall 1"
     },
     {
       "id": 2848,
       "partition": 0,
       "kind": "Wall",
       "level": 2845,
+      "type_id": 1990,
+      "base_offset_mm": 0.0,
+      "top_offset_mm": 0.0,
       "length_mm": 12500.0,
       "height_mm": 3200.0,
       "start_mm": [
@@ -427,13 +616,17 @@
         0.0,
         11500.0,
         16300.0
-      ]
+      ],
+      "type_name": "Wall 1"
     },
     {
       "id": 2849,
       "partition": 0,
       "kind": "Wall",
       "level": 2845,
+      "type_id": 1990,
+      "base_offset_mm": 0.0,
+      "top_offset_mm": 0.0,
       "length_mm": 11500.0,
       "height_mm": 3200.0,
       "start_mm": [
@@ -445,30 +638,62 @@
         0.0,
         0.0,
         16300.0
-      ]
+      ],
+      "type_name": "Wall 1"
     },
     {
       "id": 2852,
       "partition": 0,
       "kind": "Floor",
       "level": 2845,
+      "type_id": 2000,
+      "offset_mm": 0.0,
+      "outline_mm": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          12500.0,
+          0.0
+        ],
+        [
+          12500.0,
+          11500.0
+        ],
+        [
+          0.0,
+          11500.0
+        ]
+      ],
       "bounds_mm": [
         12500.0,
         11500.0
       ],
-      "rectangle_m2": 143.75
+      "elevation_mm": 16300.0,
+      "area_m2": 143.75,
+      "perimeter_mm": 48000.0,
+      "thickness_mm": 300.0,
+      "top_mm": 16300.0,
+      "structural": false,
+      "rectangle_m2": 143.75,
+      "type_name": "Floor 1"
     },
     {
       "id": 2857,
       "partition": 0,
       "kind": "Level",
-      "elevation_mm": 19500.0
+      "elevation_mm": 19500.0,
+      "name": "Example storey 6"
     },
     {
       "id": 2858,
       "partition": 0,
       "kind": "Wall",
       "level": 2857,
+      "type_id": 1990,
+      "base_offset_mm": 0.0,
+      "top_offset_mm": 0.0,
       "length_mm": 12500.0,
       "height_mm": 3200.0,
       "start_mm": [
@@ -480,13 +705,17 @@
         12500.0,
         0.0,
         19500.0
-      ]
+      ],
+      "type_name": "Wall 1"
     },
     {
       "id": 2859,
       "partition": 0,
       "kind": "Wall",
       "level": 2857,
+      "type_id": 1990,
+      "base_offset_mm": 0.0,
+      "top_offset_mm": 0.0,
       "length_mm": 11500.0,
       "height_mm": 3200.0,
       "start_mm": [
@@ -498,13 +727,17 @@
         12500.0,
         11500.0,
         19500.0
-      ]
+      ],
+      "type_name": "Wall 1"
     },
     {
       "id": 2860,
       "partition": 0,
       "kind": "Wall",
       "level": 2857,
+      "type_id": 1990,
+      "base_offset_mm": 0.0,
+      "top_offset_mm": 0.0,
       "length_mm": 12500.0,
       "height_mm": 3200.0,
       "start_mm": [
@@ -516,13 +749,17 @@
         0.0,
         11500.0,
         19500.0
-      ]
+      ],
+      "type_name": "Wall 1"
     },
     {
       "id": 2861,
       "partition": 0,
       "kind": "Wall",
       "level": 2857,
+      "type_id": 1990,
+      "base_offset_mm": 0.0,
+      "top_offset_mm": 0.0,
       "length_mm": 11500.0,
       "height_mm": 3200.0,
       "start_mm": [
@@ -534,30 +771,62 @@
         0.0,
         0.0,
         19500.0
-      ]
+      ],
+      "type_name": "Wall 1"
     },
     {
       "id": 2864,
       "partition": 0,
       "kind": "Floor",
       "level": 2857,
+      "type_id": 2000,
+      "offset_mm": 0.0,
+      "outline_mm": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          12500.0,
+          0.0
+        ],
+        [
+          12500.0,
+          11500.0
+        ],
+        [
+          0.0,
+          11500.0
+        ]
+      ],
       "bounds_mm": [
         12500.0,
         11500.0
       ],
-      "rectangle_m2": 143.75
+      "elevation_mm": 19500.0,
+      "area_m2": 143.75,
+      "perimeter_mm": 48000.0,
+      "thickness_mm": 300.0,
+      "top_mm": 19500.0,
+      "structural": false,
+      "rectangle_m2": 143.75,
+      "type_name": "Floor 1"
     },
     {
       "id": 2869,
       "partition": 0,
       "kind": "Level",
-      "elevation_mm": 22700.0
+      "elevation_mm": 22700.0,
+      "name": "Example storey 7"
     },
     {
       "id": 2870,
       "partition": 0,
       "kind": "Wall",
       "level": 2869,
+      "type_id": 1990,
+      "base_offset_mm": 0.0,
+      "top_offset_mm": 0.0,
       "length_mm": 12500.0,
       "height_mm": 3200.0,
       "start_mm": [
@@ -569,13 +838,17 @@
         12500.0,
         0.0,
         22700.0
-      ]
+      ],
+      "type_name": "Wall 1"
     },
     {
       "id": 2871,
       "partition": 0,
       "kind": "Wall",
       "level": 2869,
+      "type_id": 1990,
+      "base_offset_mm": 0.0,
+      "top_offset_mm": 0.0,
       "length_mm": 11500.0,
       "height_mm": 3200.0,
       "start_mm": [
@@ -587,13 +860,17 @@
         12500.0,
         11500.0,
         22700.0
-      ]
+      ],
+      "type_name": "Wall 1"
     },
     {
       "id": 2872,
       "partition": 0,
       "kind": "Wall",
       "level": 2869,
+      "type_id": 1990,
+      "base_offset_mm": 0.0,
+      "top_offset_mm": 0.0,
       "length_mm": 12500.0,
       "height_mm": 3200.0,
       "start_mm": [
@@ -605,13 +882,17 @@
         0.0,
         11500.0,
         22700.0
-      ]
+      ],
+      "type_name": "Wall 1"
     },
     {
       "id": 2873,
       "partition": 0,
       "kind": "Wall",
       "level": 2869,
+      "type_id": 1990,
+      "base_offset_mm": 0.0,
+      "top_offset_mm": 0.0,
       "length_mm": 11500.0,
       "height_mm": 3200.0,
       "start_mm": [
@@ -623,30 +904,62 @@
         0.0,
         0.0,
         22700.0
-      ]
+      ],
+      "type_name": "Wall 1"
     },
     {
       "id": 2876,
       "partition": 0,
       "kind": "Floor",
       "level": 2869,
+      "type_id": 2000,
+      "offset_mm": 0.0,
+      "outline_mm": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          12500.0,
+          0.0
+        ],
+        [
+          12500.0,
+          11500.0
+        ],
+        [
+          0.0,
+          11500.0
+        ]
+      ],
       "bounds_mm": [
         12500.0,
         11500.0
       ],
-      "rectangle_m2": 143.75
+      "elevation_mm": 22700.0,
+      "area_m2": 143.75,
+      "perimeter_mm": 48000.0,
+      "thickness_mm": 300.0,
+      "top_mm": 22700.0,
+      "structural": false,
+      "rectangle_m2": 143.75,
+      "type_name": "Floor 1"
     },
     {
       "id": 2881,
       "partition": 0,
       "kind": "Level",
-      "elevation_mm": 25900.0
+      "elevation_mm": 25900.0,
+      "name": "Example storey 8"
     },
     {
       "id": 2882,
       "partition": 0,
       "kind": "Wall",
       "level": 2881,
+      "type_id": 1990,
+      "base_offset_mm": 0.0,
+      "top_offset_mm": 0.0,
       "length_mm": 12500.0,
       "height_mm": 3200.0,
       "start_mm": [
@@ -658,13 +971,17 @@
         12500.0,
         0.0,
         25900.0
-      ]
+      ],
+      "type_name": "Wall 1"
     },
     {
       "id": 2883,
       "partition": 0,
       "kind": "Wall",
       "level": 2881,
+      "type_id": 1990,
+      "base_offset_mm": 0.0,
+      "top_offset_mm": 0.0,
       "length_mm": 11500.0,
       "height_mm": 3200.0,
       "start_mm": [
@@ -676,13 +993,17 @@
         12500.0,
         11500.0,
         25900.0
-      ]
+      ],
+      "type_name": "Wall 1"
     },
     {
       "id": 2884,
       "partition": 0,
       "kind": "Wall",
       "level": 2881,
+      "type_id": 1990,
+      "base_offset_mm": 0.0,
+      "top_offset_mm": 0.0,
       "length_mm": 12500.0,
       "height_mm": 3200.0,
       "start_mm": [
@@ -694,13 +1015,17 @@
         0.0,
         11500.0,
         25900.0
-      ]
+      ],
+      "type_name": "Wall 1"
     },
     {
       "id": 2885,
       "partition": 0,
       "kind": "Wall",
       "level": 2881,
+      "type_id": 1990,
+      "base_offset_mm": 0.0,
+      "top_offset_mm": 0.0,
       "length_mm": 11500.0,
       "height_mm": 3200.0,
       "start_mm": [
@@ -712,18 +1037,46 @@
         0.0,
         0.0,
         25900.0
-      ]
+      ],
+      "type_name": "Wall 1"
     },
     {
       "id": 2888,
       "partition": 0,
       "kind": "Floor",
       "level": 2881,
+      "type_id": 2000,
+      "offset_mm": 0.0,
+      "outline_mm": [
+        [
+          0.0,
+          0.0
+        ],
+        [
+          12500.0,
+          0.0
+        ],
+        [
+          12500.0,
+          11500.0
+        ],
+        [
+          0.0,
+          11500.0
+        ]
+      ],
       "bounds_mm": [
         12500.0,
         11500.0
       ],
-      "rectangle_m2": 143.75
+      "elevation_mm": 25900.0,
+      "area_m2": 143.75,
+      "perimeter_mm": 48000.0,
+      "thickness_mm": 300.0,
+      "top_mm": 25900.0,
+      "structural": false,
+      "rectangle_m2": 143.75,
+      "type_name": "Floor 1"
     }
   ]
 }

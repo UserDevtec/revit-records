@@ -47,7 +47,7 @@ def compare(design, refs, result):
                     level=ids["level"],
                 ),
             )
-        x, y = map(max, zip(*outline))
+        x, y = [max(q) - min(q) for q in zip(*outline)]
         area = (
             abs(
                 sum(
@@ -60,7 +60,13 @@ def compare(design, refs, result):
         record(
             ids["floor"],
             "Floor",
-            dict(level=ids["level"], bounds_mm=[x, y], rectangle_m2=area),
+            dict(
+                level=ids["level"],
+                bounds_mm=[x, y],
+                area_m2=round(area, 6),
+                outline_mm=outline,
+                elevation_mm=z,
+            ),
         )
         z += h
     return checks

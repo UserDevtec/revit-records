@@ -6,3 +6,7 @@ __pycache__/
 *.bin
 *.log
 output/
+native/bin/
+native/obj/
+*.jsonl
+native/*.dll

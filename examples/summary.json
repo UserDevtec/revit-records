@@ -115,56 +115,56 @@
     "name": "l-plan",
     "storeys": 1,
     "walls": 6,
-    "passed": 7,
+    "passed": 8,
     "total": 8
   },
   {
     "name": "u-plan",
     "storeys": 1,
     "walls": 8,
-    "passed": 9,
+    "passed": 10,
     "total": 10
   },
   {
     "name": "t-plan",
     "storeys": 1,
     "walls": 8,
-    "passed": 9,
+    "passed": 10,
     "total": 10
   },
   {
     "name": "cross-plan",
     "storeys": 1,
     "walls": 12,
-    "passed": 13,
+    "passed": 14,
     "total": 14
   },
   {
     "name": "trapezoid",
     "storeys": 1,
     "walls": 4,
-    "passed": 5,
+    "passed": 6,
     "total": 6
   },
   {
     "name": "chamfered",
     "storeys": 1,
     "walls": 8,
-    "passed": 9,
+    "passed": 10,
     "total": 10
   },
   {
     "name": "triangle",
     "storeys": 1,
     "walls": 3,
-    "passed": 4,
+    "passed": 5,
     "total": 5
   },
   {
     "name": "rotated-square",
     "storeys": 1,
     "walls": 4,
-    "passed": 5,
+    "passed": 6,
     "total": 6
   }
 ]

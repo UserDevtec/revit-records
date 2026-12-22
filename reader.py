@@ -1,7 +1,7 @@
 """Read-only probe for Revit 2026 files. Local trusted files only."""
 
 from pathlib import Path
-from model import interpret, report
+from model import interpret, report, read_text
 import csv, hashlib, re, struct, zlib, olefile
 import xml.etree.ElementTree as ET
 from collections import defaultdict
@@ -30,6 +30,7 @@ def run(source, out):
             w.writerow(fields.split())
             w.writerows(rows)
 
+    types = {}
     items = []
     streams = []
     blocks = []
@@ -120,7 +121,13 @@ def run(source, out):
                         and ident in index
                         and source.suffix.lower() == ".rvt"
                     ):
-                        candidate = interpret(buf[pos : pos + n])
+                        payload = buf[pos : pos + n]
+                        off = {"5b02": 316, "4108": 153}.get(payload[:2].hex())
+                        if off is not None:
+                            label = read_text(payload, off)
+                            if label:
+                                types[ident] = label
+                        candidate = interpret(payload, ident)
                         if candidate:
                             items.append(dict(id=ident, partition=part, **candidate))
                     recs.append(
@@ -193,6 +200,20 @@ def run(source, out):
                     len(groups[p, g, 102]),
                     len(groups[p, g, 103]),
                 )
+    for item in items:
+        if item.get("type_id") in types:
+            item["type_name"] = types[item["type_id"]]
+    if items:
+        table(
+            "properties",
+            "id kind property value",
+            (
+                (item["id"], item["kind"], k, v)
+                for item in items
+                for k, v in item.items()
+                if k not in ("id", "kind", "partition")
+            ),
+        )
     report(
         out,
         items,

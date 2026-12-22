@@ -68,10 +68,8 @@
     {
       "id": 2804,
       "kind": "Floor",
-      "status": "mismatch",
-      "fields": [
-        "rectangle_m2"
-      ]
+      "status": "pass",
+      "fields": []
     }
   ]
 }
