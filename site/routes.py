@@ -1,6 +1,7 @@
 """Generate real directory indexes for GitHub Pages, including project subpaths."""
 
 import hashlib
+from html import escape
 import json
 import re
 import unicodedata
@@ -51,6 +52,12 @@ def build_routes(out):
                 add(
                     path + "/" + slug(section) + "/" + slug(title), demo, section, title
                 )
+        if demo == "Details":
+            links = "".join(
+                f'<a data-detail href="{path}/{slug(title)}/">{escape(title)}</a>'
+                for title in info.get("study", {})
+            )
+            index = index.replace("<!-- detail links -->", links)
         for title in info.get("study", {}):
             add(path + "/" + slug(title), demo, "", title)
         if demo == "Filters":

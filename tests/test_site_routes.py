@@ -37,7 +37,11 @@ class SiteRoutes(unittest.TestCase):
             )
             self.assertEqual(data["steel-joints/twelve-bolts"][2], "Twelve bolts")
             self.assertIn("view-filters/clash-review", data)
-            self.assertIn("construction-details/d02-window-sill", data)
+            menu = (out / "index.html").read_text(encoding="utf8")
+            self.assertEqual(menu.count("<a data-detail "), 3)
+            for slug in ("d01-facade-base", "d02-window-sill", "d03-roof-parapet"):
+                key = "construction-details/" + slug
+                self.assertIn(f'<a data-detail href="{key}/">{data[key][2]}</a>', menu)
             self.assertEqual(len(data), len(set(map(tuple, data.values()))))
             for key in [*data, "local"]:
                 self.assertRegex(key, r"^[a-z0-9-]+(?:/[a-z0-9-]+)*$")
