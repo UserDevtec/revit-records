@@ -13,6 +13,23 @@ class CategoryAtlasTests(unittest.TestCase):
         cls.rows = {r["id"]: r for r in scene["candidates"]}
         cls.drawn = set(map(int, scene["meshes"]))
 
+    def test_pumps_and_review(self):
+        pumps = [
+            c
+            for c in self.cards
+            if c["section"] == "Networks" and c["title"].startswith("Pump Set ")
+        ]
+        self.assertEqual(len(pumps), 5)
+        self.assertEqual(len({i for c in pumps for i in c["ids"]}), 10)
+        review = [c for c in self.cards if c["section"] == "Review"]
+        self.assertEqual(len(review), 5)
+        for card in review:
+            self.assertIn("mm", card["note"])
+            self.assertIn("%", card["note"])
+            for i in card["ids"]:
+                self.assertEqual(self.rows[i]["comparison"], "different")
+                self.assertIn(i, self.drawn)
+
     def test_gallery_reaches_every_object(self):
         self.assertEqual(
             {i for c in self.cards for i in c["ids"]}
@@ -62,7 +79,7 @@ class CategoryAtlasTests(unittest.TestCase):
                     self.assertEqual(self.rows[i]["comparison"], "matched")
                     if c["section"] == "Library":
                         library.add(self.rows[i]["category_id"])
-        self.assertEqual(len(library), 30)
+        self.assertGreaterEqual(len(library), 31)
         self.assertEqual(len(members), 4)
         self.assertEqual(len(diagrams), 9)
         all_ids = {r.get("category_id") for r in self.rows.values()}

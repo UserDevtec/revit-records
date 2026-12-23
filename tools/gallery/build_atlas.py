@@ -397,7 +397,11 @@ def build(folder, showcase, outline, networks, content):
         )
         cards[-1]["diagram"] = True
 
-    # Only use individual instances whose geometry passed the independent API check.
+    # Keep drawn exceptions available for inspection outside the verified library.
+    with (content / "coverage.csv").open(encoding="utf-8-sig") as file:
+        differences = {
+            int(r["id"]): r for r in csv.DictReader(file) if r["status"] == "different"
+        }
     status = checks(content)
     real, _ = add(
         "Content.rvt",
@@ -405,7 +409,7 @@ def build(folder, showcase, outline, networks, content):
         False,
         status,
         lambda r: r["kind"] == "FamilyInstance"
-        and status.get(r["id"]) == "matched"
+        and status.get(r["id"]) in ("matched", "different")
         and not r.get("system_ids"),
     )
     for r in real:
@@ -416,6 +420,15 @@ def build(folder, showcase, outline, networks, content):
         )
         if not r.get("family"):
             title = r["category"] + " / " + title
+        if r["comparison"] == "different":
+            check = differences[r["source_element_id"]]
+            card(
+                "Review",
+                title,
+                [r],
+                f"{r['category']} · C# comparison · Maximum extent error {float(check['extent_error_mm']):.3f} mm · Surface area error {float(check['surface_error_percent']):.3f}%",
+            )
+            continue
         card(
             "Library",
             title,
@@ -432,6 +445,7 @@ def build(folder, showcase, outline, networks, content):
             [r],
             "Electrical Fixtures · Connected load from the power circuit study.",
         )
+    real = [r for r in real if r["comparison"] == "matched"]
     replaced = {r["category_id"] for r in real + by("FamilyInstance")}
     print(len(real) + 1, "library views", len(replaced), "library categories")
 

@@ -2,11 +2,11 @@
 
 [Explore the atlas in 3D](https://userdevtec.github.io/revit-records/atlas/) · [Check each project category](categories.md)
 
-The gallery combines twelve sources in 314 views with 766 drawn objects and 49 records without a mesh. The 130 category IDs include subcategories and generic probes. Views can share objects.
+The gallery combines twelve sources in 335 views with 793 drawn objects and 53 records without a mesh. The 130 category IDs include subcategories and generic probes. Views can share objects.
 
 ## Networks and installed content
 
-**Networks** contains nine views of verified member geometry and three interactive diagrams. Revit returned no separate geometry for the group owners. The offline reader follows their references, keeping the original model coordinates and avoiding duplicate geometry. Select **Show members** to inspect the group in a converted project.
+**Networks** contains thirteen views of verified member geometry and three interactive diagrams. Revit returned no separate geometry for the group owners. The offline reader follows their references, keeping the original model coordinates and avoiding duplicate geometry. Select **Show members** to inspect the group in a converted project.
 
 | Display | Category IDs | Examples |
 | --- | ---: | --- |
@@ -17,14 +17,16 @@ The gallery combines twelve sources in 314 views with 766 drawn objects and 49 r
 
 Circuits show their receptacles. The three unassigned circuits returned empty paths in C#. Diagrams show verified references at schematic positions. The decoder currently checks ordered power circuit connectors and their reverse links, zone space tables, pump sets, electrical load sets, supply links and two zone equipment fields. Other layouts and system types may differ.
 
-**Library** replaces 60 individual frame and DirectShape cards with 64 real family placements across 30 categories from installed English metric content. The original classification grids remain under **Tests** for regression checks. Only examples passing the comparison appear in Library. The underlying projects contain more cases.
+**Library** replaces 62 individual frame and DirectShape cards with 78 real family placements across 31 categories from installed English metric content. The original classification grids remain under **Tests** for regression checks. Only examples passing the comparison appear in Library. The underlying projects contain more cases.
 
 | Revit 2026 fixture | Category IDs matched | Custom family values matched | Meshes matched | Different | Missing |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Networks.rvt | 7,619 / 7,619 | 3,422 / 3,422 | 26 | 8 | 0 |
-| Content.rvt | 8,529 / 8,529 | 4,635 / 4,635 | 100 | 17 | 2 |
+| Networks.rvt | 7,619 / 7,619 | 3,422 / 3,422 | 34 | 0 | 0 |
+| Content.rvt | 8,529 / 8,529 | 4,635 / 4,635 | 114 | 5 | 0 |
 
-The exports share test cases. The counts are per file. Each export also reported an unsupported detail arc. The [comparison table](network-comparison.csv) lists every triangle-bearing reference object, including failures. Networks matched 22 member links across 13 groups and eight analytical links. Nine groups passed geometry checks for every member. Four other pump pairs differed in extent or area. Content includes partial light fixtures and two missing lighting devices. The custom-value comparison excludes built-in parameters.
+The exports share test cases. The counts are per file. Each export also reported an unsupported detail arc. The [comparison table](network-comparison.csv) lists every triangle-bearing reference object, including failures. Networks matched 22 member links across 13 groups and eight analytical links. All 13 groups passed geometry checks for every member, including all five pump pairs. The reader reconstructs ruled faces from paired arcs and revolves line, arc and two-knot cubic profiles. It uses geometric heuristics to choose between overlapping detail representations. The checks compare bounding coordinates and summed triangle areas, so a pass does not establish identical topology.
+
+[Review the five differences](https://userdevtec.github.io/revit-records/atlas/review/) in the round table, sewage pump, wall pack, ceiling sensor and push button. Each is drawn, with a maximum coordinate difference below 0.84 mm. All five exceed the 0.1 mm extent threshold. The ceiling sensor also exceeds the 1% area threshold. The custom-value comparison excludes built-in parameters.
 
 
 Start with **Featured**, or search by category, source element ID or example. The category selector finds views containing that category. Open a card to orbit, cut or inspect its elements. **Browse atlas** returns to the gallery. The viewer assigns local IDs to avoid collisions between models. See *source model* and *source element id* for the original reference. **Full model** shows the original Atlas.rvt fixture alone.

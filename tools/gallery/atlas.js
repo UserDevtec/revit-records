@@ -62,10 +62,11 @@ function setupCatalog(){
  const tabs=el("div","",library);tabs.id="libraryTabs";
  const description=el("div","",library);description.id="libraryDescription";
  const grid=el("div","",library);grid.id="libraryGrid";
- const featured=["Pump Set 3","HVAC zone 2","Chair-Desk","Fire Hydrant","Power circuit 1","Supply Diffuser","Conduit run 3","Door-Overhead-Sectional","Washing Machine","Dining chair","Twelve bolts","W14 · Porthole","Pedestal sink","Four-storey house","F07 · ring","Twin pump skid","Linear pendant","Workstation","Steel I column","Stairs","W07 · gable","Plate holes","Terrace planter","Open bookshelf","Lift car","Ducts and lining","Exam couch","Trapeze support","Access gate","Analysis","W18 · quarter","F14 · folded slab","Park bench"];
- const sections=["Featured","All","Networks","Library","Architecture","Wall studies","Floor studies","Components","Steel","Engineering","Data","Tests"];
+ const featured=["Pump Set 1","Pump Set 2","Pump Set 3","Pump Set 4","Pump Set 5","HVAC zone 2","Chair-Desk","Fire Hydrant","Power circuit 1","Supply Diffuser","Conduit run 3","Door-Overhead-Sectional","Washing Machine","Dining chair","Twelve bolts","W14 · Porthole","Pedestal sink","Four-storey house","F07 · ring","Twin pump skid","Linear pendant","Workstation","Steel I column","Stairs","W07 · gable","Plate holes","Terrace planter","Open bookshelf","Lift car","Ducts and lining","Exam couch","Trapeze support","Access gate","Analysis","W18 · quarter","F14 · folded slab","Park bench"];
+ const sections=["Featured","All","Networks","Library","Review","Architecture","Wall studies","Floor studies","Components","Steel","Engineering","Data","Tests"];
  const hint={
   Networks:"Inspect real member geometry or explore a connection diagram. Diagrams have no physical coordinates.",
+  Review:"These offline meshes differ from the C# export. Open a view to see the measured errors.",
   Library:"Installed Revit families placed in a new project. Each displayed instance matches the C# comparison for extents and surface area.",
   Featured:"Choose a preview to inspect the model in 3D. Each preview uses geometry decoded from a Revit file.",
   Tests:"Generic frames and DirectShape solids test category assignment and placement. They do not model category-specific behaviour.",
@@ -156,7 +157,7 @@ function setupCatalog(){
    const title=el("strong",c.title,tile);title.title=c.title;
    const label=c.section==="Library"?first.category:c.section==="Components"&&c.ids.length===2?first.category:c.section;
    el("small",label+"  ·  "+(c.diagram?"Diagram":c.records?"Properties":c.section==="Components"&&c.ids.length===2?"2 placements":c.ids.length===1?"1 object":c.ids.length+" objects"),tile);
-   if(first.comparison==="different")el("em","Check extent",tile);
+   if(first.comparison==="different")el("em","Check geometry",tile);
   }
  }
  for(const s of sections)button(s,tabs,()=>{sectionName=s;refreshCards();publishCollection()});

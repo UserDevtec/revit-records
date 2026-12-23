@@ -11,7 +11,11 @@ from revit_records.decode.parameters import (
     project_definition,
     instance_entries,
 )
-from revit_records.geometry.surface import surface_mesh, indexed_mesh
+from revit_records.geometry.surface import (
+    surface_mesh,
+    indexed_mesh,
+    profile_references,
+)
 
 CATEGORIES = {
     # Standard category labels from the Revit 2026 project category table.
@@ -536,7 +540,29 @@ class Document:
                     category = self.headers.get(ident, {}).get("category_id")
                     shape_key = (geometry_id, category)
                     if shape_key not in shapes:
-                        shapes[shape_key] = surface_mesh(
+                        detail = not family_document and CATEGORIES.get(category) in {
+                            "Mechanical Equipment",
+                            "Lighting Fixtures",
+                            "Lighting Devices",
+                            "Site",
+                            "Furniture",
+                            "Specialty Equipment",
+                            "Plumbing Equipment",
+                            "Plumbing Fixtures",
+                            "Fire Alarm Devices",
+                        }
+                        shapes[shape_key] = (
+                            surface_mesh(
+                                self.cached[geometry_id],
+                                wall=True,
+                                repair=True,
+                                recover_tapers=True,
+                                family_symbol=True,
+                                symbol_details=True,
+                            )
+                            if detail
+                            else None
+                        ) or surface_mesh(
                             self.cached[geometry_id],
                             mullion=mullion,
                             family_symbol=family_document,
@@ -553,6 +579,14 @@ class Document:
                         triangles = indexed_mesh(self.cached[geometry_id])
                         if triangles:
                             shapes[shape_key] = [triangles]
+                    if (
+                        category == -2001140
+                        and not family_document
+                        and len(shapes[shape_key]) > 1
+                        and profile_references(self.cached[geometry_id])
+                    ):
+                        # Separate revolved pump bodies may occupy the same envelope.
+                        obj["_profile_bodies"] = True
                     if shapes[shape_key]:
                         obj["_faces"] = shapes[shape_key]
             values = instance_entries(v, marker + 118, self.definitions)

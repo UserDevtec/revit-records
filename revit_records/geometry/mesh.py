@@ -134,12 +134,68 @@ def run_mesh(r):
     ]
 
 
+def detail_solids(components, category):
+    """Skip a coarse alternative only if it shares the detailed body's footprint or taper."""
+
+    def vertices(part):
+        return [v for f in part for v in f]
+
+    def bounds(points):
+        return [(min(axis), max(axis)) for axis in zip(*points)]
+
+    first, *rest = components
+    main = vertices(first)
+    span = bounds(main)
+    result = [first]
+    for part in rest:
+        pts = vertices(part)
+        other = bounds(pts)
+        if category == "Plumbing Equipment" and len(first) > 6 and len(part) == 6:
+            # Simplified box sharing the base and four sides of a detailed body.
+            if (
+                all(
+                    abs(a - b) < 0.01
+                    for a, b in zip(sum(span, ())[:5], sum(other, ())[:5])
+                )
+                and other[2][1] <= span[2][1] + 0.01
+            ):
+                if all(
+                    min(abs(x - a), abs(x - b)) < 0.01
+                    for v in pts
+                    for x, (a, b) in zip(v, other)
+                ):
+                    continue
+        if category == "Site" and len(first) > 20 and len(part) > 20:
+            # A second representation can terminate at grade on the same cone.
+            z0, z1 = span[2]
+            if z0 < other[2][0] < z1 and abs(other[2][1] - z1) < 0.01:
+                base = span[0][1]
+                top = max(x for x, y, z in main if abs(z - z1) < 0.01)
+                if 0 < top < base and all(
+                    abs(
+                        (x * x + y * y) ** 0.5
+                        - (base + (top - base) * (z - z0) / (z1 - z0))
+                    )
+                    < 0.02
+                    for x, y, z in main + pts
+                ):
+                    continue
+        result.append(part)
+    return result
+
+
 def family_mesh(r):
     result = []
     cache = r.get("_faces")
     components = cache or [
         [face for form in r.get("local_extrusions", []) for face in make(form, [])]
     ]
+    if (
+        cache
+        and len(components) > 1
+        and r.get("category") in ("Site", "Plumbing Equipment")
+    ):
+        components = detail_solids(components, r["category"])
     if cache and r.get("category") == "Doors" and len(components) > 2:
         switches = {p["name"]: p["value"] for p in r.get("instance_parameters", [])}
         modes = (switches.get("Masonry Frame"), switches.get("Dry Wall Frame"))
@@ -226,11 +282,15 @@ def family_mesh(r):
             ]
 
         spans = [extents(faces) for faces in compatible]
-        if len(spans) > 1 and all(
-            abs(x - y) <= 0.01
-            for span in spans[1:]
-            for ends, ref in zip(span, spans[0])
-            for x, y in zip(ends, ref)
+        if (
+            len(spans) > 1
+            and not r.get("_profile_bodies")
+            and all(
+                abs(x - y) <= 0.01
+                for span in spans[1:]
+                for ends, ref in zip(span, spans[0])
+                for x, y in zip(ends, ref)
+            )
         ):
             result = compatible[0]
             r["geometry_variant"] = "first of coincident alternatives"

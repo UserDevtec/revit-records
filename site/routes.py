@@ -85,4 +85,15 @@ def build_routes(out):
         (folder / "index.html").write_text(
             index.replace("<title>", f'<base href="{base}"><title>', 1), encoding="utf8"
         )
+    # Preserve bookmarks to the retired plumbing probes in the two test grids.
+    for old, grid in [
+        ("plumbing-equipment-frame", "families"),
+        ("plumbing-equipment-directshape", "directshape"),
+    ]:
+        folder = out / "atlas/tests" / old
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "index.html").write_text(
+            f'<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=../{grid}/"><title>Category tests</title><a href="../{grid}/">Open category tests</a>',
+            encoding="utf8",
+        )
     print(len(routes), "public model routes")

@@ -74,6 +74,21 @@ def project(frame, uv, cone=False):
             return [a + y * b for a, b in zip(pt[1], shift)]
         if len(cyl) == 3:
             return hermite_point(cyl, x, y)
+        if len(cyl) == 8:
+            low, high, a, b, _ = cyl[3:]
+            h = high - low
+            t = (y - low) / h
+
+            def cubic(i):
+                return (1 - t) ** 2 * (
+                    (1 + 2 * t) * a[i] + t * h * a[i + 3]
+                ) + t * t * ((3 - 2 * t) * b[i] + (t - 1) * h * b[i + 3])
+
+            radius, axial = cubic(1), cubic(3)
+            return [
+                (o + radius * (i * math.cos(x) + j * math.sin(x)) + k * axial) * 304.8
+                for o, i, j, k in zip(origin, u, w, cyl)
+            ]
         if len(cyl) == 7:
             radius = cyl[3] + y * cyl[4]
             axial = cyl[5] + y * cyl[6]
@@ -236,6 +251,7 @@ def surface_mesh(
     direct_shape=False,
     extra_edges=False,
     shaft=False,
+    symbol_details=False,
 ):
     tapered = {} if recover_tapers and wall else None
     planes = wall_frames(v, tapered) if wall else frames(v)
@@ -250,6 +266,8 @@ def surface_mesh(
     pattern = (
         rb"(?:[\x04\xe4]\x82|\x24\x83)\x08\x00" if wall else rb"[\x04\xe4]\x82\x08\x00"
     )
+    if symbol_details:
+        pattern = rb"[\x04\xe4][\x80\x82]\x08[\x00\x02]"
     if extra_edges:
         # Shape-edited slab facets and cylinder seams use additional edge flags.
         pattern = rb"(?:" + pattern + rb"|\x04\x83\x08\x00|\x04\x86\x08\x02)"
@@ -261,7 +279,9 @@ def surface_mesh(
         pattern = rb"[\x04\xe4]\x02\x08\x00"
     if repair:
         repair_frames(v, planes, pattern)
-    if family_symbol:
+    if symbol_details:
+        symbol_profiles(v, planes)
+    elif family_symbol:
         symbol_meridians(v, planes)
     if family_symbol and len(v) < 1000000:
         symbol_rails(v, planes, pattern)
@@ -333,6 +353,9 @@ def surface_mesh(
     if tapered:
         fit_tapers(planes, seams, tapered)
     fitted = fit_rims(planes, seams) if plumbing else set()
+    if symbol_details:
+        # Resolve ambiguous cone seams against a planar end cap first.
+        seams.sort(key=lambda e: bool(planes[e[0]][-1]) and bool(planes[e[1]][-1]))
     for a, b, points, j in seams:
         if any(
             planes[k][-1] and len(planes[k][-1]) == 5 and not planes[k][-1][3]
@@ -415,17 +438,32 @@ def surface_mesh(
                 for k, edges in group.items()
                 if rings([list(e) for e in edges])
             }
-        faces = component_mesh(planes, group, modes, recover_tapers, trim_chords)
+        faces = component_mesh(
+            planes, group, modes, recover_tapers, trim_chords, symbol_details
+        )
         if faces:
             components.append(faces)
     return components
 
 
-def component_mesh(planes, paths, modes, family_form=False, trim_chords=False):
+def component_mesh(
+    planes, paths, modes, family_form=False, trim_chords=False, symbol_details=False
+):
     result = []
     for key, edges in paths.items():
         frame = planes[key]
         faces = None
+        if (
+            symbol_details
+            and len(edges) > 4
+            and frame[-1]
+            and len(frame[-1]) in (1, 5, 6, 8)
+        ):
+            patch = curved_patch(frame, edges)
+            if not patch:
+                return []
+            result.extend(patch)
+            continue
         if frame[-1] and len(frame[-1]) == 1:
             if len(edges) != 4 or not rings([list(e) for e in edges]):
                 return []
@@ -484,8 +522,17 @@ def component_mesh(planes, paths, modes, family_form=False, trim_chords=False):
                     tri.append(opposite[b])
                 result.append([project(frame, point) for point in tri])
             continue
-        if frame[-1] and len(frame[-1]) in (5, 6):
+        if frame[-1] and len(frame[-1]) in (5, 6, 8):
             pole = False
+            if symbol_details and len(edges) == 2:
+                p, q = edges
+                joins = [[p[0], q[-1]], [p[-1], q[0]]]
+                if all(
+                    math.dist(project(frame, a), project(frame, c)) < 0.001
+                    for a, b in joins
+                    for c in (b, [(u + v) / 2 for u, v in zip(a, b)])
+                ):
+                    edges = edges + joins
             if len(edges) == 3:
                 ends = [pt for edge in edges for pt in (edge[0], edge[-1])]
                 loose = [
@@ -501,7 +548,7 @@ def component_mesh(planes, paths, modes, family_form=False, trim_chords=False):
                     ):
                         edges = edges + [[a, b]]
                         pole = True
-            loops = rings(edges)
+            loops = rings([list(e) for e in edges])
             if len(loops) != 1:
                 return []
             xs, ys = zip(*loops[0])
@@ -573,6 +620,28 @@ def component_mesh(planes, paths, modes, family_form=False, trim_chords=False):
                 ]
 
             xx, yy = samples(xs), samples(ys)
+            if symbol_details and not pole:
+                rail = max(
+                    (e for e in edges if abs(e[0][1] - e[-1][1]) < 1e-8),
+                    key=len,
+                    default=[],
+                )
+                if (
+                    len(rail) > 3
+                    and abs(abs(rail[0][0] - rail[-1][0]) - (max(xs) - min(xs))) < 1e-6
+                ):
+                    xx = sorted(set(x for x, y in rail))
+                if len(frame[-1]) == 6:
+                    # An interior bulge needs a finer grid than its boundary circles.
+                    major, minor, phase = frame[-1][3:]
+
+                    def radius(t):
+                        return abs(major + minor * math.cos(t + phase))
+
+                    if radius((low + high) / 2) > 1.05 * max(radius(low), radius(high)):
+                        xx = samples(xs)
+                if len(frame[-1]) == 8:
+                    yy = sorted(set(ys))
             if pole:
                 # A pole is a single point. Use a central fan, with a second
                 # fan across the last latitude, for sparse cap boundaries.
@@ -1127,6 +1196,181 @@ def symbol_rails(data, planes, pattern):
             for x, y, pt in edge
         ):
             planes[key] = (None, None, None, (rails,))
+
+
+def profile_references(v):
+    refs = {}
+    for hit in re.finditer(rb"\x04\x00\x08\x00", v):
+        j = hit.start()
+        pos = j + 8 + 2 * (v[j + 8 : j + 10] == b"\x7f\x05")
+        if pos + 158 > len(v):
+            continue
+        k = struct.unpack_from("<I", v, pos)[0]
+        for offset in (pos + 78, pos + 180, pos + 182, pos + 304):
+            tag = v[offset + 100 : offset + 102].hex()
+            if tag in ("8b07", "7d08", "ab08") and unit(
+                struct.unpack_from("<3d", v, offset + 72)
+            ):
+                refs[struct.unpack_from("<I", v, offset + 96)[0]] = (k, tag, offset)
+    return refs
+
+
+def symbol_profiles(data, planes):
+    """Resolve line, arc and cubic profiles in the symbol curve table by reference order."""
+    refs = profile_references(data)
+    doubles = {}
+    for h in re.finditer(rb"\x04\x00\x08\x00", data):
+        at = h.start() + 8
+        at += 2 * (data[at : at + 2] == b"\x7f\x05")
+        if data[at + 82 : at + 84] == data[at + 88 : at + 90] == b"\x7d\x08":
+            k = struct.unpack_from("<I", data, at)[0]
+            a, _, b = struct.unpack_from("<IHI", data, at + 78)
+            doubles[k] = a, b
+    if not refs and not doubles:
+        return
+    markers = [m.end() for m in re.finditer(rb"\x04\x00[\x00\x08]\x01", data)]
+    ids = sorted(set(refs) | {n for pair in doubles.values() for n in pair})
+    if len(markers) < len(ids):
+        return
+    lookup = dict(zip(ids, markers[-len(ids) :]))
+    for key, pair in doubles.items():
+        rails = {}
+        # A ruled face has two arc references instead of a planar frame.
+        for y, k in enumerate(pair):
+            j = lookup[k]
+            if j + 96 > len(data):
+                break
+            l, h, *p = struct.unpack_from("<12d", data, j)
+            if not (
+                -1e5 < l < h < 1e5
+                and unit(p[:3])
+                and unit(p[3:6])
+                and 0 < p[6] < 1e5
+                and all(abs(x) < 1e5 for x in p[7:])
+            ):
+                break
+
+            def curve(x):
+                t = l + (h - l) * x
+                return [
+                    304.8
+                    * (p[d + 7] + p[6] * (p[d] * math.cos(t) + p[d + 3] * math.sin(t)))
+                    for d in range(3)
+                ]
+
+            rails[y] = [(n / 80, curve(n / 80)) for n in range(81)]
+        if len(rails) == 2:
+            planes[key] = (None, None, None, (rails,))
+    for ref in sorted(refs):
+        j = lookup[ref]
+        key, tag, off = refs[ref]
+        if j + 64 > len(data) or key not in planes or planes[key][0] is None:
+            continue
+        axis = struct.unpack_from("<3d", data, off + 72)
+        low, high, r, _, z, dr, _, dz = struct.unpack_from("<8d", data, j)
+        if not -1e5 < low < high < 1e5:
+            continue
+        o, u, w, c = planes[key]
+        if tag == "ab08" and j + 133 <= len(data):
+            flag, count, *values = struct.unpack_from("<BI14d", data, j + 16)
+            if flag or count != 2 or not all(abs(x) < 1e5 for x in values):
+                continue
+            if values[0] != low or values[7] != high or high - low < 1e-10:
+                continue
+            planes[key] = (
+                o,
+                u,
+                w,
+                (*axis, low, high, values[:7], values[7:], "hermite"),
+            )
+        elif tag == "8b07" and unit((dr, dz)) and abs(r) < 1e5 and abs(z) < 1e5:
+            planes[key] = (o, u, w, (*axis, r, dr, z, dz))
+        elif (
+            tag == "7d08"
+            and j + 96 <= len(data)
+            and unit((r, z))
+            and abs(r * dr + z * dz) < 1e-8
+            and unit((dr, dz))
+        ):
+            minor, major, _, shift = struct.unpack_from("<4d", data, j + 64)
+            if 0 < minor < 1e5 and abs(major) < 1e5 and abs(shift) < 1e5:
+                center = tuple(v + shift * a for v, a in zip(o, axis))
+                planes[key] = (
+                    center,
+                    u,
+                    w,
+                    (
+                        *(axis if r * dz - z * dr > 0 else [-x for x in axis]),
+                        major,
+                        minor,
+                        math.atan2(-dr, r),
+                    ),
+                )
+
+
+def curved_patch(frame, edges):
+    loops = rings([list(p) for p in edges])
+    if not loops:
+        return []
+    ff = []
+    for q in extrude(
+        [[(round(x, 9), round(y, 9)) for x, y in ring] for ring in loops], 0, 0
+    ):
+        a, b, c, d = q
+        if any(abs(x) > 10000 for pt in q for x in pt):
+            return []
+        nx = max(1, math.ceil((b[0] - a[0]) * 6))
+        ny = max(1, math.ceil(max(d[1] - a[1], c[1] - b[1]) * 6))
+        if len(ff) + nx * ny > 10000:
+            return []
+        if len(frame[-1]) == 6 and abs(frame[-1][4]) < 0.04:
+            ny = max(1, math.ceil(max(d[1] - a[1], c[1] - b[1]) * 2))
+
+        def sample(i, j):
+            t = i / nx
+            u = j / ny
+            # Follow the adjacent face chord at a sampled trim, avoiding cracks.
+            if j in (0, ny):
+                x = (1 - t) * a[0] + t * b[0]
+                y = (1 - t) * a[1] + t * b[1] if j == 0 else (1 - t) * d[1] + t * c[1]
+                for e in edges:
+                    if (
+                        abs(e[0][1] - y) < 1e-8
+                        and abs(e[-1][1] - y) < 1e-8
+                        and len(e) > 2
+                    ):
+                        for p, q in zip(e, e[1:]):
+                            if (
+                                min(p[0], q[0]) <= x <= max(p[0], q[0])
+                                and abs(q[0] - p[0]) > 1e-9
+                            ):
+                                w = (x - p[0]) / (q[0] - p[0])
+                                return [
+                                    (1 - w) * l + w * r
+                                    for l, r in zip(
+                                        project(frame, p), project(frame, q)
+                                    )
+                                ]
+            return project(
+                frame,
+                (
+                    (1 - t) * a[0] + t * b[0],
+                    (1 - u) * ((1 - t) * a[1] + t * b[1])
+                    + u * ((1 - t) * d[1] + t * c[1]),
+                ),
+            )
+
+        for i in range(nx):
+            for j in range(ny):
+                ff.append(
+                    [
+                        sample(i, j),
+                        sample(i + 1, j),
+                        sample(i + 1, j + 1),
+                        sample(i, j + 1),
+                    ]
+                )
+    return ff
 
 
 def symbol_meridians(data, planes):
