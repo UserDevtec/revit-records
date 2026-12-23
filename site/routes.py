@@ -1,5 +1,6 @@
 """Generate real directory indexes for GitHub Pages, including project subpaths."""
 
+import hashlib
 import json
 import re
 import unicodedata
@@ -69,6 +70,14 @@ def build_routes(out):
         + ";\n",
         encoding="utf8",
     )
+    # Version the shell scripts and sample fetches together. A cached app.js
+    # from a previous deployment may otherwise ignore the new URL entirely.
+    digest = hashlib.sha256()
+    for name in ["app.js", "routes.js", *(demo + ".html" for demo in DEMOS)]:
+        digest.update((out / name).read_bytes())
+    version = digest.hexdigest()[:12]
+    for script in ("routes.js", "app.js"):
+        index = index.replace(f'src="{script}"', f'src="{script}?v={version}"')
     for path in ["", *routes, "local"]:
         folder = out / path
         folder.mkdir(parents=True, exist_ok=True)

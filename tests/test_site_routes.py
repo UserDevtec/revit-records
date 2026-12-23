@@ -17,6 +17,7 @@ class SiteRoutes(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp)
             copyfile(ROOT / "site/index.html", out / "index.html")
+            copyfile(ROOT / "site/app.js", out / "app.js")
             for demo in routes["DEMOS"]:
                 path = next(
                     p / (demo + ".html")
@@ -44,6 +45,8 @@ class SiteRoutes(unittest.TestCase):
                 self.assertEqual(
                     urljoin("/revit-records/" + key + "/", base), "/revit-records/"
                 )
+                self.assertIn("app.js?v=", page)
+                self.assertIn("routes.js?v=", page)
                 self.assertEqual(page.count("<a data-demo="), 7)
 
     def test_empty_slug(self):
