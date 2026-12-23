@@ -51,6 +51,9 @@ def _decode(source, out, display_name=None):
             w.writerows(rows)
 
     document = Document()
+    project_records = {}
+    if source.suffix.lower() == ".rvt":
+        import project_info
     increments = history = b""
     chosen = {}
     duplicates = []
@@ -62,6 +65,8 @@ def _decode(source, out, display_name=None):
     groups = defaultdict(set)
     layout = bytearray(source.read_bytes()[:512])
     with olefile.OleFileIO(str(source)) as f:
+        if source.suffix.lower() == ".rvt":
+            project = project_info.file_info(f)
         if f.exists("PartAtom"):
             xml = f.openstream("PartAtom").read()
             (out / "PartAtom.xml").write_bytes(xml)
@@ -188,6 +193,14 @@ def _decode(source, out, display_name=None):
                             )
                         if seq or not prior or rank > prior:
                             document.add(part, seq, t, ident, buf[pos : pos + n])
+                            if (
+                                source.suffix.lower() == ".rvt"
+                                and t == 102
+                                and not seq
+                                and ident in index
+                                and buf[pos : pos + 2].hex() in project_info.TAGS
+                            ):
+                                project_records[ident] = bytes(buf[pos : pos + n])
                             if not seq:
                                 chosen[ident, t] = rank
                     recs.append(
@@ -269,6 +282,16 @@ def _decode(source, out, display_name=None):
             duplicates,
         )
     items = document.resolve(family_document=source.suffix.lower() == ".rfa")
+    if source.suffix.lower() == ".rvt":
+        import json
+
+        details = project_info.decode(
+            project, project_records, items, document.builtins
+        )
+        (out / "project_info.json").write_text(
+            json.dumps(details, indent=2, ensure_ascii=False, allow_nan=False),
+            encoding="utf-8",
+        )
     import uuid
 
     alphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_$"

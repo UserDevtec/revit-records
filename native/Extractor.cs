@@ -152,6 +152,39 @@ public static class Extractor
         };
     }
 
+    public static void WriteProject(Document document, string path)
+    {
+        if (document.IsFamilyDocument) throw new ArgumentException("Expected a project");
+        var locations = document.ProjectLocations.Cast<ProjectLocation>().Select(loc =>
+        {
+            var site = loc.GetSiteLocation();
+            var pos = loc.GetProjectPosition(XYZ.Zero);
+            return new {
+                id = loc.Id.Value, name = loc.Name, site = site.Id.Value,
+                latitude = site.Latitude, longitude = site.Longitude, time_zone = site.TimeZone,
+                east = pos.EastWest, north = pos.NorthSouth, elevation = pos.Elevation, angle = pos.Angle
+            };
+        }).ToArray();
+        using var collector = new FilteredElementCollector(document);
+        var views = collector.OfClass(typeof(View)).Cast<View>().Select(v => new {
+            id = v.Id.Value, name = v.Name, scale = v.Scale, template = v.IsTemplate,
+            level = v.GenLevel?.Id.Value, kind = v.ViewType.ToString(),
+            placed = (v as ViewSheet)?.GetAllPlacedViews().Select(i=>i.Value).ToArray()
+        }).ToArray();
+        using var styles = new FilteredElementCollector(document);
+        var graphics = styles.OfClass(typeof(GraphicsStyle)).Cast<GraphicsStyle>().Select(g => new {
+            id = g.Id.Value, category = g.GraphicsStyleCategory.Id.Value, mode = g.GraphicsStyleType.ToString()
+        }).ToArray();
+        using var patterns = new FilteredElementCollector(document);
+        var lines = patterns.OfClass(typeof(LinePatternElement)).Cast<LinePatternElement>().Select(p => new {
+            id = p.Id.Value, segments = p.GetLinePattern().GetSegments().Select(s => new {
+                kind = s.Type.ToString(), length = s.Length * 304.8
+            }).ToArray()
+        }).ToArray();
+        using var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write);
+        JsonSerializer.Serialize(stream, new { locations, views, graphics, lines, active = document.ActiveProjectLocation.Id.Value });
+    }
+
     public static void Write(Document document, string path)
     {
         using var file = new StreamWriter(new FileStream(path, FileMode.CreateNew, FileAccess.Write));

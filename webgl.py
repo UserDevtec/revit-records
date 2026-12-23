@@ -71,7 +71,11 @@ def render(folder, name, data=None):
                 ]
             )
     fam = folder / "family_structure.json"
+    project = folder / "project_info.json"
     meta = dict(
+        project=(
+            json.loads(project.read_text(encoding="utf8")) if project.exists() else None
+        ),
         name=name,
         categories=CATEGORIES,
         inventory=inventory,

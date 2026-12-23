@@ -168,3 +168,17 @@ The RFA reader writes `builtin_values.csv` with an owner ID, negative parameter 
 Run `python audit_family_builtins.py OUTPUT REFERENCE.jsonl` after reading a family. This writes `builtin_coverage.csv` by API class and built-in ID. It counts populated C# values, including zero and empty strings, using the same owner and parameter IDs. Null slots are excluded. This measures coverage of reference values. It does not measure extra predictions or establish support for all IDs. Frequently repeated material records can dominate the aggregate.
 
 For some family symbols the ordered 7D 08 and 8B 07 references identify trailing meridian arcs and lines. Adjacent face samples constrain the reconstructed surfaces. Sparse spherical poles can close at a single point in XYZ. Some rectangular ruled patches have two dissimilar rails. Interpolate between corresponding parameters only after checking all four boundary edges. Subdivision of a sampled curved trim can otherwise introduce new extrema. For out-of-bounds free forms the reader retries with straight chords between the original trim samples.
+
+## Project information in RVT files
+
+The reader writes `project_info.json` and embeds it in the WebGL report. Select **Project information** to search and export it. The panel opens automatically for projects without renderable geometry. Reports can include client names, addresses, authors and coordinates. Review them before sharing.
+
+- BasicFileInfo provides the format and build. The ProjectInformation ZIP contains an Atom entry. Selected type 102 records supply keyed project fields, phases, revisions, plan views, sheets and viewports. Sheet links require both endpoints to resolve.
+- Stored project locations point to site records. The inverse rigid transform gives the east, north and elevation offsets in millimetres. Locations can include internal records. The reader does not identify the active location.
+- Materials include display properties. Graphics styles include category IDs and projection/cut modes. Library records include named definitions and line pattern segments. Schedule names do not describe the schedule contents.
+
+### Reproducing the comparison
+
+Build the native extractor and set REVIT_FIXTURES to a new, empty directory. Run `pyrevit run generate_project_info.py --revit=2026`. For each of Blank, Harbour and North, run `python reader.py <fixtures>/<name>.rvt <reports>/<name>`. Then run `python validate_project_info.py <fixtures> <reports>`. Only the validator reads the C# exports.
+
+The three metric Revit 2026 examples cover a blank project and two variations with a wall, a plan on a sheet, a revision and changed project and site properties. The checks compare selected values by element ID. They do not measure total coverage. Layouts are version-sensitive. Missing entries may indicate unsupported records. Sheet rendering, arbitrary view types, annotations and complete graphics overrides remain outside this report.

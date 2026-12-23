@@ -1,0 +1,361 @@
+"""Read project-level metadata from selected RVT records, without the API."""
+
+import io
+import math
+import struct
+import zipfile
+import xml.etree.ElementTree as ET
+from semantics import read_text
+
+FIELDS = {
+    -1019008: "Organization Name",
+    -1019007: "Organization Description",
+    -1019006: "Building Name",
+    -1019005: "Author",
+    -1019004: "IfcSite GUID",
+    -1019003: "IfcBuilding GUID",
+    -1019002: "IfcProject GUID",
+    -1006321: "Project Issue Date",
+    -1006320: "Project Status",
+    -1006319: "Client Name",
+    -1006318: "Project Address",
+    -1006317: "Project Name",
+    -1006316: "Project Number",
+}
+CATALOG = {
+    "020a": ("Line pattern", 119),
+    "2603": ("Color fill scheme", 119),
+    "4e0c": ("Parameter definition", 228),
+    "2c09": ("HVAC space type", 254),
+    "2b09": ("Daily schedule", 105),
+    "9102": ("Annual schedule", 3029),
+    "8604": ("View type", 186),
+}
+TAGS = {
+    *CATALOG,
+    "cc08",
+    "fe07",
+    "130d",
+    "170d",
+    "180d",
+    "e008",
+    "e108",
+    "7804",
+    "6e04",
+    "8d08",
+    "7c04",
+    "6f0d",
+    "8604",
+}
+VIEWS = {
+    "7804": "Plan",
+    "6e04": "Sheet",
+    "7c04": "Project browser",
+    "6f0d": "System browser",
+}
+
+
+def file_info(ole):
+    result = {"file": {}, "information": {}}
+    if ole.exists("BasicFileInfo"):
+        v = ole.openstream("BasicFileInfo").read(512)
+        version = read_text(v, 14)
+        if version and version.isdigit() and len(version) == 4:
+            result["file"]["Format"] = version
+            build = read_text(v, 26)
+            if (
+                build
+                and build.isprintable()
+                and len(build) < 80
+                and not any(c in build for c in "/\\")
+            ):
+                result["file"]["Build"] = build
+    if not ole.exists("ProjectInformation"):
+        return result
+    try:
+        # Never extract archive paths. Some contain full temporary directories.
+        with zipfile.ZipFile(
+            io.BytesIO(ole.openstream("ProjectInformation").read())
+        ) as archive:
+            for member in archive.infolist()[:8]:
+                if member.file_size > 2_000_000 or member.is_dir():
+                    continue
+                with archive.open(member) as f:
+                    xml = f.read(2_000_001)
+                if len(xml) > 2_000_000 or b"<!DOCTYPE" in xml.upper():
+                    continue
+                root = ET.fromstring(xml)
+                stamp = root.findtext("{*}updated")
+                if stamp:
+                    result["file"]["Updated"] = stamp
+                for group in root.findall(".//{*}feature/{*}group"):
+                    for node in group:
+                        key = node.tag.split("}")[-1]
+                        if key == "title" or not node.text:
+                            continue
+                        name = node.get("displayName") or key.replace("_", " ")
+                        result["information"][name] = node.text
+    except (ValueError, RuntimeError, zipfile.BadZipFile, ET.ParseError, EOFError):
+        pass
+    return result
+
+
+def strings(v, j, count):
+    values = []
+    for _ in range(count):
+        val = read_text(v, j)
+        if val is None:
+            return []
+        values.append(val)
+        j += 4 + len(val.encode("utf-16le"))
+    return values
+
+
+def position(v):
+    if len(v) < 120:
+        return {}
+    t = struct.unpack_from("<12d", v, len(v) - 112)
+    a, b, _, c, d, _, _, _, z, x, y, h = t
+    if not all(math.isfinite(q) for q in t) or not all(
+        abs(q) < 1e-7
+        for q in (a - d, b + c, z - 1, a * a + b * b - 1, t[2], t[5], t[6], t[7])
+    ):
+        return {}
+    if max(abs(x), abs(y), abs(h)) > 1e8:
+        return {}
+    return {
+        "East (mm)": round((-a * x - c * y) * 304.8, 6),
+        "North (mm)": round((-b * x - d * y) * 304.8, 6),
+        "Elevation (mm)": round(-h * 304.8, 6),
+        "Rotation (deg)": round(math.degrees(math.atan2(b, a)), 9),
+    }
+
+
+def view(v, tag, key):
+    anchor = v.find(bytes.fromhex("ffffffffd10c"), 100, 2000)
+    if anchor < 0:
+        return
+    name = read_text(v, anchor + 10)
+    if name is None:
+        return
+    end = anchor + 14 + len(name.encode("utf-16le"))
+    if end + 142 > len(v) or v[end : end + 6] != bytes.fromhex("ffffffffd011"):
+        return
+    if name == "???" and tag in ("7c04", "6f0d"):
+        name = {"7c04": "Project View", "6f0d": "System Browser"}[tag]
+    row = dict(id=key, name=name, kind=VIEWS[tag])
+    ratio = struct.unpack_from("<d", v, end + 134)[0]
+    if 1e-6 <= ratio <= 1 and abs(1 / ratio - round(1 / ratio)) < 1e-6:
+        row["scale"] = round(1 / ratio)
+    for offset, label in [(22, "type_id"), (54, "level_id")]:
+        ref = struct.unpack_from("<q", v, end + offset)[0]
+        if ref > 0:
+            row[label] = ref
+    for pid, label, fmt in [
+        (-1012102, "phase_id", "q"),
+        (-1012103, "phase_filter_id", "q"),
+        (-1011002, "detail_level", "i"),
+    ]:
+        j = v.find(struct.pack("<q", pid), end)
+        if j >= 0 and j + 16 <= len(v):
+            value = struct.unpack_from("<" + fmt, v, j + 8)[0]
+            if value >= 0:
+                row[label] = value
+    if tag == "6e04":
+        vals = strings(v, end + 250, 6)
+        if vals and vals[0] and all(x.isprintable() or not x for x in vals):
+            row.update(
+                zip(
+                    (
+                        "number",
+                        "issue_date",
+                        "drawn_by",
+                        "checked_by",
+                        "designed_by",
+                        "approved_by",
+                    ),
+                    vals,
+                )
+            )
+    return row
+
+
+def catalog_record(key, tag, v):
+    if tag == "fe07":
+        if len(v) < 127 or v[105:111] != bytes.fromhex("fffffffffc07"):
+            return
+        count = struct.unpack_from("<I", v, 119)[0]
+        if (
+            count > 1024
+            or v[123 : 123 + 6 * count] != bytes.fromhex("fffffffffb07") * count
+        ):
+            return
+        label, j = "Fill pattern", 123 + 6 * count
+    else:
+        label, j = CATALOG[tag]
+    name = read_text(v, j)
+    if not name or not name.isprintable():
+        return
+    entry = dict(id=key, kind=label, name=name)
+    if tag == "020a":
+        pos = j + 4 + len(name.encode("utf-16le"))
+        if pos + 4 > len(v):
+            return entry
+        n = struct.unpack_from("<I", v, pos)[0]
+        if n > 4096 or pos + 4 + 12 * n > len(v):
+            return entry
+        segments = []
+        for i in range(n):
+            length, kind = struct.unpack_from("<di", v, pos + 4 + i * 12)
+            if not 0 <= length < 1e5 or kind not in (0, 1, 2):
+                return entry
+            segments.append(
+                dict(
+                    kind=("Dash", "Space", "Dot")[kind],
+                    length_mm=round(length * 304.8, 7),
+                )
+            )
+        entry["segments"] = segments
+    return entry
+
+
+def graphic(key, v):
+    j = v.find(bytes.fromhex("ffffffffc808"), 80, 300)
+    if j < 0 or j + 34 > len(v):
+        return
+    cat, _, mode, pattern = struct.unpack_from("<qqiq", v, j + 6)
+    if mode not in (1, 2) or not cat:
+        return
+    return dict(
+        id=key,
+        category_id=cat,
+        mode=("Projection", "Cut")[mode - 1],
+        line_pattern_id=pattern,
+    )
+
+
+def decode(data, records, items, builtins):
+    library, graphics, materials = [], [], []
+    for k, values in builtins.items():
+        if -1140355 not in values:
+            continue
+        row = dict(id=k, name=values[-1140355])
+        for pid, label in [
+            (-1002551, "transparency"),
+            (-1002553, "smoothness"),
+            (-1002554, "shininess"),
+        ]:
+            if pid in values:
+                row[label] = values[pid]
+        if isinstance(values.get(-1002550), int) and 0 <= values[-1002550] <= 0xFFFFFF:
+            row["color"] = "#" + values[-1002550].to_bytes(3, "little").hex()
+        materials.append(row)
+    phases, views, sheets, locations, revisions, ports, types = (
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+    )
+    levels = {r["id"]: r for r in items if r["kind"] == "Level"}
+    for k, v in records.items():
+        tag = v[:2].hex()
+        if tag in CATALOG or tag == "fe07":
+            entry = catalog_record(k, tag, v)
+            if entry:
+                library.append(entry)
+        if tag == "cc08":
+            style = graphic(k, v)
+            if style:
+                graphics.append(style)
+        if tag == "130d":
+            data["project_id"] = k
+            for pid, label in FIELDS.items():
+                j = v.find(struct.pack("<q", pid), 80)
+                if j >= 0:
+                    val = read_text(v, j + 8)
+                    if val is not None:
+                        data["information"][label] = val
+        elif tag == "170d":
+            name = read_text(v, 105)
+            if name:
+                phases[k] = dict(id=k, name=name)
+        elif tag == "180d":
+            vals = strings(v, 105, 5)
+            if vals:
+                row = dict(id=k)
+                row.update(
+                    zip(
+                        ("description", "issued_by", "issued_to", "date", "number"),
+                        vals,
+                    )
+                )
+                revisions[k] = row
+        elif tag == "8604":
+            name = read_text(v, 186)
+            if name and name.isprintable():
+                types[k] = name
+        elif tag in VIEWS:
+            row = view(v, tag, k)
+            if row:
+                (sheets if tag == "6e04" else views)[k] = row
+        elif tag == "8d08" and len(v) >= 120:
+            number = read_text(v, 105)
+            if number is not None:
+                ports[k] = dict(
+                    id=k,
+                    sheet_id=struct.unpack_from("<q", v, 70)[0],
+                    view_id=struct.unpack_from("<q", v, len(v) - 25)[0],
+                    detail_number=number,
+                )
+        elif tag == "e008" and len(v) >= 160:
+            name = read_text(v, 117)
+            site = struct.unpack_from("<q", v, len(v) - 16)[0]
+            ref = records.get(site, b"")
+            if not name or ref[:2] != b"\xe1\x08" or len(ref) < 151:
+                continue
+            row = dict(id=k, name=name, site_id=site, **position(v))
+            lat, lon, tz = struct.unpack_from("<3d", ref, 127)
+            if abs(lat) <= math.pi / 2 and abs(lon) <= math.pi and -14 <= tz <= 14:
+                row.update(
+                    {
+                        "Latitude (deg)": round(math.degrees(lat), 9),
+                        "Longitude (deg)": round(math.degrees(lon), 9),
+                        "UTC offset (h)": tz,
+                    }
+                )
+            locations[k] = row
+    for row in views.values():
+        level = levels.get(row.get("level_id"))
+        if level:
+            row["level"] = level.get("name")
+        if row.get("type_id") in types:
+            row["kind"] = types[row["type_id"]]
+        if row.get("phase_id") in phases:
+            row["phase"] = phases[row["phase_id"]]["name"]
+    valid = []
+    for row in ports.values():
+        sheet = sheets.get(row["sheet_id"])
+        plan = views.get(row["view_id"])
+        if sheet and plan:
+            valid.append(row)
+            sheet.setdefault("views", []).append(plan["name"])
+            plan.setdefault("sheets", []).append(sheet.get("number", sheet["name"]))
+    data.update(
+        library=library,
+        graphics=graphics,
+        materials=materials,
+        phases=list(phases.values()),
+        revisions=list(revisions.values()),
+        locations=list(locations.values()),
+        levels=[
+            {k: r[k] for k in ("id", "name", "elevation_mm") if k in r}
+            for r in levels.values()
+        ],
+        views=list(views.values()),
+        sheets=list(sheets.values()),
+        viewports=valid,
+    )
+    return data
