@@ -2,51 +2,119 @@
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Revit Records · WebGL</title>
 <style>
-*{box-sizing:border-box}body{margin:0;color:#173547;background:#f6f8fa;font:14px/1.45 system-ui,sans-serif;display:flex;flex-direction:column;height:100dvh}
-header{background:#102e3c;color:white;display:flex;align-items:center;padding:16px 21px;gap:22px}header b{font-size:12px;letter-spacing:2px;color:#90e2d2}header strong{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}a{color:inherit}main{display:grid;grid-template-columns:270px minmax(0,1fr) 310px;min-height:0;flex:1}
-aside{background:white;min-width:0;overflow:auto;padding:16px;border-right:1px solid #d6e0e5}
-aside:last-child{border-left:1px solid #d6e0e5;border-right:0}section{position:relative;min-width:0;background:radial-gradient(ellipse at 50% 35%,#fcfdfe,#dee7ea);overflow:hidden}
+[hidden]{display:none!important}
+:root{--border:#dfe4eb;--blue:#245ad9;--tint:#eaf1ff;--muted:#657389;--shadow:0 2px 6px #142b5110,0 6px 20px #142b5108}
+*{box-sizing:border-box;scrollbar-width:thin;scrollbar-color:#d6dde7 transparent}
+body{margin:0;height:100dvh;color:#222d3e;display:flex;flex-direction:column;font:13px/1.45 "Segoe UI",system-ui,sans-serif}
+header,footer,.paneTitle,nav,.tools,.corner,#controls,.actions,.cat,.row{display:flex;align-items:center;gap:6px}
+header{height:48px;padding:0 16px;gap:16px;border-bottom:1px solid var(--border)}
+header b{color:var(--blue)}header strong{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+main{position:relative;display:flex;min-height:0;flex:1}
+aside{flex:none;width:clamp(222px,19vw,288px);background:white;overflow:auto;padding:0 14px 14px;border-right:1px solid var(--border)}
+aside:last-child{width:clamp(246px,20vw,310px);border:0;border-left:1px solid var(--border)}
+.paneTitle{margin:0 -14px 14px;padding:0 12px 0 16px;height:46px;background:#fff;position:sticky;top:0;z-index:1;border-bottom:1px solid var(--border);gap:9px}
+h2{font-size:14px;font-weight:600;flex:1;margin:0}
+h3{font-size:11px;color:var(--muted);letter-spacing:.07em;text-transform:uppercase;margin:18px 0 8px}
+button,input,select{background:white;border:1px solid var(--border);padding:7px 10px;font:inherit;color:inherit;border-radius:6px;max-width:100%;accent-color:var(--blue)}
+button,select,summary,input[type=range]{cursor:pointer}
+button:hover,button[aria-pressed=true],.on{background:var(--tint);color:var(--blue)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #6394ff}
+input[type=search],select{width:100%;margin-bottom:9px}
+#query{background:#f6f8fb;padding-left:31px}
+.search{position:relative}.search svg{position:absolute;left:9px;top:8px;color:var(--muted)}
+small,dt,footer{font-size:12px;color:var(--muted)}
+#controls{margin:8px 0}#controls button{border:0;font-size:12px;padding:5px 7px;font-weight:600}
+#reset{margin-left:auto;color:var(--blue)}
+#summary{display:block;margin:10px 0 6px}
+.cat,.row{border:0;width:100%;text-align:left;gap:9px;padding:7px 6px}
+.cat i,.row i{width:10px;height:10px;border-radius:3px;flex-shrink:0}
+.cat span,.row span{flex:1;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.row small,.cat small{font-variant-numeric:tabular-nums}
+#list{max-height:36vh;overflow:auto;margin:-6px -5px 12px}
+#list:empty{display:none}
+#list+.paneTitle{position:static;border-top:1px solid var(--border)}
+#details,#family{overflow-wrap:anywhere}#details>p{color:var(--muted);text-align:center;padding:12px;line-height:1.6}
+#details>p svg{display:block;margin:0 auto 10px;width:25px;height:25px}
+dl{margin:6px 0}dt{padding-top:5px}dd{margin:2px 0 5px;border-bottom:1px solid #edf0f5;padding-bottom:5px;overflow-wrap:anywhere}
+summary{font-weight:600;margin:12px 0}.actions{flex-wrap:wrap;margin:10px 0}
+#coverage{margin-top:16px;border-top:1px solid var(--border)}
+section{position:relative;min-width:0;flex:1;background:radial-gradient(circle,#d8dfe9 .75px,transparent 1px) 50% 50%/20px 20px,#f5f7fa;overflow:hidden}
 canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
-h2{font-size:17px;margin:0 0 10px}h3{font-size:11px;text-transform:uppercase;letter-spacing:1px;margin:18px 0 8px;color:#527080}
-button,input,select{font:inherit;color:inherit;border:1px solid #cfdbdf;background:#fff;border-radius:6px;padding:7px 10px;max-width:100%}button{cursor:pointer}button:hover,.on{background:#e2f5ef;color:#075c54}button:disabled{opacity:.5;cursor:default}
-input[type=search],select{width:100%;margin-bottom:9px}input{accent-color:#07786a}small{color:#516f7a}
-nav,footer{position:absolute;display:flex;gap:6px;flex-wrap:wrap;left:15px;right:15px;align-items:center}nav{top:15px}footer{bottom:15px;pointer-events:none;justify-content:space-between}footer span,nav label{background:#ffffffeb;border-radius:7px;padding:7px 10px;font-size:12px;box-shadow:0 1px 5px #16374413}nav label[hidden]{display:none}nav label{display:flex;align-items:center;gap:5px}input[type=range]{width:90px;padding:0}
-.cat,.row{width:100%;display:flex;align-items:center;gap:7px;border:0;text-align:left;padding:7px 5px;border-bottom:1px solid #edf1f3;border-radius:0;font-size:13px}.cat span,.row span{flex:1;overflow-wrap:anywhere}.cat i{width:10px;height:10px;border-radius:3px;flex-shrink:0}.row small{font-size:11px}
-dl{margin:4px 0}dt{font-size:12px;color:#567380}dd{margin:2px 0 7px;overflow-wrap:anywhere;border-bottom:1px solid #e8edef;padding-bottom:5px}
-#details{overflow-wrap:anywhere}#notice{position:absolute;left:10%;right:10%;top:32%;background:white;border-radius:10px;box-shadow:0 6px 25px #19374617;padding:20px}
-summary{cursor:pointer;font-weight:600;margin:7px 0}#list{max-height:34vh;overflow:auto}#list:empty{display:none}.actions{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}#status{font-size:12px;color:#9be0cd}#controls{margin-bottom:10px}
-@media(max-width:980px){main{grid-template-columns:210px minmax(0,1fr) 235px}aside{padding:9px}footer span+span{display:none}}
-@media(max-width:710px){main{display:flex;flex-direction:column;overflow:auto}section{order:-1;min-height:54vh}aside{overflow:visible}header b,#status{display:none}header{padding:9px}#cats{max-height:160px;overflow:auto}nav{left:6px;top:6px}}
-#projectOpen{background:#a2e8d9;color:#123944;border:none;font-weight:600;white-space:nowrap}
+svg.icon{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.iconBtn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;padding:7px}
+nav,.tools,.corner,#cutPanel,#notice{position:absolute}
+nav,.tools,#cutPanel,#notice,.corner>button{background:white;border:1px solid var(--border);border-radius:9px;box-shadow:var(--shadow);padding:4px;gap:3px}
+nav,.corner{top:14px;left:14px}nav{font-size:12px;font-weight:500}
+.corner{left:auto;right:14px}.corner>button{padding:9px}
+.tools,#cutPanel{bottom:18px;left:50%;transform:translateX(-50%)}
+.tools .iconBtn{padding:9px}.tools svg{width:19px;height:19px}
+.sep{height:20px;border-left:1px solid var(--border);margin:0 4px}
+#cutPanel{bottom:76px;padding:10px 14px;white-space:nowrap}
+#clip{vertical-align:middle;padding:0}#lightControl{display:block}
+#cube{position:absolute;right:12px;top:60px;width:86px;height:86px;filter:drop-shadow(0 3px 3px #38518014)}
+#cube polygon{cursor:pointer;stroke:#8796ad;stroke-width:1.1;stroke-linejoin:round}
+#cube polygon:hover{fill:#b5d1ff}
+#cube text{font:600 10px "Segoe UI",sans-serif;fill:#455771;pointer-events:none}
+#axis{position:absolute;left:12px;bottom:12px;width:80px;height:80px;pointer-events:none}
+#notice{left:10%;right:10%;top:38%;padding:16px;text-align:center}
+footer{padding:5px 14px;border-top:1px solid var(--border);gap:16px;font-size:11px}
+#status{margin-right:auto}#status:before{content:"";display:inline-block;width:7px;height:7px;background:#28a678;border-radius:50%;margin-right:7px}
+#projectOpen{white-space:nowrap}
+@media(max-width:1050px){footer span:last-child{display:none}#axis{width:55px;bottom:70px}aside:last-child{width:225px}}
+@media(max-width:890px){aside{position:absolute;inset:0 auto 0 0;z-index:2;box-shadow:var(--shadow);width:min(290px,88vw)}aside:last-child{left:auto;right:0;width:min(290px,88vw)}}
+@media(max-width:550px){#axis,footer span:nth-child(2),nav svg.icon{display:none}nav{left:7px}.corner{right:7px}footer{gap:4px}header b{display:none}.tools .iconBtn{padding:7px}#cube{width:65px;top:56px}nav .iconBtn{padding:7px 6px}#projectOpen{font-size:0;gap:0}}
+
 #projectDialog{width:min(920px,92vw);max-height:86dvh;box-sizing:border-box;border:none;border-radius:12px;padding:0;color:#173547;box-shadow:0 12px 60px #102e3c44}
 #projectDialog::backdrop{background:#102e3c80}
-#projectBar{display:flex;align-items:center;gap:12px;padding:16px 21px;background:#102e3c;color:white}
+#projectBar{display:flex;align-items:center;gap:12px;padding:16px 21px;background: #1c2a42;color:white}
 #projectBar h2{flex:1;margin:0}#projectBar button{color:#173547}
 #projectTabs{display:flex;flex-wrap:wrap;gap:5px;padding:12px 20px;background:#f1f6f7}
-#projectTabs button[aria-pressed=true]{background:#087667;border-color:#087667;color:white}
+#projectTabs button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:white}
 #projectBody{overflow:auto;padding:0 22px 18px;max-height:48dvh}
 #projectBody dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:0 20px}
 #projectBody dt{grid-row:auto;margin-top:8px}#projectBody dd{white-space:pre-wrap;min-height:24px}
 #projectBody select{padding:9px 14px;max-width:100%;margin-top:14px;background:white;color:inherit;border:1px solid #aebfc6;border-radius:6px}
-#graphicsPanel{margin-bottom:10px}#graphicsPanel label{display:block;color:#12695e;font-weight:600;margin-bottom:5px}#graphicsHint{display:block;line-height:1.4}
+#graphicsPanel{margin-bottom:10px}#graphicsPanel label{display:block;color:var(--muted);font-weight:600;margin-bottom:5px}#graphicsHint{display:block;line-height:1.4}
 #projectBody table{border-collapse:collapse;width:100%;text-align:left;font-size:13px}
 #projectBody th,#projectBody td{padding:9px 10px;border-bottom:1px solid #e4ebee;vertical-align:top;min-width:60px}
 #projectBody th{white-space:nowrap;position:sticky;top:0;background:white;color:#507182}
 #projectBody td{max-width:290px;overflow-wrap:anywhere}
 #projectHint{padding:10px 22px;display:block;background:#f1f6f7}
 @media(max-width:710px){header{gap:8px;padding:10px}#projectBar{flex-wrap:wrap}#projectBody{max-height:45dvh}#projectTabs{padding:6px}#projectTabs button{padding:5px}}
+#atlas:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:12px}
+#atlas button{padding:7px 4px;font-size:12px}
+#atlas button[aria-pressed=true]{color:white;background:var(--blue);border-color:var(--blue)}
+#studyNote{background:#eff4ff;color:#344968;padding:12px;border-left:3px solid #678ee4;border-radius:4px;font-size:13px;margin:10px 0}
 </style>
-<header><b>REVIT RECORDS</b><strong id="title"></strong><span id="status">Loading model…</span><button hidden id="projectOpen">Project information</button><a href="index.html" id="classic">Classic view</a></header>
+<header><b>REVIT RECORDS</b><strong id="title"></strong><a href="index.html" id="classic">Classic view</a></header>
 <dialog id="projectDialog" aria-labelledby="projectTitle"><div id="projectBar"><h2 id="projectTitle">Project information</h2><button id="projectSave">Export JSON</button><button id="projectClose" aria-label="Close project information">Close</button></div><div id="projectTabs"></div><div id="projectBody"></div><small id="projectHint">Read locally from the RVT. Saved reports can contain project addresses and coordinates.</small></dialog>
-<main><aside><h2>Model browser</h2><input id="query" type="search" placeholder="ID, family, type or mark" aria-label="Search model">
+<main><aside id="browser">
+<div class="paneTitle" data-icon="browser"><h2>Model browser</h2><button id="browserClose" data-icon="left" title="Hide model browser"></button></div>
+<div id="atlas" hidden></div><div class="search" data-icon="search"><input id="query" type="search" placeholder="ID, family, type or mark" aria-label="Search model"></div>
 <div id="graphicsPanel" hidden><label for="graphicsView">View graphics</label><select id="graphicsView"><option value="">All model geometry</option></select><small id="graphicsHint"></small></div>
 <select id="level" aria-label="Level"><option value="">All levels</option></select>
 <select id="scope" aria-label="Record scope"><option value="physical">Physical geometry</option><option value="volumes">Rooms and spaces</option><option value="analysis">Analytical geometry</option><option value="all">All geometry</option><option value="bounds">Bounds only</option><option value="records">Records without geometry</option></select>
-<div id="controls"><button id="all">All categories</button> <button id="reset">Reset</button></div><small id="summary"></small><div id="cats"></div>
-<h3>Coverage</h3><div id="counts"></div><small>Records can include types, views and annotations. A record without a mesh is not necessarily a missing solid.</small></aside>
-<section><canvas id="canvas"></canvas><nav><button id="iso">3D</button><button id="top">Plan</button><button id="front">Front</button><button id="fit">Fit</button><label>Cut height <input id="clip" type="range" min="0" max="100" value="100" aria-label="Cut height"></label><label id="lightControl" hidden><input type="checkbox" id="light">Light distribution</label></nav>
-<div id="notice" hidden></div><footer><span id="stats"></span><span>Drag to orbit · Shift + drag to pan · Wheel to zoom</span></footer></section>
-<aside><h2>Elements</h2><div id="list"></div><div id="details"></div><div id="family"></div></aside></main>
+<label id="lightControl" hidden><input type="checkbox" id="light">Light distribution</label><div id="controls"><button id="all">All categories</button> <button id="reset">Reset</button></div><small id="summary"></small><div id="cats"></div>
+<details id="coverage"><summary>Coverage</summary><div id="counts"></div><small>Records can include types, views and annotations. A record without a mesh is not necessarily a missing solid.</small></details></aside>
+<section><canvas id="canvas" aria-label="Interactive 3D model"></canvas>
+<nav aria-label="Views">
+<button id="browserOpen" data-icon="left" title="Model browser"></button>
+<button id="iso" data-icon="iso">3D</button><button id="top" data-icon="top">Plan</button><button id="front" data-icon="front">Front</button>
+</nav>
+<div class="corner"><button hidden id="projectOpen" data-icon="info">Project information</button><button id="inspectorOpen" data-icon="right" title="Elements and properties"></button></div>
+<svg id="cube" viewBox="0 0 100 100" text-anchor="middle" aria-label="Click a face to change view"></svg>
+<svg id="axis" viewBox="0 0 100 100" text-anchor="middle" aria-hidden="true"></svg>
+<div class="tools" role="group" aria-label="Navigation">
+<button id="orbit" data-icon="orbit" title="Orbit"></button><button id="pan" data-icon="pan" title="Pan"></button><i class="sep"></i>
+<button id="minus" data-icon="minus" title="Zoom out"></button><button id="plus" data-icon="plus" title="Zoom in"></button>
+<button id="fit" data-icon="fit" title="Fit"></button><i class="sep"></i>
+<button id="cut" data-icon="cut" title="Cut height" aria-controls="cutPanel" aria-pressed="false"></button></div>
+<div id="cutPanel" hidden><label>Cut height <input id="clip" type="range" min="0" max="100" value="100" aria-label="Cut height"></label></div>
+<div id="notice" hidden></div></section>
+<aside id="inspector"><div class="paneTitle" data-icon="elements"><h2>Elements</h2><button id="inspectorClose" data-icon="right" title="Hide elements and properties"></button></div>
+<div id="list"></div><div class="paneTitle" data-icon="properties"><h2>Properties</h2></div>
+<div id="details"></div><div id="family"></div></aside></main>
+<footer><span id="status">Loading model…</span><span id="stats"></span><span>Drag to orbit · Shift + drag to pan · Wheel to zoom</span></footer>
 <script type="application/json" id="info">{"project":{"file":{},"information":{"Example":"Switch between the four views under View graphics."},"units":{"formats":[{"spec":"autodesk.spec.aec.electrical:apparentPower-2.0.0","symbol":"autodesk.unit.symbol:vA-1.0.1","unit":"autodesk.unit.unit:voltAmperes-1.0.1","accuracy":1.0,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.electrical:apparentPowerDensity-1.0.0","symbol":"autodesk.unit.symbol:vAPerMSup2-1.0.0","unit":"autodesk.unit.unit:voltAmperesPerSquareMeter-1.0.0","accuracy":0.01,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.electrical:cableTraySize-2.0.0","symbol":"autodesk.unit.symbol:mm-1.0.1","unit":"autodesk.unit.unit:millimeters-1.0.1","accuracy":1.0,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.electrical:colorTemperature-2.0.0","symbol":"autodesk.unit.symbol:kelvin-1.0.0","unit":"autodesk.unit.unit:kelvin-1.0.0","accuracy":1.0,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.electrical:conduitSize-2.0.0","symbol":"autodesk.unit.symbol:mm-1.0.1","unit":"autodesk.unit.unit:millimeters-1.0.1","accuracy":1.0,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.electrical:costRateEnergy-2.0.0","symbol":"","unit":"autodesk.unit.unit:currencyPerWattHour-1.0.1","accuracy":1.0,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.electrical:costRatePower-2.0.0","symbol":"","unit":"autodesk.unit.unit:currencyPerWatt-1.0.1","accuracy":1.0,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.electrical:current-2.0.0","symbol":"autodesk.unit.symbol:ampere-1.0.0","unit":"autodesk.unit.unit:amperes-1.0.0","accuracy":1.0,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.electrical:demandFactor-2.0.0","symbol":"autodesk.unit.symbol:percent-1.0.1","unit":"autodesk.unit.unit:percentage-1.0.1","accuracy":0.01,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.electrical:efficacy-2.0.0","symbol":"autodesk.unit.symbol:lmPerW-1.0.1","unit":"autodesk.unit.unit:lumensPerWatt-1.0.1","accuracy":1.0,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.electrical:frequency-2.0.0","symbol":"autodesk.unit.symbol:hz-1.0.1","unit":"autodesk.unit.unit:hertz-1.0.1","accuracy":1.0,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.electrical:illuminance-2.0.0","symbol":"autodesk.unit.symbol:lx-1.0.1","unit":"autodesk.unit.unit:lux-1.0.1","accuracy":1.0,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.electrical:luminance-2.0.0","symbol":"autodesk.unit.symbol:cdPerMSup2-1.0.1","unit":"autodesk.unit.unit:candelasPerSquareMeter-1.0.1","accuracy":1.0,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.electrical:luminousFlux-2.0.0","symbol":"autodesk.unit.symbol:lm-1.0.1","unit":"autodesk.unit.unit:lumens-1.0.1","accuracy":1.0,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.electrical:luminousIntensity-2.0.0","symbol":"autodesk.unit.symbol:cd-1.0.0","unit":"autodesk.unit.unit:candelas-1.0.0","accuracy":1.0,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.electrical:potential-2.0.0","symbol":"autodesk.unit.symbol:volt-1.0.1","unit":"autodesk.unit.unit:volts-1.0.1","accuracy":1.0,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.electrical:power-2.0.1","symbol":"autodesk.unit.symbol:watt-1.0.1","unit":"autodesk.unit.unit:watts-1.0.1","accuracy":1.0,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.electrical:powerDensity-2.0.0","symbol":"autodesk.unit.symbol:wPerMSup2-1.0.1","unit":"autodesk.unit.unit:wattsPerSquareMeter-1.0.1","accuracy":0.01,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.electrical:powerPerLength-2.0.0","symbol":"","unit":"autodesk.unit.unit:wattsPerMeter-1.0.0","accuracy":1.0,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.electrical:resistivity-2.0.0","symbol":"autodesk.unit.symbol:ohmM-1.0.1","unit":"autodesk.unit.unit:ohmMeters-1.0.1","accuracy":9.999999999999999e-05,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.electrical:temperature-2.0.0","symbol":"autodesk.unit.symbol:degreeC-1.0.1","unit":"autodesk.unit.unit:celsius-1.0.1","accuracy":1.0,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.electrical:temperatureDifference-2.0.0","symbol":"autodesk.unit.symbol:degreeCInterval-1.0.1","unit":"autodesk.unit.unit:celsiusInterval-1.0.1","accuracy":1.0,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.electrical:wattage-2.0.0","symbol":"autodesk.unit.symbol:watt-1.0.1","unit":"autodesk.unit.unit:watts-1.0.1","accuracy":1.0,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.electrical:wireDiameter-2.0.0","symbol":"autodesk.unit.symbol:mm-1.0.1","unit":"autodesk.unit.unit:millimeters-1.0.1","accuracy":0.01,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.energy:energy-2.0.2","symbol":"autodesk.unit.symbol:joule-1.0.1","unit":"autodesk.unit.unit:joules-1.0.1","accuracy":1.0,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.energy:heatCapacityPerArea-2.0.0","symbol":"autodesk.unit.symbol:kJPerMSup2K-1.0.0","unit":"autodesk.unit.unit:kilojoulesPerSquareMeterKelvin-1.0.0","accuracy":0.01,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.energy:heatTransferCoefficient-2.0.0","symbol":"autodesk.unit.symbol:wPerMSup2K-1.0.1","unit":"autodesk.unit.unit:wattsPerSquareMeterKelvin-1.0.1","accuracy":9.999999999999999e-05,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.energy:isothermalMoistureCapacity-2.0.0","symbol":"","unit":"autodesk.unit.unit:cubicMetersPerKilogram-1.0.0","accuracy":1.0,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.energy:permeability-2.0.0","symbol":"autodesk.unit.symbol:ngPerPaSMSup2-1.0.1","unit":"autodesk.unit.unit:nanogramsPerPascalSecondSquareMeter-1.0.1","accuracy":9.999999999999999e-05,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.energy:specificHeat-2.0.0","symbol":"autodesk.unit.symbol:jPerGDegreeC-1.0.1","unit":"autodesk.unit.unit:joulesPerGramDegreeCelsius-1.0.1","accuracy":9.999999999999999e-05,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.energy:specificHeatOfVaporization-2.0.0","symbol":"autodesk.unit.symbol:jPerG-1.0.1","unit":"autodesk.unit.unit:joulesPerGram-1.0.1","accuracy":9.999999999999999e-05,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.energy:thermalConductivity-2.0.0","symbol":"autodesk.unit.symbol:wPerMK-1.0.1","unit":"autodesk.unit.unit:wattsPerMeterKelvin-1.0.1","accuracy":9.999999999999999e-05,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.energy:thermalGradientCoefficientForMoistureCapacity-2.0.0","symbol":"","unit":"autodesk.unit.unit:kilogramsPerKilogramKelvin-1.0.0","accuracy":1.0,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.energy:thermalMass-2.0.0","symbol":"autodesk.unit.symbol:kJPerK-1.0.1","unit":"autodesk.unit.unit:kilojoulesPerKelvin-1.0.1","accuracy":0.01,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.energy:thermalResistance-2.0.0","symbol":"autodesk.unit.symbol:mSup2KPerW-1.0.1","unit":"autodesk.unit.unit:squareMeterKelvinsPerWatt-1.0.1","accuracy":9.999999999999999e-05,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.hvac:airFlow-2.0.0","symbol":"autodesk.unit.symbol:lPerS-1.0.1","unit":"autodesk.unit.unit:litersPerSecond-1.0.1","accuracy":0.09999999999999999,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.hvac:airFlowDensity-2.0.0","symbol":"autodesk.unit.symbol:lPerSMSup2-1.0.1","unit":"autodesk.unit.unit:litersPerSecondSquareMeter-1.0.1","accuracy":0.01,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.hvac:airFlowDividedByCoolingLoad-2.0.0","symbol":"autodesk.unit.symbol:lPerSKw-1.0.1","unit":"autodesk.unit.unit:litersPerSecondKilowatt-1.0.1","accuracy":0.01,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.hvac:airFlowDividedByVolume-2.0.0","symbol":"autodesk.unit.symbol:lPerSMSup3-1.0.1","unit":"autodesk.unit.unit:litersPerSecondCubicMeter-1.0.1","accuracy":0.01,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.hvac:angularSpeed-2.0.0","symbol":"autodesk.unit.symbol:rpm-1.0.0","unit":"autodesk.unit.unit:revolutionsPerMinute-1.0.0","accuracy":0.001,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.hvac:areaDividedByCoolingLoad-2.0.0","symbol":"autodesk.unit.symbol:mSup2PerKw-1.0.1","unit":"autodesk.unit.unit:squareMetersPerKilowatt-1.0.1","accuracy":0.01,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.hvac:areaDividedByHeatingLoad-2.0.0","symbol":"autodesk.unit.symbol:mSup2PerKw-1.0.1","unit":"autodesk.unit.unit:squareMetersPerKilowatt-1.0.1","accuracy":9.999999999999999e-05,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.hvac:coolingLoad-2.0.0","symbol":"autodesk.unit.symbol:watt-1.0.1","unit":"autodesk.unit.unit:watts-1.0.1","accuracy":1.0,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.hvac:coolingLoadDividedByArea-2.0.0","symbol":"autodesk.unit.symbol:wPerMSup2-1.0.1","unit":"autodesk.unit.unit:wattsPerSquareMeter-1.0.1","accuracy":0.01,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.hvac:coolingLoadDividedByVolume-2.0.0","symbol":"autodesk.unit.symbol:wPerMSup3-1.0.1","unit":"autodesk.unit.unit:wattsPerCubicMeter-1.0.1","accuracy":0.01,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.hvac:crossSection-2.0.0","symbol":"autodesk.unit.symbol:mmSup2-1.0.1","unit":"autodesk.unit.unit:squareMillimeters-1.0.1","accuracy":1.0,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.hvac:density-2.0.0","symbol":"autodesk.unit.symbol:kgPerMSup3-1.0.1","unit":"autodesk.unit.unit:kilogramsPerCubicMeter-1.0.1","accuracy":9.999999999999999e-05,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.hvac:diffusivity-2.0.0","symbol":"","unit":"autodesk.unit.unit:squareMetersPerSecond-1.0.0","accuracy":1.0,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.hvac:ductInsulationThickness-2.0.0","symbol":"autodesk.unit.symbol:mm-1.0.1","unit":"autodesk.unit.unit:millimeters-1.0.1","accuracy":1.0,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.hvac:ductLiningThickness-2.0.0","symbol":"autodesk.unit.symbol:mm-1.0.1","unit":"autodesk.unit.unit:millimeters-1.0.1","accuracy":1.0,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.hvac:ductSize-2.0.0","symbol":"autodesk.unit.symbol:mm-1.0.1","unit":"autodesk.unit.unit:millimeters-1.0.1","accuracy":1.0,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.hvac:factor-2.0.0","symbol":"autodesk.unit.symbol:percent-1.0.1","unit":"autodesk.unit.unit:percentage-1.0.1","accuracy":0.01,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.hvac:flowPerPower-2.0.0","symbol":"","unit":"autodesk.unit.unit:cubicMetersPerWattSecond-1.0.0","accuracy":1.0,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.hvac:friction-2.0.0","symbol":"autodesk.unit.symbol:paPerM-1.0.1","unit":"autodesk.unit.unit:pascalsPerMeter-1.0.1","accuracy":0.01,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.hvac:heatGain-2.0.0","symbol":"autodesk.unit.symbol:watt-1.0.1","unit":"autodesk.unit.unit:watts-1.0.1","accuracy":1.0,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.hvac:heatingLoad-2.0.0","symbol":"autodesk.unit.symbol:watt-1.0.1","unit":"autodesk.unit.unit:watts-1.0.1","accuracy":1.0,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.hvac:heatingLoadDividedByArea-2.0.0","symbol":"autodesk.unit.symbol:wPerMSup2-1.0.1","unit":"autodesk.unit.unit:wattsPerSquareMeter-1.0.1","accuracy":0.01,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.hvac:heatingLoadDividedByVolume-2.0.0","symbol":"autodesk.unit.symbol:wPerMSup3-1.0.1","unit":"autodesk.unit.unit:wattsPerCubicMeter-1.0.1","accuracy":0.01,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.hvac:massPerTime-2.0.0","symbol":"","unit":"autodesk.unit.unit:kilogramsPerHour-1.0.0","accuracy":1.0,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.hvac:power-2.0.1","symbol":"autodesk.unit.symbol:watt-1.0.1","unit":"autodesk.unit.unit:watts-1.0.1","accuracy":1.0,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.hvac:powerDensity-2.0.0","symbol":"autodesk.unit.symbol:wPerMSup2-1.0.1","unit":"autodesk.unit.unit:wattsPerSquareMeter-1.0.1","accuracy":0.01,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.hvac:powerPerFlow-2.0.0","symbol":"","unit":"autodesk.unit.unit:wattsPerCubicMeterPerSecond-1.0.0","accuracy":1.0,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.hvac:pressure-2.0.0","symbol":"autodesk.unit.symbol:pa-1.0.1","unit":"autodesk.unit.unit:pascals-1.0.1","accuracy":0.09999999999999999,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.hvac:roughness-2.0.0","symbol":"autodesk.unit.symbol:mm-1.0.1","unit":"autodesk.unit.unit:millimeters-1.0.1","accuracy":0.01,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.hvac:slope-2.0.0","symbol":"autodesk.unit.symbol:percent-1.0.1","unit":"autodesk.unit.unit:percentage-1.0.1","accuracy":0.01,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.hvac:temperature-2.0.0","symbol":"autodesk.unit.symbol:degreeC-1.0.1","unit":"autodesk.unit.unit:celsius-1.0.1","accuracy":1.0,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.hvac:temperatureDifference-2.0.0","symbol":"autodesk.unit.symbol:degreeCInterval-1.0.1","unit":"autodesk.unit.unit:celsiusInterval-1.0.1","accuracy":1.0,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.hvac:velocity-2.0.0","symbol":"autodesk.unit.symbol:mPerS-1.0.1","unit":"autodesk.unit.unit:metersPerSecond-1.0.1","accuracy":0.09999999999999999,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.hvac:viscosity-2.0.0","symbol":"autodesk.unit.symbol:paDashS-1.0.1","unit":"autodesk.unit.unit:pascalSeconds-1.0.1","accuracy":9.999999999999999e-06,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.infrastructure:stationing-2.0.0","symbol":"","unit":"autodesk.unit.unit:stationingMeters-1.0.0","accuracy":0.01,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.infrastructure:stationingInterval-2.0.0","symbol":"","unit":"autodesk.unit.unit:meters-1.0.0","accuracy":0.01,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.piping:density-2.0.0","symbol":"autodesk.unit.symbol:kgPerMSup3-1.0.1","unit":"autodesk.unit.unit:kilogramsPerCubicMeter-1.0.1","accuracy":9.999999999999999e-05,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.piping:flow-2.0.0","symbol":"autodesk.unit.symbol:lPerS-1.0.1","unit":"autodesk.unit.unit:litersPerSecond-1.0.1","accuracy":0.09999999999999999,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.piping:friction-2.0.0","symbol":"autodesk.unit.symbol:paPerM-1.0.1","unit":"autodesk.unit.unit:pascalsPerMeter-1.0.1","accuracy":0.01,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.piping:mass-2.0.0","symbol":"autodesk.unit.symbol:kg-1.0.0","unit":"autodesk.unit.unit:kilograms-1.0.0","accuracy":0.01,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.piping:massPerTime-2.0.0","symbol":"","unit":"autodesk.unit.unit:kilogramsPerHour-1.0.0","accuracy":1.0,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.piping:pipeDimension-2.0.0","symbol":"autodesk.unit.symbol:mm-1.0.1","unit":"autodesk.unit.unit:millimeters-1.0.1","accuracy":0.01,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.piping:pipeInsulationThickness-2.0.0","symbol":"autodesk.unit.symbol:mm-1.0.1","unit":"autodesk.unit.unit:millimeters-1.0.1","accuracy":1.0,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.piping:pipeMassPerUnitLength-2.0.0","symbol":"autodesk.unit.symbol:kgPerM-1.0.1","unit":"autodesk.unit.unit:kilogramsPerMeter-1.0.1","accuracy":0.01,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.piping:pipeSize-2.0.0","symbol":"autodesk.unit.symbol:mm-1.0.1","unit":"autodesk.unit.unit:millimeters-1.0.1","accuracy":1.0,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.piping:pressure-2.0.0","symbol":"autodesk.unit.symbol:pa-1.0.1","unit":"autodesk.unit.unit:pascals-1.0.1","accuracy":0.09999999999999999,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.piping:roughness-2.0.0","symbol":"autodesk.unit.symbol:mm-1.0.1","unit":"autodesk.unit.unit:millimeters-1.0.1","accuracy":0.001,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.piping:slope-2.0.0","symbol":"autodesk.unit.symbol:percent-1.0.1","unit":"autodesk.unit.unit:percentage-1.0.1","accuracy":0.01,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.piping:temperature-2.0.0","symbol":"autodesk.unit.symbol:degreeC-1.0.1","unit":"autodesk.unit.unit:celsius-1.0.1","accuracy":1.0,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.piping:temperatureDifference-2.0.0","symbol":"autodesk.unit.symbol:degreeCInterval-1.0.1","unit":"autodesk.unit.unit:celsiusInterval-1.0.1","accuracy":1.0,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.piping:velocity-2.0.0","symbol":"autodesk.unit.symbol:mPerS-1.0.1","unit":"autodesk.unit.unit:metersPerSecond-1.0.1","accuracy":0.09999999999999999,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.piping:viscosity-2.0.0","symbol":"autodesk.unit.symbol:paDashS-1.0.1","unit":"autodesk.unit.unit:pascalSeconds-1.0.1","accuracy":9.999999999999999e-06,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.piping:volume-2.0.0","symbol":"autodesk.unit.symbol:liter-1.0.1","unit":"autodesk.unit.unit:liters-1.0.1","accuracy":0.09999999999999999,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.structural:acceleration-2.0.0","symbol":"autodesk.unit.symbol:mPerSSup2-1.0.1","unit":"autodesk.unit.unit:metersPerSecondSquared-1.0.1","accuracy":0.09999999999999999,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.structural:areaForce-2.0.0","symbol":"autodesk.unit.symbol:kNPerMSup2-1.0.1","unit":"autodesk.unit.unit:kilonewtonsPerSquareMeter-1.0.1","accuracy":0.01,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.structural:areaForceScale-2.0.0","symbol":"autodesk.unit.symbol:mSup3PerKN-1.0.1","unit":"autodesk.unit.unit:cubicMetersPerKilonewton-1.0.1","accuracy":0.01,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.structural:areaSpringCoefficient-2.0.0","symbol":"autodesk.unit.symbol:kNPerMSup3-1.0.1","unit":"autodesk.unit.unit:kilonewtonsPerCubicMeter-1.0.1","accuracy":0.09999999999999999,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.structural:barDiameter-2.0.0","symbol":"autodesk.unit.symbol:mm-1.0.1","unit":"autodesk.unit.unit:millimeters-1.0.1","accuracy":1.0,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.structural:crackWidth-2.0.0","symbol":"autodesk.unit.symbol:mm-1.0.1","unit":"autodesk.unit.unit:millimeters-1.0.1","accuracy":0.01,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.structural:displacement-2.0.0","symbol":"autodesk.unit.symbol:cm-1.0.1","unit":"autodesk.unit.unit:centimeters-1.0.1","accuracy":0.01,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.structural:energy-2.0.0","symbol":"autodesk.unit.symbol:kJ-1.0.1","unit":"autodesk.unit.unit:kilojoules-1.0.1","accuracy":0.09999999999999999,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.structural:force-2.0.0","symbol":"autodesk.unit.symbol:kN-1.0.1","unit":"autodesk.unit.unit:kilonewtons-1.0.1","accuracy":0.01,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.structural:forceScale-2.0.0","symbol":"autodesk.unit.symbol:mPerKN-1.0.0","unit":"autodesk.unit.unit:metersPerKilonewton-1.0.0","accuracy":0.01,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.structural:frequency-2.0.0","symbol":"autodesk.unit.symbol:hz-1.0.1","unit":"autodesk.unit.unit:hertz-1.0.1","accuracy":0.09999999999999999,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.structural:lineSpringCoefficient-2.0.0","symbol":"autodesk.unit.symbol:kNPerMSup2-1.0.1","unit":"autodesk.unit.unit:kilonewtonsPerSquareMeter-1.0.1","accuracy":0.09999999999999999,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.structural:linearForce-2.0.0","symbol":"autodesk.unit.symbol:kNPerM-1.0.1","unit":"autodesk.unit.unit:kilonewtonsPerMeter-1.0.1","accuracy":0.01,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.structural:linearForceScale-2.0.0","symbol":"autodesk.unit.symbol:mSup2PerKN-1.0.1","unit":"autodesk.unit.unit:squareMetersPerKilonewton-1.0.1","accuracy":0.01,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.structural:linearMoment-2.0.0","symbol":"autodesk.unit.symbol:kNDashMPerM-1.0.1","unit":"autodesk.unit.unit:kilonewtonMetersPerMeter-1.0.1","accuracy":0.01,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.structural:linearMomentScale-2.0.0","symbol":"autodesk.unit.symbol:mPerKN-1.0.0","unit":"autodesk.unit.unit:metersPerKilonewton-1.0.0","accuracy":0.01,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.structural:mass-2.0.0","symbol":"autodesk.unit.symbol:kg-1.0.0","unit":"autodesk.unit.unit:kilograms-1.0.0","accuracy":0.01,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.structural:massPerUnitArea-2.0.0","symbol":"autodesk.unit.symbol:kgPerMSup2-1.0.1","unit":"autodesk.unit.unit:kilogramsPerSquareMeter-1.0.1","accuracy":0.01,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.structural:massPerUnitLength-2.0.0","symbol":"autodesk.unit.symbol:kgPerM-1.0.1","unit":"autodesk.unit.unit:kilogramsPerMeter-1.0.1","accuracy":0.01,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.structural:moment-2.0.0","symbol":"autodesk.unit.symbol:kNDashM-1.0.1","unit":"autodesk.unit.unit:kilonewtonMeters-1.0.1","accuracy":0.01,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.structural:momentOfInertia-2.0.0","symbol":"autodesk.unit.symbol:cmSup4-1.0.1","unit":"autodesk.unit.unit:centimetersToTheFourthPower-1.0.1","accuracy":0.01,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.structural:momentScale-2.0.0","symbol":"autodesk.unit.symbol:invKN-1.0.0","unit":"autodesk.unit.unit:inverseKilonewtons-1.0.0","accuracy":0.01,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.structural:period-2.0.0","symbol":"autodesk.unit.symbol:second-1.0.0","unit":"autodesk.unit.unit:seconds-1.0.0","accuracy":0.09999999999999999,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.structural:pointSpringCoefficient-2.0.0","symbol":"autodesk.unit.symbol:kNPerM-1.0.1","unit":"autodesk.unit.unit:kilonewtonsPerMeter-1.0.1","accuracy":0.09999999999999999,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.structural:pulsation-2.0.0","symbol":"autodesk.unit.symbol:radPerS-1.0.1","unit":"autodesk.unit.unit:radiansPerSecond-1.0.1","accuracy":0.09999999999999999,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.structural:reinforcementArea-2.0.0","symbol":"autodesk.unit.symbol:cmSup2-1.0.1","unit":"autodesk.unit.unit:squareCentimeters-1.0.1","accuracy":0.01,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.structural:reinforcementAreaPerUnitLength-2.0.0","symbol":"autodesk.unit.symbol:cmSup2PerM-1.0.1","unit":"autodesk.unit.unit:squareCentimetersPerMeter-1.0.1","accuracy":0.01,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.structural:reinforcementCover-2.0.0","symbol":"autodesk.unit.symbol:mm-1.0.1","unit":"autodesk.unit.unit:millimeters-1.0.1","accuracy":1.0,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.structural:reinforcementLength-2.0.0","symbol":"autodesk.unit.symbol:mm-1.0.1","unit":"autodesk.unit.unit:millimeters-1.0.1","accuracy":1.0,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.structural:reinforcementSpacing-2.0.0","symbol":"autodesk.unit.symbol:mm-1.0.1","unit":"autodesk.unit.unit:millimeters-1.0.1","accuracy":1.0,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.structural:reinforcementVolume-2.0.0","symbol":"autodesk.unit.symbol:cmSup3-1.0.1","unit":"autodesk.unit.unit:cubicCentimeters-1.0.1","accuracy":0.01,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.structural:rotation-2.0.0","symbol":"autodesk.unit.symbol:rad-1.0.0","unit":"autodesk.unit.unit:radians-1.0.0","accuracy":0.001,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.structural:rotationalLineSpringCoefficient-2.0.0","symbol":"autodesk.unit.symbol:kNDashMPerDegreePerM-1.0.1","unit":"autodesk.unit.unit:kilonewtonMetersPerDegreePerMeter-1.0.1","accuracy":0.09999999999999999,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.structural:rotationalPointSpringCoefficient-2.0.0","symbol":"autodesk.unit.symbol:kNDashMPerDegree-1.0.1","unit":"autodesk.unit.unit:kilonewtonMetersPerDegree-1.0.1","accuracy":0.09999999999999999,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.structural:sectionArea-2.0.0","symbol":"autodesk.unit.symbol:cmSup2-1.0.1","unit":"autodesk.unit.unit:squareCentimeters-1.0.1","accuracy":0.09999999999999999,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.structural:sectionDimension-2.0.0","symbol":"autodesk.unit.symbol:cm-1.0.1","unit":"autodesk.unit.unit:centimeters-1.0.1","accuracy":0.09999999999999999,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.structural:sectionModulus-2.0.0","symbol":"autodesk.unit.symbol:cmSup3-1.0.1","unit":"autodesk.unit.unit:cubicCentimeters-1.0.1","accuracy":0.09999999999999999,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.structural:sectionProperty-2.0.0","symbol":"autodesk.unit.symbol:cm-1.0.1","unit":"autodesk.unit.unit:centimeters-1.0.1","accuracy":0.09999999999999999,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.structural:stress-2.0.0","symbol":"autodesk.unit.symbol:mPa-1.0.1","unit":"autodesk.unit.unit:megapascals-1.0.1","accuracy":0.09999999999999999,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.structural:surfaceAreaPerUnitLength-2.0.0","symbol":"autodesk.unit.symbol:mSup2PerM-1.0.1","unit":"autodesk.unit.unit:squareMetersPerMeter-1.0.1","accuracy":0.01,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.structural:thermalExpansionCoefficient-2.0.0","symbol":"autodesk.unit.symbol:invDegreeC-1.0.1","unit":"autodesk.unit.unit:inverseDegreesCelsius-1.0.1","accuracy":9.999999999999999e-06,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.structural:unitWeight-2.0.0","symbol":"autodesk.unit.symbol:kNPerMSup3-1.0.1","unit":"autodesk.unit.unit:kilonewtonsPerCubicMeter-1.0.1","accuracy":0.09999999999999999,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.structural:velocity-2.0.0","symbol":"autodesk.unit.symbol:mPerS-1.0.1","unit":"autodesk.unit.unit:metersPerSecond-1.0.1","accuracy":0.09999999999999999,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.structural:warpingConstant-2.0.0","symbol":"autodesk.unit.symbol:cmSup6-1.0.1","unit":"autodesk.unit.unit:centimetersToTheSixthPower-1.0.1","accuracy":0.09999999999999999,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.structural:weight-2.0.0","symbol":"autodesk.unit.symbol:kN-1.0.1","unit":"autodesk.unit.unit:kilonewtons-1.0.1","accuracy":0.01,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec.structural:weightPerUnitLength-2.0.0","symbol":"autodesk.unit.symbol:kgfPerM-1.0.1","unit":"autodesk.unit.unit:kilogramsForcePerMeter-1.0.1","accuracy":0.01,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec:angle-2.0.0","symbol":"autodesk.unit.symbol:degree-1.0.1","unit":"autodesk.unit.unit:degrees-1.0.1","accuracy":0.01,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec:area-2.0.0","symbol":"autodesk.unit.symbol:mSup2-1.0.1","unit":"autodesk.unit.unit:squareMeters-1.0.1","accuracy":0.01,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec:costPerArea-2.0.0","symbol":"","unit":"autodesk.unit.unit:currencyPerSquareMeter-1.0.1","accuracy":1.0,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec:decimalSheetLength-2.0.0","symbol":"autodesk.unit.symbol:mm-1.0.1","unit":"autodesk.unit.unit:millimeters-1.0.1","accuracy":9.999999999999999e-05,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec:distance-2.0.0","symbol":"","unit":"autodesk.unit.unit:centimeters-1.0.1","accuracy":1.0,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec:length-2.0.1","symbol":"","unit":"autodesk.unit.unit:millimeters-1.0.1","accuracy":1.0,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec:massDensity-2.0.0","symbol":"autodesk.unit.symbol:kgPerMSup3-1.0.1","unit":"autodesk.unit.unit:kilogramsPerCubicMeter-1.0.1","accuracy":0.01,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec:number-2.0.0","symbol":"","unit":"autodesk.unit.unit:general-1.0.1","accuracy":1e-06,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec:rotationAngle-2.0.0","symbol":"autodesk.unit.symbol:degree-1.0.1","unit":"autodesk.unit.unit:degrees-1.0.1","accuracy":0.01,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec:sheetLength-2.0.0","symbol":"autodesk.unit.symbol:mm-1.0.1","unit":"autodesk.unit.unit:millimeters-1.0.1","accuracy":9.999999999999999e-05,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec:siteAngle-2.0.0","symbol":"","unit":"autodesk.unit.unit:degreesMinutes-1.0.0","accuracy":0.0002777777777777778,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec:slope-2.0.0","symbol":"autodesk.unit.symbol:slopeDegree-1.0.0","unit":"autodesk.unit.unit:slopeDegrees-1.0.0","accuracy":0.01,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec:speed-2.0.0","symbol":"autodesk.unit.symbol:kmPerH-1.0.1","unit":"autodesk.unit.unit:kilometersPerHour-1.0.1","accuracy":0.09999999999999999,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec:time-2.0.0","symbol":"autodesk.unit.symbol:second-1.0.0","unit":"autodesk.unit.unit:seconds-1.0.0","accuracy":0.09999999999999999,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.aec:volume-2.0.0","symbol":"autodesk.unit.symbol:mSup3-1.0.1","unit":"autodesk.unit.unit:cubicMeters-1.0.1","accuracy":0.01,"rounding":0,"zeros":false,"grouping":false},{"spec":"autodesk.spec.measurable:currency-2.0.0","symbol":"","unit":"autodesk.unit.unit:currency-1.0.0","accuracy":0.01,"rounding":0,"zeros":false,"grouping":false}],"decimal_symbol":"Dot","grouping_symbol":"Comma","group_amount":"Three"},"project_id":1689,"library":[],"graphics":[],"materials":[],"phases":[],"revisions":[],"locations":[],"levels":[],"views":[{"id":2800,"name":"01  Coordination","kind":"3D View","scale":100,"type_id":1731,"phase_id":4,"phase_filter_id":2318,"detail_level":2,"is_template":false,"visibility":{"hidden":[-2009645,-2009609,-2009007,-2008227,-2008186,-2008185,-2008118,-2008117,-2008073,-2008070,-2008068,-2008067,-2008064,-2008063,-2003602,-2003601,-2003400,-2001357,-2001356,-2001341,-2001272,-2001271,-2001121,-2001115,-2001113,-2001083,-2000977,-2000976,-2000975,-2000974,-2000973,-2000972,-2000971,-2000939,-2000520,-2000269,-2000261,-2000164,-2000163,-2000162,-2000161],"overrides":[],"filters":[{"id":2822,"visible":true,"enabled":true,"style":{"weight":2,"cut_weight":6,"color":"#0c255d","cut_color":"#98361f","surface_fill":70,"surface_color":"#149779","transparency":15}}],"elements":[{"id":2812,"halftone":true,"weight":3,"cut_weight":6,"color":"#0d255d","cut_color":"#983620","surface_fill":70,"surface_color":"#2863dc","transparency":30},{"id":2817,"weight":1,"cut_weight":6,"color":"#0b255d","cut_color":"#98361e","surface_fill":70,"surface_color":"#e13431"}]},"phase":"New Construction"},{"id":2825,"name":"02  Approved walls","kind":"3D View","scale":100,"type_id":1731,"phase_id":4,"phase_filter_id":2318,"detail_level":2,"is_template":false,"visibility":{"hidden":[-2009645,-2009609,-2009007,-2008227,-2008186,-2008185,-2008118,-2008117,-2008073,-2008070,-2008068,-2008067,-2008064,-2008063,-2003602,-2003601,-2003400,-2001357,-2001356,-2001341,-2001272,-2001271,-2001121,-2001115,-2001113,-2001083,-2000977,-2000976,-2000975,-2000974,-2000973,-2000972,-2000971,-2000939,-2000520,-2000269,-2000261,-2000164,-2000163,-2000162,-2000161],"overrides":[{"id":-2000011,"weight":2,"color":"#0c255d","cut_weight":6,"cut_color":"#98361f","surface_fill":70,"surface_color":"#149779","transparency":15}],"filters":[{"id":2834,"visible":false,"enabled":true,"style":{}}],"elements":[]},"phase":"New Construction"},{"id":2837,"name":"03  Isolated pair","kind":"3D View","scale":100,"type_id":1731,"phase_id":4,"phase_filter_id":2318,"detail_level":2,"is_template":false,"visibility":{"hidden":[-2009645,-2009609,-2009007,-2008227,-2008186,-2008185,-2008118,-2008117,-2008073,-2008070,-2008068,-2008067,-2008064,-2008063,-2003602,-2003601,-2003400,-2001357,-2001356,-2001341,-2001272,-2001271,-2001121,-2001115,-2001113,-2001083,-2000977,-2000976,-2000975,-2000974,-2000973,-2000972,-2000971,-2000939,-2000520,-2000269,-2000261,-2000164,-2000163,-2000162,-2000161,-2000032],"overrides":[],"hidden_elements":[2818,2820],"filters":[],"elements":[{"id":2819,"weight":1,"cut_weight":6,"color":"#0b255d","cut_color":"#98361e","surface_fill":70,"surface_color":"#e13431"}]},"phase":"New Construction"},{"id":2848,"name":"04  Clash review","kind":"3D View","scale":100,"type_id":1731,"phase_id":4,"phase_filter_id":2318,"detail_level":2,"is_template":false,"visibility":{"hidden":[-2009645,-2009609,-2009007,-2008227,-2008186,-2008185,-2008118,-2008117,-2008073,-2008070,-2008068,-2008067,-2008064,-2008063,-2003602,-2003601,-2003400,-2001357,-2001356,-2001341,-2001272,-2001271,-2001121,-2001115,-2001113,-2001083,-2000977,-2000976,-2000975,-2000974,-2000973,-2000972,-2000971,-2000939,-2000520,-2000269,-2000261,-2000164,-2000163,-2000162,-2000161],"overrides":[{"id":-2000011,"weight":3,"color":"#0d255d","cut_weight":6,"cut_color":"#983620","surface_fill":70,"surface_color":"#2863dc","halftone":true,"transparency":30}],"filters":[{"id":2857,"visible":true,"enabled":true,"style":{"weight":1,"cut_weight":6,"color":"#0b255d","cut_color":"#98361e","surface_fill":70,"surface_color":"#e13431"}}],"elements":[]},"phase":"New Construction"}],"templates":[],"filters":[{"id":2822,"name":"Mark starts with A","categories":[-2000011],"tree":{"rules":[{"op":"FilterStringBeginsWith","value":"A-","parameter":-1001203}]},"matches":[2817,2819],"unresolved":0},{"id":2834,"name":"Hide walls under review","categories":[-2000011],"tree":{"rules":[{"op":"FilterStringEquals","value":"Review","parameter":-1010106}]},"matches":[2817,2818],"unresolved":0},{"id":2857,"name":"Prefix and status","categories":[-2000011],"tree":{"op":"LogicalAndFilter","children":[{"rules":[{"op":"FilterStringBeginsWith","value":"A-","parameter":-1001203}]},{"rules":[{"op":"FilterStringEquals","value":"Review","parameter":-1010106}]}]},"matches":[2817],"unresolved":0}],"sheets":[],"viewports":[]},"name":"View filters · Four walls and a floor","categories":{"-2009645":"Analytical Nodes","-2009609":"Sun Path","-2009007":"Lower Value Prefix","-2008227":"Reference Lines","-2008118":"Reference Lines","-2008117":"Interior Fill","-2008073":"Insulation","-2008070":"Insulation","-2008068":"Lining","-2008067":"Insulation","-2008064":"Lining","-2008063":"Insulation","-2003602":"Reference","-2003601":"Interior","-2003400":"Mass","-2001357":"Location Lines","-2001356":"Location Lines","-2001341":"Triangulation Edges","-2001272":"Survey Point","-2001271":"Project Base Point","-2001121":"Light Source","-2001115":"Analytical Duct Segments","-2001113":"Analytical Pipe Segments","-2001083":"Folding Lines","-2000977":"Internal Origin","-2000976":"Local Coordinate System","-2000975":"Local Coordinate System","-2000974":"Local Coordinate System","-2000973":"Local Coordinate System","-2000972":"Local Coordinate System","-2000971":"Local Coordinate System","-2000939":"\u003cAbove> Up Arrows","-2000520":"Lights","-2000261":"Automatic Sketch Dimensions","-2000164":"Reference","-2000163":"Interior Fill","-2000162":"Reference","-2000161":"Interior Fill","-2000181":"Wall Sweeps","-2001392":"Slab Edges","-2000160":"Rooms","-2003600":"Spaces","-2008185":"Analytical Spaces","-2000269":"Parts","-2000947":"Handrails","-2000946":"Top Rails","-2001260":"Site","-2002000":"Detail Items","-2001370":"Entourage","-2000575":"Legend Components","-2000180":"Ramps","-2000107":"Guide Grid","-2001043":"Food Service Equipment","-2000530":"Reference Planes","-2000083":"Reference Lines","-2000014":"Windows","-2000023":"Doors","-2000120":"Stairs","-2000170":"Curtain Panels","-2000171":"Curtain Wall Mullions","-2001120":"Lighting Fixtures","-2001160":"Plumbing Fixtures","-2000948":"Rail Supports","-2001350":"Specialty Equipment","-2000127":"Balusters","-2000100":"Columns","-2001360":"Planting","-2008186":"Analytical Surfaces","-2000920":"Stair Landings","-2000919":"Stair Runs","-2000123":"Stair Supports","-2000126":"Railings","-2000240":"Levels","-2000080":"Furniture","-2001000":"Casework","-2001040":"Electrical Equipment","-2001140":"Mechanical Equipment","-2000011":"Walls","-2000997":"Rectangular wall openings","-2000032":"Floors","-2000045":"Sketch","-2000220":"Grids","-2000051":"Lines","-2000151":"Generic Models","-2008044":"Pipes","-2008000":"Ducts","-2008130":"Cable Trays","-2008132":"Conduits","-2000038":"Ceilings","-2000035":"Roofs"},"inventory":[],"family":null,"initialView":2800}</script>
 <script type="application/json" id="scene">{"counts":{"drawn_objects":5},"candidates":[{"id":2812,"category_id":-2000032,"category":"Floors","kind":"Floor","mark":"F-01","area_m2":45.894102},{"id":2817,"category_id":-2000011,"category":"Walls","kind":"Wall","mark":"A-01","comments":"Review","height_mm":1828.8,"length_mm":6705.6},{"id":2818,"category_id":-2000011,"category":"Walls","kind":"Wall","mark":"B-02","comments":"Review","height_mm":2438.4,"length_mm":6705.6},{"id":2819,"category_id":-2000011,"category":"Walls","kind":"Wall","mark":"A-03","comments":"Approved","height_mm":3048.0,"length_mm":6705.6},{"id":2820,"category_id":-2000011,"category":"Walls","kind":"Wall","mark":"C-04","comments":"Approved","height_mm":3657.6,"length_mm":6705.6}],"meshes":{"2812":[[[7315.2,-609.6,-300.0],[-609.6,-609.6,-300.0],[-609.6,5181.6,-300.0],[7315.2,5181.6,-300.0],[7315.2,5181.6,-0.0],[7315.2,-609.6,-0.0],[-609.6,5181.6,-0.0],[-609.6,-609.6,-0.0]],[[0,1,2,3],[3,4,5,0],[2,6,4,3],[1,7,6,2],[0,5,7,1],[7,5,4,6]]],"2817":[[[0.0,-100.0,0.0],[6705.6,-100.0,0.0],[6705.6,-100.0,1828.8],[0.0,-100.0,1828.8],[0.0,100.0,1828.8],[0.0,100.0,0.0],[6705.6,100.0,1828.8],[6705.6,100.0,0.0]],[[0,1,2,3],[3,4,5,0],[2,6,4,3],[1,7,6,2],[0,5,7,1],[7,5,4,6]]],"2818":[[[0.0,1424.0,0.0],[6705.6,1424.0,0.0],[6705.6,1424.0,2438.4],[0.0,1424.0,2438.4],[0.0,1624.0,2438.4],[0.0,1624.0,0.0],[6705.6,1624.0,2438.4],[6705.6,1624.0,0.0]],[[0,1,2,3],[3,4,5,0],[2,6,4,3],[1,7,6,2],[0,5,7,1],[7,5,4,6]]],"2819":[[[0.0,2948.0,0.0],[6705.6,2948.0,0.0],[6705.6,2948.0,3048.0],[0.0,2948.0,3048.0],[0.0,3148.0,3048.0],[0.0,3148.0,0.0],[6705.6,3148.0,3048.0],[6705.6,3148.0,0.0]],[[0,1,2,3],[3,4,5,0],[2,6,4,3],[1,7,6,2],[0,5,7,1],[7,5,4,6]]],"2820":[[[0.0,4472.0,0.0],[6705.6,4472.0,0.0],[6705.6,4472.0,3657.6],[0.0,4472.0,3657.6],[0.0,4672.0,3657.6],[0.0,4672.0,0.0],[6705.6,4672.0,3657.6],[6705.6,4672.0,0.0]],[[0,1,2,3],[3,4,5,0],[2,6,4,3],[1,7,6,2],[0,5,7,1],[7,5,4,6]]]}}</script>
 <script>
@@ -55,14 +123,64 @@ const $=id=>document.getElementById(id),info=JSON.parse($("info").textContent),s
 $("title").textContent=info.name;document.title=info.name+" · Revit Records";
 const fmt=n=>n.toLocaleString("en-US"),el=(tag,text,parent)=>{const a=document.createElement(tag);a.textContent=text;parent.append(a);return a},
 button=(label,parent,fn)=>{const a=el("button",label,parent);a.onclick=fn;return a};
+const paths={
+ browser:"M3 4h7v6H3zM14 4h7v6h-7zM3 14h7v6H3zM14 14h7v6h-7z",
+ elements:"m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5",
+ left:"M3 4h18v16H3zM9 4v16",right:"M3 4h18v16H3zM15 4v16",
+ search:"M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0m-2 5 6 6",
+ iso:"m3 7 9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5m-9 5v10",
+ top:"M3 3h18v18H3zM3 12h10V3m0 9v4",
+ front:"M3 21V8l9-6 9 6v13zM9 21v-8h6v8",
+ fit:"M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6",
+ pan:"M8 11V5a1.5 1.5 0 0 1 3 0v5-7a1.5 1.5 0 0 1 3 0v7-5a1.5 1.5 0 0 1 3 0v6-3a1.5 1.5 0 0 1 3 0v7q0 7-7 7-4 0-6-3l-5-7q1-3 4 0l2 2z",
+ orbit:"M8 6c-9 1-8 9 4 10 13 0 13-9 3-10m3-3-4 3 4 3M8 10c1-10 7-10 8 0m0 3c-1 12-8 12-8 0",
+ plus:"M12 5v14M5 12h14",minus:"M5 12h14",
+ cut:"M5 9V4h14v5M5 15v5h14v-5M2 12h20m-16 8 5-5m1 5 5-5",
+ info:"M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v6m0-10v.5",
+ cursor:"m4 3 5 17 3-7 7-3zM14 14l6 6",
+ properties:"M4 6h5m4 0h7M4 17h10m4 0h2M9 4h4v4H9zM14 15h4v4h-4z"
+};
+const icon=name=>'<svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[name]+'"/></svg>';
+for(const node of document.querySelectorAll("[data-icon]")){
+ node.insertAdjacentHTML("afterbegin",icon(node.dataset.icon));
+ if(node.tagName==="BUTTON"){
+  node.classList.add("iconBtn");
+  node.setAttribute("aria-label",node.title||node.textContent);
+ }
+}
+if(location.href==="about:srcdoc"&&window.parent!==window){
+ document.querySelector("header").hidden=true;
+ window.ondragover=e=>{e.preventDefault();parent.postMessage("drag-files","*")};
+ window.ondrop=e=>{e.preventDefault();parent.postMessage({files:e.dataTransfer.files},"*")};
+}
+const compact=matchMedia("(max-width:890px)");
+function panel(side,open){
+ $(side).hidden=!open;
+ $(side+"Open").hidden=open;
+ if(open&&compact.matches)panel(side==="browser"?"inspector":"browser",false);
+}
+for(const side of ["browser","inspector"]){
+ $(side+"Open").onclick=()=>panel(side,true);
+ $(side+"Close").onclick=()=>panel(side,false);
+}
+function layout(){for(const side of ["browser","inspector"])panel(side,!compact.matches)}
+compact.onchange=layout;layout();
+document.addEventListener("keydown",event=>{
+ if(event.key==="Escape"){
+  $("cutPanel").hidden=true;$("cut").setAttribute("aria-pressed","false");
+  if(compact.matches)layout();
+ }
+});
+
 const rgb={Walls:"#bac9d0",Doors:"#d57c43",Windows:"#5aa7c7",Floors:"#76a89d",Roofs:"#a26f5f",Rooms:"#dbac65","Stair Runs":"#987bb5","Stair Landings":"#7859a2","Curtain Wall Mullions":"#546574","Curtain Panels":"#7bbac6","Generic Models":"#759bb1"};
+
 function color(cat){let hash=0;for(let ch of cat)hash=(hash*31+ch.charCodeAt(0))>>>0;return rgb[cat]||["#99b6be","#738b95","#b7aa91","#8da48b","#9a94be","#c88975","#76aba5"][hash%7]}
 const rows=new Map(scene.candidates.map(r=>[r.id,r]));
 for(let [id,category_id,tag,box] of info.inventory){
  let r=rows.get(id);if(!r){r={id,category_id,kind:"Record"};rows.set(id,r)}
  if(tag)r.record_tag=tag;if(box&&!r.bounds_3d_mm)r.bounds_3d_mm=box;
 }
-if(location.protocol==="http:"){
+if(location.pathname.endsWith("/webgl.html")&&location.protocol==="http:"){
  let a=el("a","Open file",$("classic").parentNode);a.href="../";
  let save=el("a","Save 3D page",a.parentNode);save.href="webgl.html";save.download=info.name+".html";
 }else if(!location.pathname.endsWith("/webgl.html"))$("classic").hidden=true;
@@ -78,13 +196,60 @@ if(info.family){
  if(traces.size)$("scope").add(new Option("Reference traces","references"));
 }
 if([...rows.values()].some(r=>r.construction_operand))$("scope").add(new Option("Construction operands","operands"));
+const atlas=info.study||info.atlas||(info.name==="Atlas.rvt"&&[...rows.values()].some(r=>r.mark==="F14 - folded slab"));
+Object.assign(rgb,{"Structural Framing":"#588c9a",Plates:"#519d9a",Bolts:"#ec9950","Structural Connections":"#d78b52",Areas:"#44b2a1","Detail Items":"#ddb168"});
+if(atlas)Object.assign(rgb,{Walls:"#e7995b",Floors:"#45a59d","Analytical Panels":"#558cb6","Shaft Openings":"#ca552e"});
+let atlasTest=null;
+function setupAtlas(){
+ // The two comparison grids occupy the east half of the generated project.
+ const frame=r=>r.kind==="FamilyInstance"&&r.origin_mm?.[0]>=45000;
+ const native=r=>r.kind!=="DirectShape"&&!frame(r);
+ const wall=r=>/^W[0-9]/.test(r.mark)||r.kind==="FamilyInstance"&&r.origin_mm?.[1]>=5900&&r.origin_mm?.[1]<=6200;
+ const floor=r=>r.kind==="Floor";
+ const presets={
+  "Walls + floors":r=>wall(r)||floor(r),"Full model":()=>true,
+  "Walls":wall,"Floors":floor,
+  "Profiles":r=>/^W(0[789]|10|1[3456]) /.test(r.mark),"Openings":r=>/^W0[1234] /.test(r.mark),
+  "Services":r=>/^(Flex|Pipe|Duct|CableTray|Conduit)/.test(r.kind),"Stairs":r=>/^(Stairs|Railing)/.test(r.kind),
+  "Families":frame,"DirectShape":r=>r.kind==="DirectShape",
+  "Analysis":r=>/^Analytical(Member|Panel|Opening)$/.test(r.kind),
+  "Shaft":r=>r.kind==="ShaftOpening"||/^F(19|20) /.test(r.mark),
+  "Native set":native,"Equipment":r=>native(r)&&r.kind==="FamilyInstance"&&r.origin_mm?.[1]===26800
+ };
+ const panel=$("atlas");panel.hidden=false;
+ if(info.study){
+  const note=el("p","",panel.parentNode);note.id="studyNote";panel.after(note);
+  for(const key of Object.keys(presets))delete presets[key];
+  for(const [name,group] of Object.entries(info.study))presets[name]=r=>group.ids.includes(r.id);
+  $("scope").hidden=$("level").hidden=true;
+ }
+ for(const [name,test] of Object.entries(presets)){
+  const b=button(name,panel,()=>{
+   for(const a of panel.children)a.setAttribute("aria-pressed",String(a===b));
+   atlasTest=test;$("scope").value="all";$("query").value="";$("level").value="";$("clip").value=100;
+   az=name==="Shaft" ? -.62 : -.32;
+   tilt=name==="Floors" ? .99 : name==="Walls + floors" ? .81 : .55;
+   if(info.study){
+    const group=info.study[name];$("studyNote").textContent=group.note;
+    az=group.az??-.53;tilt=group.tilt??.62;
+    if(group.records)$("scope").value="records";
+   }
+   viewPicker.value="";applyView()
+  })
+ }
+ $("scope").onchange=()=>{
+  atlasTest=null;for(const a of panel.children)a.setAttribute("aria-pressed","false");
+  refresh()
+ };
+ panel.firstChild.click()
+}
 const byIndex=[null],groups=new Map(),levels=new Map();
 for(let r of rows.values()){
  r.category=r.category||info.categories[r.category_id]||(r.category_id?"Category "+r.category_id:r.kind==="Record"?"Unclassified":r.kind);
  if(r.kind==="Level")levels.set(r.id,r.name||String(r.id));
  let mesh=scene.meshes[r.id];
  r._group=r.construction_operand?"operands":traces.has(r.id)?"references":mesh?(/Analytical/.test(r.category)?"analysis":["Rooms","Spaces"].includes(r.category)?"volumes":"physical"):r.bounds_3d_mm?"bounds":"records";
- r._i=byIndex.length;byIndex.push(r);r._search=[r.id,r.category,r.name,r.family,r.type_name,r.mark,r.kind,r.comments].join(" ").toLowerCase();
+ r._i=byIndex.length;byIndex.push(r);r._search=[r.id,r.category,r.name,r.family,r.type_name,r.mark,r.kind,r.comments,r.geometry_source].join(" ").toLowerCase();
  groups.set(r._group,(groups.get(r._group)||0)+1);
 }
 for(let [id,name] of levels){const a=el("option",name,$("level"));a.value=id}
@@ -135,7 +300,7 @@ function applyView(){
   r._hidden=hidden.has(r.id)||hiddenCats.has(r.category_id);
   if(!r._box)continue;
   const s={...categories.get(r.category_id),...styles.get(r.id),...individual.get(r.id)};
-  const hex=(s.surface_visible!==false&&s.surface_color)||(s.surface_background_visible!==false&&s.surface_background_color)||s.color||color(r.category);
+  const hex=(s.surface_visible!==false&&s.surface_color)||(s.surface_background_visible!==false&&s.surface_background_color)||s.color||r.display_color||color(r.category);
   const col=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255).map(x=>s.halftone ? .5*x+.5 : x);
   r._opacity=1-(s.transparency||0)/100;
   r._style=g?s:null;
@@ -284,7 +449,7 @@ if(info.project){
  if(scene.counts.drawn_objects===0)dialog.showModal();
 }
 function notice(text){$("notice").hidden=!text;$("notice").textContent=text||""}
-if(!gl){notice("WebGL 2 is unavailable. Open Classic view for the software renderer.");$("status").textContent="WebGL unavailable";throw Error("WebGL 2 unavailable")}
+if(!gl){notice("WebGL 2 is unavailable. Enable graphics acceleration or use the desktop viewer.");$("status").textContent="WebGL unavailable";throw Error("WebGL 2 unavailable")}
 const program=gl.createProgram();
 function shader(kind,source){const s=gl.createShader(kind);gl.shaderSource(s,"#version 300 es\n"+source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));gl.attachShader(program,s)}
 shader(gl.VERTEX_SHADER,`
@@ -336,7 +501,7 @@ let v=0,t=0,l=indexCount;
 function vertex(p,col,i){let k=v++*7;verts[k]=p[0];verts[k+1]=p[1];verts[k+2]=p[2];verts[k+3]=col[0];verts[k+4]=col[1];verts[k+5]=col[2];verts[k+6]=i}
 for(let r of rows.values()){
  const g=scene.meshes[r.id],box=r.bounds_3d_mm;if(!g&&!box)continue;
- const start=v,hex=color(r.category),col=[1,3,5].map(j=>parseInt(hex.slice(j,j+2),16)/255);
+ const start=v,hex=r.display_color||color(r.category),col=[1,3,5].map(j=>parseInt(hex.slice(j,j+2),16)/255);
  let lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
  r._t=t;r._l=l;
  if(g){
@@ -368,9 +533,57 @@ function fit(items=visible){
  let [a,b]=box;center=a.map((x,k)=>(x+b[k])/2);
  radius=Math.max(1,Math.hypot(...a.map((x,k)=>x-b[k]))/2);pan=[0,0];zoom=1;draw()
 }
+let hand=false;
+function tool(panMode){
+ hand=panMode;
+ $("orbit").setAttribute("aria-pressed",String(!hand));
+ $("pan").setAttribute("aria-pressed",String(hand));
+ cv.style.cursor=hand?"move":"";
+}
+$("pan").onclick=()=>tool(true);
+$("orbit").onclick=()=>tool(false);
+tool(false);
+for(const [id,k] of [["plus",1.25],["minus",.8]])$(id).onclick=()=>{
+ const next=Math.max(.02,Math.min(500,zoom*k));
+ pan=pan.map(x=>x*next/zoom);zoom=next;paint()
+};
+$("cut").onclick=()=>{
+ const open=$("cutPanel").hidden;
+ $("cutPanel").hidden=!open;
+ $("cut").setAttribute("aria-pressed",String(open))
+};
+const sides=[["RIGHT","LEFT"],["BACK","FRONT"],["TOP","BASE"]];
+let lastAngle="";
+function orient(c,s,t,u){
+ const key=az+","+tilt;
+ if(key===lastAngle)return;
+ lastAngle=key;
+ for(const [id,a,b] of [["iso",-.63,.52],["top",0,Math.PI/2],["front",0,0]])
+  $(id).setAttribute("aria-pressed",String(Math.abs(az-a)+Math.abs(tilt-b)<.001));
+ const axes=[[c,s*u,s*t],[s,-c*u,-c*t],[0,-t,u]];
+ let faces="",axis="";
+ for(const [i,[x,y,z]] of axes.entries()){
+  const color=["#d45058","#269368","#286be1"][i];
+  axis+='<g fill="'+color+'"><path stroke="'+color+'" stroke-width="2" d="M50 50l'+x*32+' '+y*32+'"/><text x="'+(50+x*42)+'" y="'+(54+y*42)+'">'+"XYZ"[i]+'</text></g>';
+  if(Math.abs(z)<.001)continue;
+  const dir=Math.sign(z),cx=50+x*25*dir,cy=50+y*25*dir;
+  const [a,b]=axes.filter((v,j)=>j!==i);
+  const corners=[[-1,-1],[-1,1],[1,1],[1,-1]].map(([j,k])=>[cx+25*(j*a[0]+k*b[0]),cy+25*(j*a[1]+k*b[1])].join(",")).join(" ");
+  const name=sides[i][z>0?0:1];
+  faces+='<polygon data-face="'+name+'" points="'+corners+'" fill="'+["#d3ddeb","#e8edf5","#fff"][i]+'"><title>'+name+'</title></polygon>';
+  if(Math.abs(z)>.46)faces+='<text x="'+cx+'" y="'+(cy+3)+'">'+name+'</text>';
+ }
+ $("axis").innerHTML=axis;$("cube").innerHTML=faces;
+}
+$("cube").onclick=e=>{
+ const angle={RIGHT:[Math.PI/2,0],LEFT:[-Math.PI/2,0],FRONT:[0,0],BACK:[Math.PI,0],TOP:[0,Math.PI/2],BASE:[0,-Math.PI/2]}[e.target.dataset.face];
+ if(angle){[az,tilt]=angle;fit();paint()}
+};
+
 function draw(pick=false){
- const w=cv.width,h=cv.height,s=Math.min(w,h)*zoom*.96/radius;
+ const w=cv.width,h=cv.height,s=Math.min(w,h)*zoom*.81/radius;
  let ca=Math.cos(az),sa=Math.sin(az),ct=Math.cos(tilt),st=Math.sin(tilt);
+ if(!pick)orient(ca,sa,ct,st);
  gl.viewport(0,0,w,h);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
  gl.uniform3fv(loc.center,center);gl.uniform3f(loc.right,ca,sa,0);gl.uniform3f(loc.up,-sa*st,ca*st,ct);gl.uniform3f(loc.eye,sa*ct,-ca*ct,st);
  gl.uniform2fv(loc.pan,pan);gl.uniform3f(loc.scale,s/w,s/h,-.45/depth);
@@ -414,7 +627,10 @@ function updateGeometry(){
 }
 function select(r){
  selected=r;paint();let d=$("details");d.replaceChildren();
- if(!r){el("p","Select geometry or a row to inspect parameters and family links.",d);return}
+ $("list").querySelector(".on")?.classList.remove("on");
+ if(!r){el("p","Select an element in the model or list to inspect its properties.",d).insertAdjacentHTML("afterbegin",icon("cursor"));return}
+ $("list").querySelector('[data-index="'+r._i+'"]')?.classList.add("on");
+ panel("inspector",true);$("inspector").scrollTop=0;
  el("h3",r.category+" · #"+r.id,d);el("strong",r.type_name||r.name||r.kind,d);
  if(r._style&&Object.keys(r._style).length){
   const style=section(d,"View graphics");style.open=true;
@@ -422,12 +638,14 @@ function select(r){
  }
  let acts=el("div","",d);acts.className="actions";
  if(r._box){button("Focus",acts,()=>fit([r]));button("Isolate",acts,()=>{isolate=r;filter();select(r)})}
- if(isolate)button("Show all",acts,()=>{isolate=null;filter()});
- for(let [key,id] of [["Parent",r.parent],["Host",r.host],["Level",r.level],...(r.children||[]).map(i=>["Child",i])]){
-  if(rows.has(id))button(key+" "+id,acts,()=>{let x=rows.get(id);select(x);if(x._box&&!isolate)fit([x])})
+ if(isolate)button(atlas?"Back to group":"Show all",acts,()=>{isolate=null;filter()});
+ for(let [key,id] of [["Parent",r.parent],["Host",r.host],["Level",r.level],...(r.children||[]).map(i=>["Child",i]),
+  ...(r.input_ids||[]).map(i=>["Input",i]),...(r.member_ids||[]).map(i=>["Member",i]),...(r.shaft_ids||[]).map(i=>["Shaft",i]),...(r.cut_floor_ids||[]).map(i=>["Cut floor",i]),
+  ...(r.opening_ids||[]).map(i=>["Opening",i])]){
+  if(rows.has(id))button(key+" "+id,acts,()=>{let x=rows.get(id);select(x);if(atlas&&isolate&&x._box){isolate=x;filter();select(x)}else if(x._box&&!isolate)fit([x])})
  }
- for(let [key,title] of [["builtin_parameters","Built-in parameters"],["instance_parameters","Instance parameters"],["type_parameters","Type parameters"]]){
-  if(r[key]?.length){let h=section(d,title+" · "+r[key].length);h.open=key==="instance_parameters";properties(h,r[key].map(p=>[p.name,p.value_mm!=null?p.value_mm+" mm":p.value]))}
+ for(let [key,title] of [["reference_parameters","C# reference parameters"],["builtin_parameters","Built-in parameters"],["instance_parameters","Instance parameters"],["type_parameters","Type parameters"]]){
+  if(r[key]?.length){let h=section(d,title+" · "+r[key].length);h.open=key==="instance_parameters"||key==="reference_parameters";properties(h,r[key].map(p=>[p.name,p.value_mm!=null?p.value_mm+" mm":p.value]))}
  }
  properties(d,Object.entries(r).filter(([k,v])=>!k.startsWith("_")&&typeof v!=="object"));
  if(r._box)properties(d,[["Bounds in mm",r._box.map(p=>p.map(x=>+x.toFixed(2)).join(", ")).join(" → ")]])
@@ -435,16 +653,18 @@ function select(r){
 function list(){
  const node=$("list");node.replaceChildren();let j=0;
  function more(){let stop=Math.min(j+120,visible.length);
- for(;j<stop;j++){const r=visible[j],b=button("",node,()=>select(r));b.className="row";el("span",r.mark||r.name||r.type_name||r.category,b);el("small","#"+r.id,b)}
+ for(;j<stop;j++){const r=visible[j],b=button("",node,()=>{if(atlas&&r._box){isolate=r;filter()}select(r)});b.className="row";b.dataset.index=r._i;el("i","",b).style.background=color(r.category);el("span",(atlas&&/^(Tile|Study) /.test(r.mark)?r.category+" · ":"")+(r.mark||r.name||r.type_name||r.category),b);b.title=b.textContent;el("small","#"+r.id,b)}
  if(j<visible.length){let b=button("Load more",node,()=>{b.remove();more()})}}
  more()
 }
 function filter(){
+ $("cut").classList.toggle("on",Number($("clip").value)<100);
  let scope=$("scope").value,level=$("level").value,q=$("query").value.trim().toLowerCase(),counts=new Map();
  visible=[];
  for(let r of rows.values()){
   if(r._hidden||isolate&&r!==isolate)continue;
   if(!isolate){
+   if(atlasTest&&!atlasTest(r))continue;
    if(scope==="records"?!["bounds","records"].includes(r._group):scope==="all"?!scene.meshes[r.id]:scope!==r._group)continue;
    if(level&&String(r.level)!==level)continue;
    if(q&&!r._search.includes(q))continue
@@ -453,21 +673,21 @@ function filter(){
  }
  $("cats").replaceChildren();
  for(let [name,n] of [...counts].sort((a,b)=>b[1]-a[1])){
-  let b=button("",$("cats"),()=>{cat=cat===name?"":name;filter()});b.className="cat"+(cat===name?" on":"");el("i","",b).style.background=color(name);el("span",name,b);el("small",fmt(n),b)
+  let b=button("",$("cats"),()=>{cat=cat===name?"":name;filter()});b.className="cat"+(cat===name?" on":"");el("i","",b).style.background=color(name);b.title=name;el("span",name,b);el("small",fmt(n),b)
  }
  $("summary").textContent=fmt(visible.length)+" shown · "+counts.size+" categories";list();select(null);updateGeometry()
 }
 function refresh(){isolate=null;cat="";filter()}
 $("scope").onchange=$("level").onchange=$("all").onclick=refresh;
 let timer;$("query").oninput=()=>{clearTimeout(timer);timer=setTimeout(refresh,160)};
-$("reset").onclick=()=>{$("query").value="";$("scope").value=initial;$("level").value="";$("clip").value=100;az=-.63;tilt=.52;viewPicker.value="";applyView()};
-$("clip").oninput=paint;
+$("reset").onclick=()=>{if(atlas)return $("atlas").firstChild.click();$("query").value="";$("scope").value=initial;$("level").value="";$("clip").value=100;az=-.63;tilt=.52;viewPicker.value="";applyView()};
+$("clip").oninput=()=>{$("cut").classList.toggle("on",Number($("clip").value)<100);paint()};
 $("light").onchange=updateGeometry;
 for(let [id,a,b] of [["iso",-.63,.52],["top",0,Math.PI/2],["front",0,0]])$(id).onclick=()=>{az=a;tilt=b;fit()};
-$("fit").onclick=()=>fit();
+$("fit").onclick=()=>{if(atlas&&isolate){isolate=null;filter()}else fit()};
 let drag;
 cv.oncontextmenu=e=>e.preventDefault();
-cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,a:az,t:tilt,p:pan,pan:e.shiftKey||e.button!==0,moved:false}};
+cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,a:az,t:tilt,p:pan,pan:hand||e.shiftKey||e.button!==0,moved:false}};
 cv.onpointermove=e=>{if(!drag)return;let dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)<3&&!drag.moved)return;drag.moved=true;
  if(drag.pan)pan=[drag.p[0]+2*dx/cv.clientWidth,drag.p[1]-2*dy/cv.clientHeight];else{az=drag.a-dx*.008;tilt=Math.max(-1.57,Math.min(1.57,drag.t+dy*.008))}paint()};
 cv.onpointercancel=()=>drag=null;
@@ -480,6 +700,14 @@ cv.onwheel=e=>{e.preventDefault();let next=Math.max(.02,Math.min(500,zoom*Math.e
 new ResizeObserver(()=>{let d=Math.min(2,devicePixelRatio);cv.width=Math.max(1,Math.round(cv.clientWidth*d));cv.height=Math.max(1,Math.round(cv.clientHeight*d));paint()}).observe(cv);
 const initial=groups.get("physical")?"physical":Object.keys(scene.meshes).length?"all":groups.get("bounds")?"bounds":"records";
 $("scope").value=initial;
-if(info.initialView){viewPicker.value=String(info.initialView);applyView()}else filter();
-$("status").textContent="WebGL 2 · Local file";
+if(atlas)setupAtlas();else if(info.initialView){viewPicker.value=String(info.initialView);applyView()}else filter();
+$("status").textContent=info.reference?"RVT + C# steel reference":info.study?"RVT geometry":"WebGL 2 · Local file";
+if(info.reference&&!info.study){
+ const notice=el("p",info.reference.length+(info.reference.length===1?" steel record uses":" steel records use")+" C# reference geometry. Other geometry was decoded from the model.",$("atlas").parentNode);
+ notice.id="studyNote";$("atlas").after(notice)
+}else if(!info.study&&[...rows.values()].some(r=>["SteelPlate","SteelBolts","StructuralConnectionHandler"].includes(r.kind)&&!scene.meshes[r.id])){
+ const hint=el("p","Steel details are not decoded. Open the RVT with its matching Fine view JSONL to see reference geometry.",$("atlas").parentNode);
+ hint.id="studyNote";$("atlas").after(hint);
+ button("Inspect steel records",hint,()=>{$("scope").value="records";$("query").value="Steel";refresh()}).style.marginTop="8px"
+}
 </script></html>
