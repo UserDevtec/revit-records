@@ -14,7 +14,7 @@ def coverage(folder, reference):
         }
     values = {}
     if (folder / "family_values.csv").exists():
-        with (folder / "family_values.csv").open(encoding="utf-8-sig") as file:
+        with (folder / "family_values.csv").open(encoding="utf-8-sig", newline="") as file:
             values = {
                 (int(r["owner_id"]), int(r["parameter_id"])): r
                 for r in csv.DictReader(file)

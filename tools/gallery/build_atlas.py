@@ -46,17 +46,19 @@ def render(template, scene, info):
     return template.replace("__INFO__", info, 1).replace("__SCENE__", scene, 1)
 
 
-def build(folder, showcase, outline):
+def build(folder, showcase, outline, networks, content):
     objects = []
     meshes = {}
     cards = []
     index = {}
 
-    def add(source, path, records=False, checks=None):
+    def add(source, path, records=False, checks=None, include=None):
         data = read(path)
         mapped = {}
         result = []
         for row in data["candidates"]:
+            if include and not include(row):
+                continue
             original = row["id"]
             geo = data["meshes"].get(str(original))
             if not geo and not records:
@@ -79,7 +81,13 @@ def build(folder, showcase, outline):
                 meshes[str(i)] = geo
             result.append((row, r))
         for row, r in result:
-            for k in ("parent", "host"):
+            for k in (
+                "parent",
+                "host",
+                "air_system_id",
+                "hot_water_loop_id",
+                "load_set_id",
+            ):
                 if row.get(k) in mapped:
                     r[k] = mapped[row[k]]
             for k in (
@@ -89,6 +97,10 @@ def build(folder, showcase, outline):
                 "shaft_ids",
                 "input_ids",
                 "member_ids",
+                "system_ids",
+                "load_ids",
+                "upstream_ids",
+                "downstream_ids",
             ):
                 if row.get(k):
                     r[k] = [mapped[v] for v in row[k] if v in mapped]
@@ -291,6 +303,138 @@ def build(folder, showcase, outline):
         1.18,
     )
 
+    # Keep physical members separate from their non-geometric system owner.
+    network_page = networks / "webgl.html"
+    if (
+        read(network_page, "info")["name"] != "Networks.rvt"
+        or read(content / "webgl.html", "info")["name"] != "Content.rvt"
+    ):
+        raise ValueError("Expected Networks.rvt and Content.rvt")
+    network_rows = read(network_page)["candidates"]
+    matched = checks(networks)
+    systems = [
+        r
+        for r in network_rows
+        if r["kind"]
+        in ("Zone", "ElectricalSystem", "ConduitRun", "MechanicalEquipmentSet")
+        and r.get("member_ids")
+        and all(matched.get(i) == "matched" for i in r["member_ids"])
+    ]
+    keep = {i for r in systems for i in [r["id"], *r["member_ids"]]}
+    keep.update(
+        r["id"]
+        for r in network_rows
+        if r["kind"]
+        in (
+            "ElectricalAnalyticalNode",
+            "ZoneEquipment",
+            "AirSystem",
+            "WaterLoop",
+            "ElectricalAnalyticalLoadSet",
+            "ElectricalAnalyticalLoad",
+        )
+        and (r.get("name") or "").startswith(
+            ("Supply ", "North wing", "Outdoor air", "Heating", "Duty loads", "Motor ")
+        )
+    )
+    net, _ = add(
+        "Networks.rvt", network_page, True, checks(networks), lambda r: r["id"] in keep
+    )
+
+    def by(kind):
+        return [r for r in net if r["kind"] == kind]
+
+    assert len(net) >= 34 and len(systems) >= 9
+    for kind, label, note in [
+        (
+            "MechanicalEquipmentSet",
+            "Pump set",
+            "Two parallel pumps on a hydronic supply system.",
+        ),
+        (
+            "Zone",
+            "HVAC zone",
+            "Space volumes assigned to this zone. The zone itself has no solid.",
+        ),
+        (
+            "ConduitRun",
+            "Conduit run",
+            "Conduit geometry from the saved run membership.",
+        ),
+        (
+            "ElectricalSystem",
+            "Power circuit",
+            "Connected receptacles. No wire path was returned by the API.",
+        ),
+    ]:
+        for j, r in enumerate(by(kind), 1):
+            members = [index[i] for i in r["member_ids"]]
+            assert all(m.get("comparison") == "matched" for m in members)
+            card(
+                "Networks",
+                (
+                    r["name"]
+                    if kind == "MechanicalEquipmentSet"
+                    else label + " " + str(j)
+                ),
+                members,
+                note + " Member IDs, extents and surface areas match C#.",
+            )
+            cards[-1]["owner"] = r["id"]
+    for title, group in [
+        ("Power distribution", by("ElectricalAnalyticalNode")),
+        (
+            "Duty loads",
+            by("ElectricalAnalyticalLoadSet") + by("ElectricalAnalyticalLoad"),
+        ),
+        ("Air and heating", by("ZoneEquipment") + by("AirSystem") + by("WaterLoop")),
+    ]:
+        card(
+            "Networks",
+            title,
+            group,
+            "Connection diagram from saved RVT links, checked against C#. Positions are schematic.",
+        )
+        cards[-1]["diagram"] = True
+
+    # Only use individual instances whose geometry passed the independent API check.
+    status = checks(content)
+    real, _ = add(
+        "Content.rvt",
+        content / "webgl.html",
+        False,
+        status,
+        lambda r: r["kind"] == "FamilyInstance"
+        and status.get(r["id"]) == "matched"
+        and not r.get("system_ids"),
+    )
+    for r in real:
+        title = (
+            (r.get("family") or r.get("type_name") or r["category"])
+            .removeprefix("M_")
+            .replace("_", " ")
+        )
+        if not r.get("family"):
+            title = r["category"] + " / " + title
+        card(
+            "Library",
+            title,
+            [r],
+            r["category"]
+            + " · Installed metric family. Extents and surface area match the C# export.",
+        )
+    for r in [
+        m for m in by("FamilyInstance") if m["category"] == "Electrical Fixtures"
+    ][:1]:
+        card(
+            "Library",
+            "Duplex receptacle",
+            [r],
+            "Electrical Fixtures · Connected load from the power circuit study.",
+        )
+    replaced = {r["category_id"] for r in real + by("FamilyInstance")}
+    print(len(real) + 1, "library views", len(replaced), "library categories")
+
     frames = [r for r in atlas if frame(r)]
     shapes = where("DirectShape")
     card(
@@ -309,6 +453,8 @@ def build(folder, showcase, outline):
     )
     for category in sorted(set(r["category"] for r in shapes + frames)):
         group = [r for r in shapes + frames if r["category"] == category]
+        if group[0]["category_id"] in replaced:
+            continue
         for kind, batch in [
             ("Frame", [r for r in group if frame(r)]),
             ("DirectShape", [r for r in group if not frame(r)]),
@@ -320,7 +466,9 @@ def build(folder, showcase, outline):
                     batch,
                     "Classification and placement only. The test shape is synthetic.",
                 )
-    assert {i for card_ in cards for i in card_["ids"]} == set(index)
+    assert {i for card_ in cards for i in card_["ids"]} | {
+        c["owner"] for c in cards if "owner" in c
+    } == set(index)
     data = dict(
         candidates=objects, meshes=meshes, counts=dict(drawn_objects=len(meshes))
     )

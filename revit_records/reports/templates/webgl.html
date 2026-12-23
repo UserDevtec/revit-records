@@ -639,8 +639,12 @@ function select(r){
  }
  let acts=el("div","",d);acts.className="actions";
  if(r._box){button("Focus",acts,()=>fit([r]));button("Isolate",acts,()=>{isolate=r;filter();select(r)})}
+ const members=(r.member_ids||[]).filter(i=>scene.meshes[i]);
+ if(members.length)button("Show members ("+members.length+")",acts,()=>{
+  isolate=new Set(members);filter();fit();select(r)
+ });
  if(isolate)button(atlas?"Back to group":"Show all",acts,()=>{isolate=null;filter()});
- for(let [key,id] of [["Parent",r.parent],["Host",r.host],["Level",r.level],...(r.children||[]).map(i=>["Child",i]),
+ for(let [key,id] of [["Parent",r.parent],["Host",r.host],...(r.upstream_ids||[]).map(i=>["Supply",i]),...(r.downstream_ids||[]).map(i=>["Feeds",i]),...(r.load_ids||[]).map(i=>["Load",i]),["Load set",r.load_set_id],["Air",r.air_system_id],["Heating",r.hot_water_loop_id],...(r.system_ids||[]).map(i=>["System",i]),["Level",r.level],...(r.children||[]).map(i=>["Child",i]),
   ...(r.input_ids||[]).map(i=>["Input",i]),...(r.member_ids||[]).map(i=>["Member",i]),...(r.shaft_ids||[]).map(i=>["Shaft",i]),...(r.cut_floor_ids||[]).map(i=>["Cut floor",i]),
   ...(r.opening_ids||[]).map(i=>["Opening",i])]){
   if(rows.has(id))button(key+" "+id,acts,()=>{let x=rows.get(id);select(x);if(atlas&&isolate&&x._box){isolate=x;filter();select(x)}else if(x._box&&!isolate)fit([x])})
@@ -663,7 +667,7 @@ function filter(){
  let scope=$("scope").value,level=$("level").value,q=$("query").value.trim().toLowerCase(),counts=new Map();
  visible=[];
  for(let r of rows.values()){
-  if(r._hidden||isolate&&r!==isolate)continue;
+  if(r._hidden||isolate&&(isolate instanceof Set?!isolate.has(r.id):r!==isolate))continue;
   if(!isolate){
    if(atlasTest&&!atlasTest(r))continue;
    if(scope==="records"?!["bounds","records"].includes(r._group):scope==="all"?!scene.meshes[r.id]:scope!==r._group)continue;

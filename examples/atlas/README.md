@@ -2,7 +2,30 @@
 
 [Explore the atlas in 3D](https://userdevtec.github.io/revit-records/Atlas.html) · [Check each project category](categories.md)
 
-The gallery combines ten synthetic sources in 298 views. It includes 689 drawn objects and 29 property records. Of 129 category IDs, 116 have geometry and 13 appear only in the data collection. Counts include subcategories and test shapes. Views can share objects.
+The gallery combines twelve sources in 314 views with 766 drawn objects and 49 records without a mesh. The 130 category IDs include subcategories and generic probes. Views can share objects.
+
+## Networks and installed content
+
+**Networks** contains nine views of verified member geometry and three interactive diagrams. Revit returned no separate geometry for the group owners. The offline reader follows their references, keeping the original model coordinates and avoiding duplicate geometry. Select **Show members** to inspect the group in a converted project.
+
+| Display | Category IDs | Examples |
+| --- | ---: | --- |
+| Direct geometry, including test shapes | 116 | Walls, fixtures, equipment and other objects |
+| Member geometry | 4 | HVAC zones, conduit runs, electrical circuits and mechanical equipment sets |
+| Diagrams | 9 | Power source, bus, transfer switch, transformer, zone equipment, air system, water loop, load set and the newly added analytical loads |
+| Data only | 1 | Point Clouds stores a placement and scale here. The scan points live in the linked RCS file. |
+
+Circuits show their receptacles. The three unassigned circuits returned empty paths in C#. Diagrams show verified references at schematic positions. The decoder currently checks ordered power circuit connectors and their reverse links, zone space tables, pump sets, electrical load sets, supply links and two zone equipment fields. Other layouts and system types may differ.
+
+**Library** replaces 60 individual frame and DirectShape cards with 64 real family placements across 30 categories from installed English metric content. The original classification grids remain under **Tests** for regression checks. Only examples passing the comparison appear in Library. The underlying projects contain more cases.
+
+| Revit 2026 fixture | Category IDs matched | Custom family values matched | Meshes matched | Different | Missing |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Networks.rvt | 7,619 / 7,619 | 3,422 / 3,422 | 26 | 8 | 0 |
+| Content.rvt | 8,529 / 8,529 | 4,635 / 4,635 | 100 | 17 | 2 |
+
+The exports share test cases. The counts are per file. Each export also reported an unsupported detail arc. The [comparison table](network-comparison.csv) lists every triangle-bearing reference object, including failures. Networks matched 22 member links across 13 groups and eight analytical links. Nine groups passed geometry checks for every member. Four other pump pairs differed in extent or area. Content includes partial light fixtures and two missing lighting devices. The custom-value comparison excludes built-in parameters.
+
 
 Start with **Featured**, or search by category, source element ID or example. The category selector finds views containing that category. Open a card to orbit, cut or inspect its elements. **Browse atlas** returns to the gallery. The viewer assigns local IDs to avoid collisions between models. See *source model* and *source element id* for the original reference. **Full model** shows the original Atlas.rvt fixture alone.
 
@@ -53,7 +76,16 @@ python reader.py output/showcase/Showcase.rvt output/showcase/report
 python -m tools.validation.project_coverage output/showcase/report output/showcase/Showcase.jsonl
 # Generate Outline.rfa following the systems example instructions.
 python reader.py output/systems/Outline.rfa output/systems/outline
-python -m tools.gallery.build_atlas output/atlas/report output/showcase/report output/systems/outline
+$env:REVIT_FIXTURES = "$PWD/output/networks"
+New-Item -ItemType Directory $env:REVIT_FIXTURES
+pyrevit run "$PWD/tools/revit/generate_networks.py" --revit=2026
+python reader.py output/networks/Networks.rvt output/networks/groups
+python reader.py output/networks/Content.rvt output/networks/content
+python -m tools.validation.validate_networks output/networks/groups output/networks/Networks.jsonl
+python -m tools.validation.project_coverage output/networks/content output/networks/Content.jsonl
+python -m tools.gallery.build_atlas output/atlas/report output/showcase/report output/systems/outline output/networks/groups output/networks/content
 ```
 
 The reader runs independently. The gallery builder uses the comparison status from coverage.csv for labels and validation. All displayed shapes come from reader reports. The validator uses the separate API export and generated manifests. It writes coverage.csv, coverage.json and categories.md into the report folder. Review differences before publishing. Keep the model, family files, logs and raw reference export local.
+
+The published Content snapshot was saved before adding the pump and load-set experiments. The current generator includes the newer network in both saves. Run in an isolated session with NETWORKS_ONLY=1 to generate only Networks.rvt. The content and network report paths can be supplied independently.

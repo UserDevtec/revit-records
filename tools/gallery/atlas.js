@@ -14,25 +14,59 @@ function setupCatalog(){
   categories.set(r.category_id,r.category);
   if(scene.meshes[r.id])drawn.add(r.category_id)
  }
- el("small",drawn.size+" categories in 3D · "+(categories.size-drawn.size)+" data only · "+cards.length+" views",heading);
+ const related=new Set(),schematic=new Set();
+ const viewIds=c=>c.owner?[c.owner,...c.ids]:c.ids;
+ for(const c of cards){
+  if(c.owner)related.add(rows.get(c.owner).category_id)
+  if(c.diagram)for(const id of c.ids)schematic.add(rows.get(id).category_id)
+ }
+ const mode=id=>drawn.has(id)?"3D geometry":related.has(id)?"Member geometry":schematic.has(id)?"Diagram":"Data only";
+ const summary=el("small",drawn.size+" in 3D · "+related.size+" via members · "+schematic.size+" in diagrams · "+(categories.size-drawn.size-related.size-schematic.size)+" data only",heading);
+ summary.title=cards.length+" views across "+categories.size+" category IDs";
+ const diagram=el("div","",$("canvas").parentElement);diagram.id="networkDiagram";diagram.hidden=true;
+ function drawLinks(card){
+  diagram.replaceChildren();diagram.hidden=!card.diagram;
+  if(!card.diagram)return;
+  el("strong",card.title,diagram);
+  el("small","Schematic · Select a node to inspect its record",diagram);
+  const links=[];
+  for(const id of card.ids){
+   const r=rows.get(id);
+   for(const to of r.downstream_ids||[])links.push([id,to,"supplies"]);
+   for(const to of r.load_ids||[])links.push([id,to,"includes"]);
+   if(r.air_system_id)links.push([id,r.air_system_id,"air"]);
+   if(r.hot_water_loop_id)links.push([id,r.hot_water_loop_id,"heating"]);
+  }
+  for(const [a,b,label] of links){
+   const edge=el("div","",diagram);
+   for(const id of [a,b]){
+    if(id===b)el("span",label+" →",edge);
+    const r=rows.get(id),node=button(r.category.replace("Electrical Analytical ",""),edge,()=>select(r));
+    el("small",r.name,node);
+   }
+  }
+ }
+
  const search=el("input","",bar);search.type="search";search.placeholder="Search categories or examples";
  search.setAttribute("aria-label","Search atlas");
  const category=el("select","",bar);
  category.setAttribute("aria-label","Filter atlas by category");
  category.add(new Option("All categories ("+categories.size+")",""));
- for(const geometry of [true,false]){
+ for(const geometry of ["3D geometry","Member geometry","Diagram","Data only"]){
   const group=el("optgroup","",category);
-  group.label=geometry?"3D geometry":"Data only";
+  group.label=geometry;
   for(const [id,name] of [...categories].sort((a,b)=>a[1].localeCompare(b[1])))
-   if(drawn.has(id)===geometry)group.append(new Option(name+" · "+id,id))
+   if(mode(id)===geometry)group.append(new Option(name+" · "+id,id))
  }
  button("Back to 3D",bar,()=>library.close());
  const tabs=el("div","",library);tabs.id="libraryTabs";
  const description=el("div","",library);description.id="libraryDescription";
  const grid=el("div","",library);grid.id="libraryGrid";
- const featured=["Dining chair","Twelve bolts","W14 · Porthole","Pedestal sink","Four-storey house","F07 · ring","Twin pump skid","Linear pendant","Workstation","Steel I column","Stairs","W07 · gable","Plate holes","Terrace planter","Open bookshelf","Lift car","Ducts and lining","Exam couch","Trapeze support","Access gate","Analysis","W18 · quarter","F14 · folded slab","Park bench"];
- const sections=["Featured","All","Architecture","Wall studies","Floor studies","Components","Steel","Engineering","Data","Tests"];
+ const featured=["Pump Set 3","HVAC zone 2","Chair-Desk","Fire Hydrant","Power circuit 1","Supply Diffuser","Conduit run 3","Door-Overhead-Sectional","Washing Machine","Dining chair","Twelve bolts","W14 · Porthole","Pedestal sink","Four-storey house","F07 · ring","Twin pump skid","Linear pendant","Workstation","Steel I column","Stairs","W07 · gable","Plate holes","Terrace planter","Open bookshelf","Lift car","Ducts and lining","Exam couch","Trapeze support","Access gate","Analysis","W18 · quarter","F14 · folded slab","Park bench"];
+ const sections=["Featured","All","Networks","Library","Architecture","Wall studies","Floor studies","Components","Steel","Engineering","Data","Tests"];
  const hint={
+  Networks:"Inspect real member geometry or explore a connection diagram. Diagrams have no physical coordinates.",
+  Library:"Installed Revit families placed in a new project. Each displayed instance matches the C# comparison for extents and surface area.",
   Featured:"Choose a preview to inspect the model in 3D. Each preview uses geometry decoded from a Revit file.",
   Tests:"Generic frames and DirectShape solids test category assignment and placement. They do not model category-specific behaviour.",
   Data:"These entries contain properties and relationships only. Select an element in the viewer to inspect its data.",
@@ -58,7 +92,7 @@ function setupCatalog(){
   }
   groups.get(card.section).append(new Option(card.title,String(i)));
   const labels=new Set();
-  for(const id of card.ids){
+  for(const id of viewIds(card)){
    const r=rows.get(id);
    for(const v of [r.category,r.category_id,r.kind,r.mark,r.name,r.source_model,r.source_element_id])if(v)labels.add(v)
   }
@@ -78,6 +112,8 @@ function setupCatalog(){
   caption.textContent=card.note||card.section+" · "+card.title;
   if(library.open)library.close();
   applyView();
+  drawLinks(card);
+  if(card.owner)select(rows.get(card.owner));
   if(card.records&&visible.length)select(visible[0]);
   if(compact.matches&&!card.records)layout();
  }
@@ -101,21 +137,21 @@ function setupCatalog(){
   for(const b of tabs.children)b.setAttribute("aria-pressed",String(b.textContent===sectionName));
   const all=cards.map((_,i)=>i);
   results=sectionName==="Featured"&&!terms.length&&!category.value?featured.map(title=>cards.findIndex(c=>c.title===title)).filter(i=>i>=0):
-    all.filter(i=>(["All","Featured"].includes(sectionName)||cards[i].section===sectionName)&&(!category.value||cards[i].ids.some(id=>String(rows.get(id).category_id)===category.value))&&terms.every(w=>cards[i].search.includes(w)));
+    all.filter(i=>(["All","Featured"].includes(sectionName)||cards[i].section===sectionName)&&(!category.value||viewIds(cards[i]).some(id=>String(rows.get(id).category_id)===category.value))&&terms.every(w=>cards[i].search.includes(w)));
   description.textContent=results.length+" views  ·  "+(((terms.length||category.value)&&sectionName==="Featured")?"Searching across all collections.":hint[sectionName]||"Open a view to orbit, cut and select elements.");
   if(!results.length)el("p","No views found. Clear the search, reset the category or choose All.",grid);
   for(const i of results){
    const c=cards[i],tile=button("",grid,()=>show(i));tile.className="tile";
    const first=rows.get(c.ids[0]);
    if(c.records){
-    const block=el("div","",tile);block.className="dataTile";block.innerHTML=icon("properties");el("span",c.ids.length+" records",block)
+    const block=el("div","",tile);block.className="dataTile";block.innerHTML=icon("properties");el("span",c.ids.length+(c.diagram?" nodes":" records"),block)
    }else{
     const thumb=el("canvas","",tile);thumb.dataset.card=i;thumb.width=440;thumb.height=266;
     thumb.setAttribute("aria-hidden","true");observer.observe(thumb)
    }
    const title=el("strong",c.title,tile);title.title=c.title;
-   const label=c.section==="Components"&&c.ids.length===2?first.category:c.section;
-   el("small",label+"  ·  "+(c.records?"Properties":c.section==="Components"&&c.ids.length===2?"2 placements":c.ids.length===1?"1 object":c.ids.length+" objects"),tile);
+   const label=c.section==="Library"?first.category:c.section==="Components"&&c.ids.length===2?first.category:c.section;
+   el("small",label+"  ·  "+(c.diagram?"Diagram":c.records?"Properties":c.section==="Components"&&c.ids.length===2?"2 placements":c.ids.length===1?"1 object":c.ids.length+" objects"),tile);
    if(first.comparison==="different")el("em","Check extent",tile);
   }
  }

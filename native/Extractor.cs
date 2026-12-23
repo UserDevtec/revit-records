@@ -10,6 +10,38 @@ namespace RevitRecords;
 /// Read-only reference exporter. Call on the Revit API thread.
 public static class Extractor
 {
+    static object? Membership(Element element)
+    {
+        try
+        {
+            if (element is Autodesk.Revit.DB.Mechanical.MechanicalEquipmentSet set)
+                return new { equipment = set.GetMembers().Select(id => id.Value).ToArray() };
+            if (element is Autodesk.Revit.DB.Electrical.ElectricalAnalyticalLoadSet loads)
+                return new { loads = loads.GetLoadIds().Select(id => id.Value).ToArray() };
+            if (element is Autodesk.Revit.DB.Electrical.ElectricalAnalyticalNode node)
+                return new { upstream = node.GetUpstreamNodeIds().Select(id => id.Value).ToArray() };
+            if (element is Autodesk.Revit.DB.Mechanical.ZoneEquipment equipment)
+            {
+                var data = equipment.GetZoneEquipmentData();
+                return new { air = data.AirSystemId.Value, hot = data.HotWaterLoopId.Value, chilled = data.ChilledWaterLoopId.Value };
+            }
+            if (element is Autodesk.Revit.DB.Mechanical.Zone zone)
+                return new { spaces = zone.Spaces.Cast<Autodesk.Revit.DB.Mechanical.Space>().Select(s => s.Id.Value).ToArray() };
+            if (element is Autodesk.Revit.DB.Electrical.Conduit conduit)
+                return new { run = conduit.RunId.Value };
+            if (element is Autodesk.Revit.DB.Electrical.ElectricalSystem system)
+            {
+                double[][]? path = null;
+                try { path = system.GetCircuitPath().Select(Point).ToArray(); }
+                catch (Exception) { /* Unassigned circuits can have no computed path. */ }
+                return new { members = system.Elements.Cast<Element>().Select(e => e.Id.Value).ToArray(),
+                    panel = system.BaseEquipment?.Id.Value, path };
+            }
+        }
+        catch (Exception ex) { return new { error = ex.Message }; }
+        return null;
+    }
+
     static double[] Point(XYZ v) => [v.X * 304.8, v.Y * 304.8, v.Z * 304.8];
 
     static object? Value(Parameter p) => !p.HasValue ? null : p.StorageType switch
@@ -148,7 +180,7 @@ public static class Extractor
             category = element.Category?.Name, category_id = element.Category?.Id.Value,
             type_id = element.GetTypeId().Value, level_id = element.LevelId.Value,
             is_type = element is ElementType, api_class = element.GetType().Name,
-            parameters, geometry, errors
+            membership = Membership(element), parameters, geometry, errors
         };
     }
 

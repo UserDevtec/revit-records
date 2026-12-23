@@ -11,7 +11,7 @@ NAMES = {
     (-2001010, "e611"): ("ZoneEquipment", 107),
     (-2001008, "2e0a"): ("AirSystem", 107),
     (-2001009, "2e0a"): ("WaterLoop", 107),
-    (-2001098, "9505"): ("ElectricalAnalyticalLoadSet", 111),
+    (-2001020, "2b0a"): ("ElectricalAnalyticalLoad", 107),
     (-2000304, "e000"): ("AnalysisDisplayStyle", 139),
     (-2000985, "af0a"): ("MechanicalEquipmentSetType", 127),
 }
@@ -120,6 +120,30 @@ def routing(v):
     ]
 
 
+def circuit_members(v, headers):
+    """Recognize the ordered connector records of an unassigned power circuit."""
+    marker = bytes.fromhex("ffffffffd10d")
+    end = v.rfind(marker)
+    if end < 34 or (len(v) - end - 10) % 4:
+        return
+    n = (len(v) - end - 10) // 4
+    first = end - 32 - (n - 1) * 42
+    if not 1 <= n <= 4096 or first < 285:
+        return
+    ids = []
+    for j in range(n):
+        pos = first + 42 * j
+        if at(v, pos) not in headers or v[pos + 32 : pos + 38] != marker:
+            return
+        if struct.unpack_from("<I", v, pos - 4)[0] != 1 or struct.unpack_from(
+            "<6I", v, pos + 8
+        ) != (1, 1, 2, j, 4, 1):
+            return
+        ids.append(at(v, pos))
+    if len(set(ids)) == n:
+        return ids
+
+
 def decode(v, cat, cache, headers):
     key = (cat, v[:2].hex())
     if key in [(-2008000, "7400"), (-2008044, "c00d")]:
@@ -195,11 +219,79 @@ def decode(v, cat, cache, headers):
                 geometry_source="Annotation sketch coordinates",
                 annotation_local=True,
             )
+    if key == (-2000985, "ac0a") and len(v) >= 161:
+        name = read_text(v, 107)
+        if not name or not name.isprintable():
+            return
+        pos = 111 + len(name.encode("utf-16le"))
+        if pos + 50 > len(v) or v[pos + 12 : pos + 18] != bytes.fromhex("ffffffffad0a"):
+            return
+        typ = at(v, pos)
+        count = struct.unpack_from("<I", v, pos + 46)[0]
+        if (
+            headers.get(typ, {}).get("category_id") != cat
+            or count < 2
+            or pos + 50 + 12 * count != len(v)
+        ):
+            return
+        members = list(struct.iter_unpack("<qI", v[pos + 50 :]))
+        if (
+            len(set(i for i, j in members)) == count
+            and sorted(j for i, j in members) == list(range(count))
+            and all(
+                headers.get(i, {}).get("category_id") == -2001140 for i, j in members
+            )
+        ):
+            return dict(
+                kind="MechanicalEquipmentSet",
+                type_id=typ,
+                name=name,
+                member_ids=[i for i, j in members],
+            )
+    if key == (-2001098, "9505") and len(v) >= 115:
+        n = struct.unpack_from("<I", v, 107)[0]
+        if n > 65536 or 115 + n * 8 > len(v):
+            return
+        ids = list(struct.unpack_from(f"<{n}q", v, 111))
+        name = read_text(v, 111 + 8 * n)
+        if (
+            name
+            and name.isprintable()
+            and len(set(ids)) == n
+            and all(headers.get(i, {}).get("category_id") == -2001020 for i in ids)
+        ):
+            return dict(kind="ElectricalAnalyticalLoadSet", name=name, load_ids=ids)
     if key in NAMES:
         kind, pos = NAMES[key]
         name = read_text(v, pos)
         if name and name.isprintable():
-            return dict(kind=kind, name=name)
+            obj = dict(kind=kind, name=name)
+            if kind == "ElectricalAnalyticalNode":
+                marker = bytes.fromhex("ffffffffa905")
+                offset = v.find(marker, pos + 4 + len(name.encode("utf-16le")))
+                if offset >= 0 and offset + 10 <= len(v):
+                    n = struct.unpack_from("<I", v, offset + 6)[0]
+                    if 0 < n <= 4096 and offset + 10 + 8 * n <= len(v):
+                        targets = list(struct.unpack_from(f"<{n}q", v, offset + 10))
+                        if len(set(targets)) == n and all(
+                            (headers.get(i, {}).get("category_id"), "2b0a") in NAMES
+                            for i in targets
+                        ):
+                            obj["downstream_ids"] = targets
+            if kind == "ZoneEquipment":
+                base = pos + 14 + len(name.encode("utf-16le"))
+                if (
+                    v[base - 6 : base] == bytes.fromhex("ffffffffe711")
+                    and len(v) >= base + 32
+                ):
+                    for field, off, target in (
+                        ("air_system_id", 0, -2001008),
+                        ("hot_water_loop_id", 24, -2001009),
+                    ):
+                        i = at(v, base + off)
+                        if headers.get(i, {}).get("category_id") == target:
+                            obj[field] = i
+            return obj
     if key in REINFORCEMENT:
         return reinforcement(v, cache, REINFORCEMENT[key], headers)
     if key == (-2009000, "2e0e"):
@@ -248,11 +340,26 @@ def decode(v, cat, cache, headers):
                 scheme_id=at(v, 367),
             )
     if key == (-2008107, "e411") and len(v) >= 271:
+        count = struct.unpack_from("<I", v, 107)[0]
+        if count > 65536 or 271 + count * 8 > len(v):
+            return
+        spaces = list(struct.unpack_from(f"<{count}q", v, 111))
+        if len(set(spaces)) != count or any(
+            headers.get(i, {}).get("category_id") != -2003600 for i in spaces
+        ):
+            return
         return dict(
-            kind="Zone", name=tagged(v, -1114300), level=at(v, 48), phase_id=at(v, 263)
+            kind="Zone",
+            name=tagged(v, -1114300),
+            level=at(v, 48),
+            phase_id=at(v, 263 + count * 8),
+            member_ids=spaces,
         )
     if key == (-2008037, "870d"):
         obj = dict(kind="ElectricalSystem", **typed_text(v, 0))
+        members = circuit_members(v, headers)
+        if members:
+            obj["member_ids"] = members
         name = read_text(v, 285)
         if (
             name
@@ -342,11 +449,56 @@ def extend(document, records, items):
             obj.update(id=i, category=CATEGORIES.get(cat, obj["kind"]))
             items.append(obj)
             index[i] = obj
+    for row in items:
+        if row.get("load_ids"):
+            if all(
+                struct.pack("<q", row["id"]) in records.get(i, b"")[107:]
+                for i in row["load_ids"]
+            ):
+                for i in row["load_ids"]:
+                    if i in index:
+                        index[i]["load_set_id"] = row["id"]
+            else:
+                del row["load_ids"]
+        if row.get("downstream_ids"):
+            parent = row["id"]
+            children = row["downstream_ids"]
+            if all(
+                i != parent
+                and index.get(i, {}).get("kind") == "ElectricalAnalyticalNode"
+                and struct.pack("<q", parent) in records.get(i, b"")[107:]
+                for i in children
+            ):
+                for i in children:
+                    index[i].setdefault("upstream_ids", []).append(parent)
+            else:
+                del row["downstream_ids"]
     boundaries = {}
     for r in items:
         if r["kind"] == "AreaBoundary":
             boundaries.setdefault((r["scheme_id"], r["level"]), []).append(r)
     for row in items:
+        if row["kind"] in (
+            "Zone",
+            "ElectricalSystem",
+            "ConduitRun",
+            "MechanicalEquipmentSet",
+        ) and row.get("member_ids"):
+            members = [index.get(k, {}) for k in row["member_ids"]]
+            if row["kind"] == "ElectricalSystem":
+                # Require the reverse connector reference, too.
+                if not all(
+                    m.get("kind") == "FamilyInstance"
+                    and struct.pack("<qi", row["id"], j)
+                    in document.instances.get(m["id"], b"")
+                    for j, m in enumerate(members)
+                ):
+                    del row["member_ids"]
+                    continue
+            row["geometry_source"] = "Member geometry only"
+            for m in members:
+                if m:
+                    m.setdefault("system_ids", []).append(row["id"])
         if row["kind"] == "SwitchSystem":
             key = row["equipment_id"]
             value = tagged(document.instances.get(key, b""), -1140110) if key else ""

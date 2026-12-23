@@ -35,7 +35,7 @@ CATALOG = {
 }
 TAGS = {
     *CATALOG,
-    *'3a0f e611 2e0a 9505 e000 af0a 2b0a 590e 930c 9906 a806 2e0e db0d c80e e411 870d e70e 7309 0404 fb0f ce0d ce0c d40c 7400 c00d 0808 2610 2910 e607 ba03 6803'.split(),
+    *'3a0f e611 2e0a 9505 e000 af0a ac0a 2b0a 590e 930c 9906 a806 2e0e db0d c80e e411 870d e70e 7309 0404 fb0f ce0d ce0c d40c 7400 c00d 0808 2610 2910 e607 ba03 6803'.split(),
     "620c",
     "2a0f",
     "1e11",

@@ -41,3 +41,11 @@
 #libraryBar h1{font-size:20px}
 .tile strong,.tile small{padding-inline:8px;font-size:12px}
 }
+#networkDiagram:not([hidden]){position:absolute;inset:65px 4% 74px;overflow:auto;display:flex;flex-direction:column;justify-content:safe center;gap:12px;align-items:center;background:#f5f7fb;z-index:2;border:1px solid #dfe6f2;border-radius:14px;padding:18px}
+#networkDiagram>strong{font-size:19px}
+#networkDiagram small{display:block;color:#607188;font-size:12px}
+#networkDiagram div{display:grid;grid-template-columns:1fr 85px 1fr;width:min(100%,520px);align-items:center;text-align:center}
+#networkDiagram button{white-space:normal;overflow-wrap:anywhere;min-width:0;padding:12px 4px;color:#2457a9;font-weight:600;box-shadow:0 2px 6px #20345d0b}
+#networkDiagram button small{margin-top:4px;font-weight:400}
+#networkDiagram span{font-size:12px;color:#587497}
+#libraryGrid .dataTile svg{width:26px;height:26px;margin:0 auto 8px}

@@ -112,6 +112,7 @@ CATEGORIES = {
     -2001009: "Water Loops",
     -2001008: "Air Systems",
     -2000996: "Shaft Openings",
+    -2001020: "Electrical Analytical Loads",
     -2000985: "Mechanical Equipment Sets",
     -2000982: "Coordination Model",
     -2000700: "Materials",

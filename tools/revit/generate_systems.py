@@ -9,7 +9,8 @@ base = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 clr.AddReferenceToFileAndPath(os.path.join(base, "native", "RevitRecords.dll"))
 from RevitRecords import Extractor
 
-app = __revit__.Application
+if __name__ == "__main__":
+    app = __revit__.Application
 root = os.environ["REVIT_FIXTURES"]
 lib = os.environ.get(
     "REVIT_LIBRARY", r"C:\ProgramData\Autodesk\RVT 2026\Libraries\English\US"
@@ -473,20 +474,21 @@ def create():
     )
 
 
-doc = app.NewProjectDocument(
-    os.environ.get(
-        "SYSTEMS_TEMPLATE",
-        r"C:\ProgramData\Autodesk\RVT 2026\Templates\English\Default-Multi-Discipline_Metric.rte",
+if __name__ == "__main__":
+    doc = app.NewProjectDocument(
+        os.environ.get(
+            "SYSTEMS_TEMPLATE",
+            r"C:\ProgramData\Autodesk\RVT 2026\Templates\English\Default-Multi-Discipline_Metric.rte",
+        )
     )
-)
-try:
     try:
-        create()
+        try:
+            create()
+        except:
+            log(traceback.format_exc())
+        save(doc, "Systems")
+        Extractor.WriteProject(doc, os.path.join(root, "Project.json"))
     except:
         log(traceback.format_exc())
-    save(doc, "Systems")
-    Extractor.WriteProject(doc, os.path.join(root, "Project.json"))
-except:
-    log(traceback.format_exc())
-finally:
-    doc.Close(False)
+    finally:
+        doc.Close(False)
