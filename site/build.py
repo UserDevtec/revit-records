@@ -32,12 +32,23 @@ with ZipFile(out / "reader.zip", "w", ZIP_DEFLATED) as archive:
         for name in wheel.namelist():
             if name.startswith("olefile/") or "LICENSE" in name:
                 archive.writestr(wheel.getinfo(name), wheel.read(name))
-for name in ("index.html", "worker.js", "app.js", "house.html"):
-    if (Path("site") / name).exists():
-        copyfile(Path("site") / name, out / name)
-for name in ("Nested", "Bay"):
-    copyfile(Path("examples/webgl") / (name + ".html"), out / (name + ".html"))
-copyfile(Path("examples/filters/Filters.html"), out / "Filters.html")
-copyfile(Path("examples/atlas/Atlas.html"), out / "Atlas.html")
-for name in ("Steel.html", "Systems.html"):
-    copyfile(Path("examples/systems") / name, out / name)
+for name in ("index.html", "worker.js", "app.js"):
+    copyfile(Path("site") / name, out / name)
+
+# Reuse the original model payloads with the same viewer as fresh imports.
+template = (package / "reports/templates/webgl.html").read_text(encoding="utf8")
+for source in (
+    Path("site/house.html"),
+    Path("examples/webgl/Nested.html"),
+    Path("examples/webgl/Bay.html"),
+    Path("examples/filters/Filters.html"),
+    Path("examples/atlas/Atlas.html"),
+    Path("examples/systems/Steel.html"),
+    Path("examples/systems/Systems.html"),
+):
+    page = source.read_text(encoding="utf8")
+    result = template
+    for key in ("scene", "info"):
+        payload = page.split(f'id="{key}">', 1)[1].split("</script>", 1)[0]
+        result = result.replace(f"__{key.upper()}__", payload, 1)
+    (out / source.name).write_text(result, encoding="utf8")
