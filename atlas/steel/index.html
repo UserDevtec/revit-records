@@ -13,7 +13,11 @@ svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.75;strok
 #file{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-left:1px solid #ddd;padding-left:17px;font-weight:500}
 details{position:relative}summary::-webkit-details-marker{display:none}
 .menu,#message{position:absolute;background:white;box-shadow:0 8px 32px #1a284222;border:1px solid #dce1e8;border-radius:10px;padding:6px;top:calc(100% + 6px);right:0}
-.menu [data-demo]{width:100%}.menu [aria-current]{background:#edf1f7;color:#2457a9}.menu a:not([data-demo]){font-size:12px;color:#516477}.menu{min-width:210px}
+.menu [data-demo]{width:100%}.menu [aria-current]{background:#edf1f7;color:#2457a9}.menu a:not([data-demo]){font-size:12px;color:#516477}.menu{min-width:225px;max-height:calc(100dvh - 68px);overflow:auto}
+.detailGroup{border-block:1px solid #e4e9f1;margin:4px 0;padding:4px 0}
+.menu .detailGroup a[data-detail]{padding-left:22px;font-size:13px;color:#364761}
+.menu .detailGroup a[aria-current]{color:#2457a9}
+@media(max-width:480px){#examples .menu{position:fixed;top:56px;left:8px;right:8px}}
 #message{top:68px;left:50%;transform:translateX(-50%);width:min(410px,94vw);padding:16px;z-index:3}
 #message button{float:right;background:#edf1f7}#error{color:#98311c}iframe{border:none;width:100%;flex:1;min-height:0}
 #drop{position:fixed;inset:10px;display:none;background:#eef5fff5;border:2px dashed #265ee8;border-radius:14px;place-content:center;font-size:18px;z-index:5;pointer-events:none}
@@ -25,7 +29,8 @@ details{position:relative}summary::-webkit-details-marker{display:none}
 <svg style="width:29px;height:32px;stroke:none" viewBox="0 0 32 36" aria-hidden="true"><path fill="#548aff" d="M0 9 16 0 32 9 16 18Z"/><path fill="#163689" d="M0 12 14.5 20V36L0 28Z"/><path fill="#265ee8" d="M32 12 17.5 20V36L32 28Z"/></svg><b>Revit Records</b>
 <span id="file"></span>
 <details id="examples"><summary>Examples <svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary>
-<div class="menu"><a data-demo="house" href="four-storey-house/">Four-storey house</a><a data-demo="Steel" href="steel-joints/">Steel joints</a><a data-demo="Systems" href="systems/">Systems</a><a data-demo="Atlas" href="atlas/">Category atlas</a><a data-demo="Details" href="construction-details/">Construction details</a><a data-demo="Filters" href="view-filters/">View filters</a><a data-demo="Nested" href="nested-families/">Nested families</a><a data-demo="Bay" href="reference-planes/">Reference planes</a>
+<div class="menu"><a data-demo="house" href="four-storey-house/">Four-storey house</a><a data-demo="Steel" href="steel-joints/">Steel joints</a><a data-demo="Systems" href="systems/">Systems</a><a data-demo="Atlas" href="atlas/">Category atlas</a><a data-demo="Filters" href="view-filters/">View filters</a><a data-demo="Nested" href="nested-families/">Nested families</a><a data-demo="Bay" href="reference-planes/">Reference planes</a>
+<div class="detailGroup"><a data-demo="Details" href="construction-details/">Construction details</a><a data-detail href="construction-details/d01-facade-base/">D01 - Facade base</a><a data-detail href="construction-details/d02-window-sill/">D02 - Window sill</a><a data-detail href="construction-details/d03-roof-parapet/">D03 - Roof parapet</a></div>
 <a href="LICENSE-pyodide.txt" target="_blank">Pyodide license ↗</a></div></details>
 <a id="github" href="https://github.com/UserDevtec/revit-records" target="_blank" title="GitHub" aria-label="GitHub"><svg viewBox="0 0 24 24"><path d="M9 18 3 12l6-6m6 12 6-6-6-6"/></svg></a>
 <button id="switchView" hidden>Details</button>
@@ -35,4 +40,4 @@ details{position:relative}summary::-webkit-details-marker{display:none}
 <iframe id="model" title="Interactive model" sandbox="allow-scripts allow-downloads"></iframe>
 <div id="drop">Drop an RVT or RFA here · Optional steel JSONL</div>
 <div id="message" hidden><button id="cancel">Cancel</button><span role="status"></span><span id="error" role="alert"></span></div>
-<script src="routes.js?v=b5d909ac9189"></script><script src="app.js?v=b5d909ac9189"></script></html>
+<script src="routes.js?v=914e99533468"></script><script src="app.js?v=914e99533468"></script></html>

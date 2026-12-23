@@ -82,12 +82,19 @@ const path=()=>location.pathname.slice(root.pathname.length).replace(/\/$/,"");
 const demos=new Map([...document.querySelectorAll("[data-demo]")].map(a=>[a.dataset.demo,a]));
 const routed=new Map(Object.entries(routes).map(([key,state])=>[JSON.stringify(state),key]));
 let activeDemo, localModel;
+function markDetail(){
+  for(const a of document.querySelectorAll("[data-detail]")){
+    if(a.pathname===location.pathname)a.setAttribute("aria-current","page");
+    else a.removeAttribute("aria-current");
+  }
+}
 function heading(demo,section,title){
+  markDetail();
   const name=demos.get(demo).textContent;
   const label=demo==="Filters"?path().split("/")[1]?.replaceAll("-"," ").replace(/^./,c=>c.toUpperCase()):title||section;
   $("file").textContent=label?name+" / "+label:name;
   document.title=$("file").textContent+" · Revit Records";
-  for(const [key,a] of demos){if(key===demo)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")}
+  for(const [key,a] of demos){if(key===demo && !(demo==="Details" && title))a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")}
 }
 window.addEventListener("message",e=>{
   if(!activeDemo || e.source!==$("model").contentWindow || e.data?.type!=="sample-route")return;
@@ -116,6 +123,7 @@ function showLocal(page,name,details){
   if(path()!=="local")history.pushState(null,"",new URL("local/",root));
   activeDemo=null;
   for(const a of demos.values())a.removeAttribute("aria-current");
+  markDetail();
   display(page,name);
 }
 async function navigate(){
