@@ -23,8 +23,8 @@ Use a fresh destination, the built [C# exporter](../../native/README.md), pyRevi
 ~~~powershell
 ./native/build.ps1
 $env:REVIT_FIXTURES = "$PWD\fixtures\buildings"
-pyrevit run "$PWD\generate_buildings.py" --revit=2026
-python validate_buildings.py fixtures/buildings output/buildings
+pyrevit run "$PWD\tools\revit\generate_buildings.py" --revit=2026
+python -m tools.validation.validate_buildings fixtures/buildings output/buildings
 ~~~
 
 Check for .error or .stairs logs if a run fails. The decoder only reads the RVT. The checker opens the separate JSONL after decoding.
@@ -33,6 +33,6 @@ To measure a different project, create its C# reference with the exporter, then 
 
 ~~~sh
 python reader.py example.rvt output/example
-python project_coverage.py output/example reference.jsonl
-python comparison_view.py output/example
+python -m tools.validation.project_coverage output/example reference.jsonl
+python -m tools.validation.comparison_view output/example
 ~~~

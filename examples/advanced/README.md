@@ -4,7 +4,7 @@ Start with [the combined project](combined2/index.html). Download the HTML using
 
 ![Offline view of the combined example](preview.png)
 
-The first examples isolate one feature at a time. Compare the two combined projects to see which fields change. For the service runs, variant 0 is horizontal and variant 1 rises by 300 mm. All 23 projects and six families were generated in Revit 2026. [Rebuild the source files](../../generate_complex.py) or inspect the [comparison counts](checks.json).
+The first examples isolate one feature at a time. Compare the two combined projects to see which fields change. For the service runs, variant 0 is horizontal and variant 1 rises by 300 mm. All 23 projects and six families were generated in Revit 2026. [Rebuild the source files](../../tools/revit/generate_complex.py) or inspect the [comparison counts](checks.json).
 
 | Example | What to look for | Decoded data | Geometry in mm |
 |---|---|---|---|

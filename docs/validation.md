@@ -1,0 +1,72 @@
+# Testing the offline reader
+
+Run commands from the repository root. Start with `python -m unittest discover`. This suite requires no Revit installation. Keep original files and raw exports out of Git.
+
+## Advanced comparisons
+
+Generate the reference files in an isolated Revit 2026 batch session with pyRevit and the English metric family templates. Set GENERIC_TEMPLATE to the metric generic model template if the directory differs. Use a new directory. Check for .error files if any case is missing.
+
+~~~powershell
+./native/build.ps1
+$env:REVIT_FIXTURES = "$PWD\fixtures\complex"
+pyrevit run "$PWD\tools\revit\generate_complex.py" --revit=2026
+python -m tools.validation.validate_complex fixtures/complex
+~~~
+
+The offline reader finishes before the comparison opens the C# JSONL. Across 23 projects and six families, 66,962 category comparisons and 642 other checks passed. [Counts by case](../examples/advanced/checks.json) include curve points and radii, opening hosts, offsets, areas, family links and selected values. Most coordinate checks allow 0.0011 mm. Mesh comparisons test axis-aligned extrema within 0.1 mm or 5 mm for curved objects. The circular slab area allows 0.02% for numerical differences. Service runs use simplified sections and are checked by path and parameters only.
+
+For a separate family reference, run **python -m tools.validation.validate_complex output/family --reference reference.jsonl --save validation.json** after decoding. This mode compares collected family instances and populated positive-ID instance and symbol parameters. Missing mesh IDs are reported separately from failed comparisons.
+
+To compare total surface areas, run **python -m tools.validation.audit_surfaces output/family reference.jsonl**. The resulting **surface-checks.csv** shows the maximum extent error and absolute percentage difference between the two triangulated surface areas per family instance. **matched-instances.html** and **matched-instances.obj** contain offline geometry filtered by reference ID and agreement on all six extrema within 0.1 mm. Select an object in the comparison viewer to see both areas. The reference export is only needed for validation.
+
+A matching box cannot establish correct holes, faces or volume. A file can contain additional internal records, alternate representations and inactive objects. Counts in the viewer can exceed the number of visible objects in Revit. Expect gaps in visibility, joins, complex surfaces, arbitrary sketches, sloped roofs, linked files, formulas and built-in parameters. Other versions are untested. Keep reports private and import CSV fields as text.
+
+## Earlier building checks
+
+Four fresh metric projects generated with Revit 2026 passed the reference checks below. Each storey adds one level, four straight walls and a rectangular floor. A default level is also present. The fourth design was tested after choosing the offsets.
+
+| Project | Storeys | Footprint (mm) | Height per storey (mm) | Global IDs matched | Created elements checked |
+|---|---:|---|---:|---:|---:|
+| Studio | 1 | 6200 × 4300 | 2850 | 2443 / 2443 | 6 |
+| Duplex | 2 | 9500 × 7200 | 3200 | 2460 / 2460 | 12 |
+| Tower | 3 | 12800 × 8100 | 3650 | 2477 / 2477 | 18 |
+| Block | 4 | 7375 × 5160 | 3075 | 2494 / 2494 | 24 |
+
+These simpler tests compare IDs, levels, wall endpoints, heights and rectangular areas. The advanced examples above add separate controls for curves, holes, nested objects and service runs.
+
+## Parameter checks
+
+Six further projects isolate Mark, Comments, combined text, non-ASCII text, vertical offsets and stand-alone slabs. The generator records API values separately. The offline reader matched 437 selected fields on 69 created elements. This comparison checks the tested fields only. The gallery independently checks 453 elements including floor vertices, area and elevation.
+
+~~~powershell
+$env:REVIT_FIXTURES = "$PWD\fixtures\api"
+pyrevit run "$PWD\tools\revit\generate_parameters.py" --revit=2026
+python -m tools.validation.validate_parameters fixtures/api
+~~~
+
+## Reproduce the checks
+
+On Windows with Revit 2026 and pyRevit installed, run the generator in a separate pyRevit batch session. Choose a new directory. The generator creates and saves four projects and their JSON reference lists. The Python reader never consumes those lists.
+
+~~~powershell
+$env:REVIT_FIXTURES = "$PWD\fixtures"
+pyrevit run "$PWD\tools\revit\generate.py" --revit=2026
+python -m tools.validation.validate fixtures
+~~~
+
+To contribute evidence, vary one feature at a time and report the Revit build, intended dimensions, observed record tags and failed checks. Avoid posting raw client files or unsanitized extraction folders.
+
+## Check a project against a C# export
+
+~~~powershell
+python -m tools.validation.project_coverage output/house fixtures/building3/house4.jsonl
+python -m tools.validation.audit_builtins output/house fixtures/building3/house4.jsonl
+python -m tools.validation.comparison_view output/house
+~~~
+
+The comparison uses the export only after decoding. Mesh checks compare the six bounding coordinates (under 0.1 mm) and summed triangle area (within 1%). They do not prove identical topology. The reference includes analytical meshes. Custom value coverage counts populated positive-ID slots on FamilyInstance and FamilySymbol in the export. Extra offline candidates are outside that metric. The separate builtins.csv lists populated negative-ID slots on walls, door instances, floors, stairs, runs and landings, including unsupported fields. Several API slots can point to the same raw type ID. Lengths use a 0.001 mm tolerance.
+
+
+## Profile tests
+
+Run `python -m unittest tests.test_profiles tests.test_surfaces` to check the Hermite interpolation, panel selection, geometry estimates and truncated input. See [the layout notes](FORMAT.md) for the limits of each method. The offline output includes both decoded fields and estimates. In builtins.csv, fields beginning with estimated_ are derived from geometry. A missing value means the mapping exists but the reader could not supply a value. An unmapped value still needs a decoding rule.

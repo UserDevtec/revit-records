@@ -24,9 +24,9 @@ Use a fresh destination with local Revit 2026, the English metric family templat
 ~~~powershell
 ./native/build.ps1
 $env:REVIT_FIXTURES = "$PWD\fixtures\family-lab"
-pyrevit run "$PWD\generate_lab.py" --revit=2026
-python build_lab.py fixtures/family-lab output/lab
-python lab_gallery.py output/lab output/gallery.html
+pyrevit run "$PWD\tools\revit\generate_lab.py" --revit=2026
+python -m tools.gallery.build_lab fixtures/family-lab output/lab
+python -m tools.gallery.lab_gallery output/lab output/gallery.html
 ~~~
 
 The generator creates new documents and closes them after saving. Only the generation and independent C# export need Revit. The reader runs offline. See [the recorded totals](totals.json). The 46 reference meshes met the project thresholds for bounding coordinates and summed area. The 184 populated family instance and symbol values use a different denominator from the 102 FamilyManager type values. Do not add them together.

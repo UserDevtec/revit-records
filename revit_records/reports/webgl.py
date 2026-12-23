@@ -1,0 +1,93 @@
+"""Build a self-contained WebGL page using only the offline report."""
+
+from pathlib import Path
+from revit_records.reports import TEMPLATE_DIR
+import csv, json, sys
+from revit_records.decode.relations import CATEGORIES
+
+
+def dump(data):
+    return json.dumps(
+        data, ensure_ascii=False, allow_nan=False, separators=(",", ":")
+    ).replace("<", "\\u003c")
+
+
+def catalog_page(folder, name):
+    """Offer the embedded type catalog when the binary layout is unsupported."""
+    from html import escape
+    from base64 import b64encode
+
+    with (folder / "parameters.csv").open(encoding="utf-8-sig") as file:
+        rows = list(csv.reader(file))
+    if len(rows) < 2:
+        return False
+    html = [
+        "<!doctype html><html lang=en><meta charset=utf-8><title>Family catalog</title>",
+        "<style>body{font:16px system-ui;color:#153646;margin:4vw}table{border-collapse:collapse}td,th{padding:8px;text-align:left;border-bottom:1px solid #ccd}th{background:#e2f5ef;position:sticky;top:0}img{max-width:320px}</style>",
+        "<h1>"
+        + escape(name)
+        + "</h1><p>Family catalog only. This file layout has no supported 3D geometry. Values come from the embedded PartAtom catalog.</p>",
+    ]
+    preview = folder / "preview.png"
+    if preview.exists():
+        html.append(
+            '<img alt="Embedded preview" src="data:image/png;base64,'
+            + b64encode(preview.read_bytes()).decode()
+            + '">'
+        )
+    html.append("<table>")
+    for n, row in enumerate(rows):
+        tag = "th" if n == 0 else "td"
+        html.append(
+            "<tr>" + "".join(f"<{tag}>{escape(x)}</{tag}>" for x in row) + "</tr>"
+        )
+    html.append("</table></html>")
+    for page in ("index.html", "webgl.html"):
+        (folder / page).write_text("".join(html), encoding="utf8")
+    return True
+
+
+def render(folder, name, data=None):
+    if data is None:
+        source = (folder / "index.html").read_text(encoding="utf8")
+        data = source.split('<script id="data" type="application/json">', 1)[1].split(
+            "</script>", 1
+        )[0]
+    with (folder / "records.csv").open(encoding="utf-8-sig") as file:
+        tags = {
+            int(r["id"]): r["first_bytes"]
+            for r in csv.DictReader(file)
+            if r["group"] == "0" and r["kind"] == "102"
+        }
+    inventory = []
+    with (folder / "metadata.csv").open(encoding="utf-8-sig") as file:
+        for r in csv.DictReader(file):
+            i = int(r["id"])
+            inventory.append(
+                [
+                    i,
+                    int(r["category_id"]) if r["category_id"] else None,
+                    tags.get(i),
+                    json.loads(r["bounds_3d_mm"] or "null"),
+                ]
+            )
+    fam = folder / "family_structure.json"
+    project = folder / "project_info.json"
+    meta = dict(
+        project=(
+            json.loads(project.read_text(encoding="utf8")) if project.exists() else None
+        ),
+        name=name,
+        categories=CATEGORIES,
+        inventory=inventory,
+        family=json.loads(fam.read_text(encoding="utf8")) if fam.exists() else None,
+    )
+    template = (TEMPLATE_DIR / "webgl.html").read_text(encoding="utf8")
+    (folder / "webgl.html").write_text(
+        template.replace("__SCENE__", data).replace("__INFO__", dump(meta), 1),
+        encoding="utf8",
+    )
+
+
+if __name__ == "__main__":
+    render(Path(sys.argv[1]), sys.argv[2])
