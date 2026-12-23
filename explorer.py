@@ -20,7 +20,11 @@ def decode(source):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) == 4 and sys.argv[1] == "--export":
+    if len(sys.argv) == 4 and sys.argv[1] == "--cad":
+        from ocs_bridge import export_dwg
+
+        export_dwg(Path(sys.argv[2]), Path(sys.argv[3]))
+    elif len(sys.argv) == 4 and sys.argv[1] == "--export":
         run(Path(sys.argv[2]), Path(sys.argv[3]))
     else:
         import tkinter as tk

@@ -4,7 +4,13 @@ from collections import defaultdict
 import re, struct
 from semantics import interpret, metadata, read_text
 from geometry import mm, transform_marker
-from parameters import definition, entries
+from parameters import (
+    definition,
+    entries,
+    project_text,
+    project_definition,
+    instance_entries,
+)
 from surface import surface_mesh
 
 CATEGORIES = {
@@ -72,6 +78,7 @@ def reference(v, valid, begin, end):
 class Document:
     def __init__(self):
         self.items = {}
+        self.project_defs = {}
         self.definitions = {}
         self.symbol_rows = {}
         self.headers = {}
@@ -103,6 +110,11 @@ class Document:
             return
         if tag in ("ac0f", "e90f", "d10f", "c70f", "da0f", "4302", "c40f", "e30f"):
             self.stair_records[ident] = v
+            return
+        if tag == "520c":
+            info = project_definition(v)
+            if info:
+                self.project_defs[ident] = info
             return
         if tag in ("500c", "4f0c"):
             spec = definition(v)
@@ -146,12 +158,18 @@ class Document:
         else:
             obj = interpret(v, ident)
         if obj:
-            if obj["kind"] == "Wall":
+            if obj["kind"] in ("Wall", "FamilyInstance"):
                 anchor = v.find(bytes.fromhex("fd0201000000"), 30, 70)
-                obj["_type_candidates"] = [
-                    struct.unpack_from("<q", v, j)[0]
+                obj["phase_created_id"], obj["phase_demolished_id"] = (
+                    struct.unpack_from("<qq", v, anchor + 46)
+                )
+            if obj["kind"] == "Wall":
+                obj["_type_candidates"] = {
+                    struct.unpack_from("<q", v, j)[0]: struct.unpack_from(
+                        "<q", v, j + 8
+                    )[0]
                     for j in range(anchor + 150, anchor + 215, 2)
-                ]
+                }
             self.items[ident] = dict(id=ident, partition=part, **obj)
             if tag == "c507":
                 self.instances[ident] = v
@@ -161,6 +179,8 @@ class Document:
         for ident, v in self.symbols.items():
             family, _ = reference(v, self.families, 100, len(v))
             pos = v.find(bytes.fromhex("ffffffffe807"))
+            if pos < 0:
+                pos = v.find(bytes.fromhex("ffffffff6401"), 100)
             if pos >= 0:
                 name = read_text(v, pos + 6)
                 if name and name.isprintable():
@@ -172,6 +192,37 @@ class Document:
                 ):
                     start += 29
                 self.symbol_rows[ident] = entries(v, start, self.definitions)
+            # A symbol may also carry counted text and thumbnail overrides
+            # before its typed slot array. Require the exact definition ID.
+            extra = []
+            known = {p["id"] for p in self.symbol_rows.get(ident, [])}
+            for hit in re.finditer(
+                rb"(?=\x01\x00\x00\x00(....\x00{4}))",
+                v[: pos if pos > 0 else 8192],
+                re.S,
+            ):
+                key = struct.unpack("<q", hit[1])[0]
+                spec = self.definitions.get(key)
+                off = hit.start() + 12
+                if not spec or key in known or off + 8 > len(v):
+                    continue
+                if spec["storage"] == "String":
+                    val = read_text(v, off)
+                    if not val or not val.isprintable():
+                        continue
+                elif (
+                    spec["storage"] == "ElementId"
+                    and spec["name"] == "Family Thumbnail"
+                ):
+                    val = struct.unpack_from("<q", v, off)[0]
+                    if val not in self.headers:
+                        continue
+                else:
+                    continue
+                extra.append(dict(id=key, **spec, value=val, instance_slot=False))
+                known.add(key)
+            if extra:
+                self.symbol_rows.setdefault(ident, []).extend(extra)
             if family is not None:
                 symbols[ident] = family
         embedded = {}
@@ -196,7 +247,7 @@ class Document:
                         shapes[geometry_id] = surface_mesh(self.cached[geometry_id])
                     if shapes[geometry_id]:
                         obj["_faces"] = shapes[geometry_id]
-            values = entries(v, marker + 118, self.definitions)
+            values = instance_entries(v, marker + 118, self.definitions)
             if values:
                 obj["instance_parameters"] = values
             type_id, pos = reference(v, self.symbols, 150, marker)
@@ -220,18 +271,35 @@ class Document:
                     ):
                         obj["parent"] = parent
             cat = self.headers.get(ident, {}).get("category_id")
+            if cat == -2000023:
+                for pid, key in [(-1001210, "frame_material"), (-1001208, "finish")]:
+                    pos = v.find(struct.pack("<q", pid), 100)
+                    text = read_text(v, pos + 8) if pos >= 0 else None
+                    if text and text.isprintable():
+                        obj[key] = text
+                for pid, key in [
+                    (-1001305, "rough_width_mm"),
+                    (-1001304, "rough_height_mm"),
+                ]:
+                    pos = v.find(struct.pack("<q", pid), 100)
+                    if pos >= 0 and v[pos - 8 : pos] == b"\xff" * 8:
+                        value = struct.unpack_from("<d", v, pos - 16)[0]
+                        if 0.01 < value < 100:
+                            obj[key] = mm(value)
             if cat in (-2000014, -2000023) and type_id in self.symbols:
                 hosted(obj, v, self.symbols[type_id], self.items, cat)
-                if geometry_id in self.symbol_rows:
-                    direct = {p["id"] for p in values}
-
-                    overrides = [
-                        p
-                        for p in self.symbol_rows[geometry_id]
-                        if p["id"] not in direct and p["instance_slot"]
-                    ]
-                    if overrides:
-                        obj["instance_parameters"] = values + overrides
+            if self.project_defs:
+                values.extend(project_text(v, self.project_defs))
+            if geometry_id in self.symbol_rows:
+                direct = {p["id"] for p in values}
+                values.extend(
+                    p
+                    for p in self.symbol_rows[geometry_id]
+                    if p["id"] not in direct and p["instance_slot"]
+                )
+            if values:
+                obj["instance_parameters"] = values
+        self.definitions.update(self.project_defs)
         from flights import resolve_stairs
 
         resolve_stairs(self.stair_records, self.items, self.headers)
@@ -245,12 +313,33 @@ class Document:
                     for k in obj["children"]
                     if self.items.get(k, {}).get("parent") == ident
                 ]
+            if obj["kind"] == "Wall" and ident in self.cached:
+                faces = [
+                    face
+                    for group in surface_mesh(self.cached[ident], wall=True)
+                    for face in group
+                ]
+                box = obj.get("bounds_3d_mm")
+                if (
+                    faces
+                    and box
+                    and all(
+                        a - 0.1 <= x <= b + 0.1
+                        for face in faces
+                        for pt in face
+                        for x, a, b in zip(pt, *box)
+                    )
+                ):
+                    obj["_faces"] = faces
+                    obj["geometry_source"] = "linked wall faces"
             if obj["kind"] == "Wall":
-                candidates = self.wall_symbols.intersection(
-                    obj.pop("_type_candidates", [])
-                )
+                links = obj.pop("_type_candidates", {})
+                candidates = self.wall_symbols.intersection(links)
                 if len(candidates) == 1:
                     obj["type_id"] = candidates.pop()
+                    top = links[obj["type_id"]]
+                    if top == -1 or self.items.get(top, {}).get("kind") == "Level":
+                        obj["top_constraint_id"] = top
                 elif obj.get("type_id") not in self.wall_symbols:
                     obj.pop("type_id", None)
             if obj["kind"] == "Wall" and obj.get("type_id") in self.widths:

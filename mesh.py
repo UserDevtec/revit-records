@@ -140,6 +140,12 @@ def family_mesh(r):
     components = cache or [
         [face for form in r.get("local_extrusions", []) for face in make(form, [])]
     ]
+    if cache and r.get("category") == "Doors" and len(components) > 2:
+        switches = {p["name"]: p["value"] for p in r.get("instance_parameters", [])}
+        modes = (switches.get("Masonry Frame"), switches.get("Dry Wall Frame"))
+        if modes in ((1, 0), (0, 1)):
+            components = [components[modes[0]]] + components[2:]
+            r["geometry_variant"] = "Masonry Frame" if modes[0] else "Dry Wall Frame"
     box = r.get("bounds_3d_mm")
     margin = 5 if any(f.get("circles") for f in r.get("local_extrusions", [])) else 0.1
     skipped = False
@@ -230,11 +236,12 @@ def make(r, cuts):
         from flights import stair_mesh
 
         return stair_mesh(r)
-    if kind in ("EnergyAnalysisSurface","EnergyAnalysisOpening"):
+    if kind in ("EnergyAnalysisSurface", "EnergyAnalysisOpening"):
         from analytical import faces
+
         return faces(r["boundary_mm"])
     if kind == "Wall":
-        return wall(r, cuts)
+        return r.get("_faces") or wall(r, cuts)
     if kind == "Floor" and "thickness_mm" in r:
         return profile(r, r["top_mm"] - r["thickness_mm"], r["top_mm"])
     if kind in ("Ceiling", "FootPrintRoof") and "bounds_3d_mm" in r:

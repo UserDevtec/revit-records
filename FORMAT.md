@@ -54,3 +54,11 @@ Run RfaLayout.java with a writable report filename as its first script argument 
 - 27 06 and 1a 06 can contain counted XYZ polygons for energy analysis. The viewer separates these surfaces from physical objects. The planar fill may miss internal openings and split surfaces.
 
 See [building comparisons](examples/buildings/README.md) for reproduction and coverage scripts.
+
+## Additional project records
+
+Positive partition IDs can occur outside the element table. The reader retains these candidates and marks them with outside_element_table in model.json. Some may be historical. A matching indexed revision takes priority. Project definitions (520c), instance text overrides and two symbol name prefixes extend the typed value tables. Validate by owner ID, parameter ID, storage, name and raw value.
+
+For recognized wall and family instance records the fd02 anchor has signed 64-bit phase references at offsets 46 and 54. On walls the next reference after a resolved wall type can identify the top level. Door rough dimensions use a double 16 bytes before the parameter ID when separated by an invalid element reference. Finish and frame material use counted UTF-16 strings. The effective wall height can differ from the API unconnected height, so inspect mismatches in builtins.csv.
+
+Wall cache reconstruction filters unlinked edges. A shared circular edge can identify a toroidal bend at a cylinder seam. Incomplete loops and unsupported surfaces can still produce gaps. Check coverage.csv before relying on any mesh.

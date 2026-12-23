@@ -90,3 +90,26 @@ python validate.py fixtures
 ~~~
 
 To contribute evidence, vary one feature at a time and report the Revit build, intended dimensions, observed record tags and failed checks. Avoid posting raw client files or unsanitized extraction folders.
+
+## Open CAD Studio on Windows
+
+Start one Open CAD Studio session. Use a fresh output directory and a new drawing name.
+
+~~~powershell
+python explorer.py --export fixtures/building3/house4.rvt output/house
+python explorer.py --cad output/house output/House.dwg
+~~~
+
+The packaged RevitRecords.exe accepts the same arguments. Set OPEN_CAD_STUDIO to the executable path for a nonstandard installation. The local MCP bridge creates a new drawing with PolyfaceMesh entities in millimetres on RVT_ category layers. It skips analytical surfaces, linework and candidates without faces. Colours identify categories only. Keep the session available until the save and metadata checks finish.
+
+The REVIT_RECORDS XDATA contains a compact selection of up to 55 text entries per object. The bridge checks the element IDs in the live drawing after saving. Use cad-handles.json to join CAD handles to element IDs and model.json or family_values.csv for the fuller data. A second export from the same directory replaces the handle map. Large individual meshes can exceed the MCP message limit. Interrupted transfers can leave an incomplete drawing open.
+
+## Check a project against a C# export
+
+~~~powershell
+python project_coverage.py output/house fixtures/building3/house4.jsonl
+python audit_builtins.py output/house fixtures/building3/house4.jsonl
+python comparison_view.py output/house
+~~~
+
+The comparison uses the export only after decoding. Mesh checks compare the six bounding coordinates (under 0.1 mm) and summed triangle area (within 1%). They do not prove identical topology. The reference includes analytical meshes. Custom value coverage counts populated positive-ID slots on FamilyInstance and FamilySymbol in the export. Extra offline candidates are outside that metric. The separate builtins.csv lists populated negative-ID slots on walls and door instances, including unsupported fields. Several API slots can point to the same raw type ID. Lengths use a 0.001 mm tolerance.

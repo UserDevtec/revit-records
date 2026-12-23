@@ -146,8 +146,13 @@ def run(source, out):
                         ("record", part, seq, t, j, n),
                     )
                     groups[part, seq, t].add(ident)
-                    if t in (101, 102, 103) and (seq or ident in index):
-                        rank = (not seq and revisions == {index[ident][2]}, part)
+                    if t in (101, 102, 103) and (seq or ident in index or ident > 0):
+                        rank = (
+                            not seq
+                            and ident in index
+                            and revisions == {index[ident][2]},
+                            part,
+                        )
                         prior = chosen.get((ident, t))
                         if prior and not seq:
                             duplicates.append(
@@ -243,6 +248,9 @@ def run(source, out):
             duplicates,
         )
     items = document.resolve()
+    for row in items:
+        if row["id"] not in index:
+            row["outside_element_table"] = True
     table(
         "metadata",
         "id category_id parameter_keys bounds_3d_mm",

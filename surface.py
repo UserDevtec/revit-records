@@ -36,7 +36,11 @@ def frames(v):
         cylinder = None
         if offset + 104 <= len(v):
             extra = struct.unpack_from("<4d", v, offset + 72)
-            if unit(extra[:3]) and 0 < extra[3] < 1000:
+            if unit(extra[:3]) and v[offset + 100 : offset + 102] == bytes.fromhex(
+                "7d08"
+            ):
+                cylinder = (*extra[:3], 0.0, 0.0)
+            elif unit(extra[:3]) and 0 < extra[3] < 1000:
                 cylinder = extra
         found[key] = (o, u, w, cylinder)
     return found
@@ -50,6 +54,13 @@ def project(frame, uv, cone=False):
     origin, u, w, cyl = frame
     x, y = uv
     if cyl:
+        if len(cyl) == 5:
+            radius = cyl[3] + cyl[4] * math.cos(y)
+            axial = cyl[4] * math.sin(y)
+            return [
+                (o + radius * (a * math.cos(x) + b * math.sin(x)) + c * axial) * 304.8
+                for o, a, b, c in zip(origin, u, w, cyl)
+            ]
         # A cone uses the same frame but stores the half-angle instead of
         # radius. Its second UV coordinate measures distance from the apex.
         radius = y * math.sin(cyl[3]) if cone else cyl[3]
@@ -81,18 +92,56 @@ def rings(paths):
     return result
 
 
-def surface_mesh(v):
-    planes = frames(v)
+def wall_frames(v):
+    """Wall endpoints may share a record with adjacent planar frames."""
+    p = frames(v)
+    for m in re.finditer(rb"\x04\x00\x08\x00", v):
+        j = m.start()
+        pos = j + 8 + 2 * (v[j + 8 : j + 10] == b"\x7f\x05")
+        if pos + 252 > len(v) or v[pos + 61 : pos + 65] != b"\x04\x00\x08\x00":
+            continue
+        key = struct.unpack_from("<I", v, pos)[0]
+        if not 0 < key < 100000:
+            continue
+        for delta in [180, 182]:
+            offset = pos + delta
+            for k in range(10):
+                if offset + 72 > len(v) or v[offset - 1] != 1:
+                    break
+                data = struct.unpack_from("<9d", v, offset)
+                o, u, w = data[:3], data[3:6], data[6:]
+                if not (
+                    all(abs(t) < 1e5 for t in o)
+                    and unit(u)
+                    and unit(w)
+                    and abs(sum(a * b for a, b in zip(u, w))) < 1e-8
+                ):
+                    break
+                if k:
+                    p[key + k - 1] = (*p[key + k - 1][:3], None)
+                p.setdefault(key + k, (o, u, w, None))
+                offset += 105
+    return p
+
+
+def surface_mesh(v, wall=False):
+    planes = wall_frames(v) if wall else frames(v)
     if not planes:
         return []
     modes = {}
     paths = defaultdict(list)
     adjacent = defaultdict(set)
-    for m in re.finditer(rb"[\x04\xe4]\x82\x08\x00", v):
+    pattern = (
+        rb"(?:[\x04\xe4]\x82|\x24\x83)\x08\x00" if wall else rb"[\x04\xe4]\x82\x08\x00"
+    )
+    for m in re.finditer(pattern, v):
         j = m.start()
         if j + 96 > len(v):
             continue
-        a, b, _, _, _, _, n = struct.unpack_from("<7I", v, j + 4)
+        a, b, e, d, f, g, n = struct.unpack_from("<7I", v, j + 4)
+        # Discard obsolete unlinked construction edges in wall caches.
+        if wall and not (e and d and f and g):
+            continue
         if a not in planes or b not in planes or n > 4096 or j + 96 + 32 * n > len(v):
             continue
         points = [
@@ -101,13 +150,56 @@ def surface_mesh(v):
         if not all(abs(x) < 1e5 for t in points for x in t):
             continue
 
+        # Infer the signed minor radius of a toroidal bend from a shared
+        # circular edge on a cylinder. Validate the entire seam before use.
+        for first, second, idx in ((a, b, 0), (b, a, 2)):
+            origin, u, w, extra = planes[first]
+            other = planes[second][-1]
+            if not (
+                extra
+                and len(extra) == 5
+                and extra[3] == 0
+                and other
+                and len(other) == 4
+            ):
+                continue
+            for sign in (-1, 1):
+                minor = sign * other[3]
+                q = points[0]
+                x, y = q[idx : idx + 2]
+                adj = project(planes[second], q[2 - idx : 4 - idx])
+                major = sum(
+                    (val / 304.8 - o) * (aa * math.cos(x) + bb * math.sin(x))
+                    for val, o, aa, bb in zip(adj, origin, u, w)
+                ) - minor * math.cos(y)
+                trial = origin, u, w, (*extra[:3], major, minor)
+                if major > abs(minor) and all(
+                    math.dist(
+                        project(trial, q[idx : idx + 2]),
+                        project(planes[second], q[2 - idx : 4 - idx]),
+                    )
+                    < 0.05
+                    for q in points
+                ):
+                    planes[first] = trial
+                    break
+        if any(
+            planes[k][-1] and len(planes[k][-1]) == 5 and not planes[k][-1][3]
+            for k in (a, b)
+        ):
+            continue
+
         # Decide the surface class by agreement on both sides of the
         # complete edge. Reuse that decision for every edge of this face.
         def options(key):
             if key in modes:
                 return (modes[key],)
             cyl = planes[key][-1]
-            return (False, True) if cyl and cyl[3] < math.pi / 2 else (False,)
+            return (
+                (False, True)
+                if cyl and len(cyl) == 4 and cyl[3] < math.pi / 2
+                else (False,)
+            )
 
         match = next(
             (
@@ -155,6 +247,44 @@ def component_mesh(planes, paths, modes):
     for key, edges in paths.items():
         frame = planes[key]
         faces = None
+        if frame[-1] and len(frame[-1]) == 5:
+            loops = rings(edges)
+            if len(loops) != 1:
+                return []
+            xs, ys = zip(*loops[0])
+            if (
+                max(xs) - min(xs) > math.tau + 0.01
+                or max(ys) - min(ys) > math.tau + 0.01
+            ):
+                return []
+            if not all(
+                min(
+                    abs(x - min(xs)),
+                    abs(x - max(xs)),
+                    abs(y - min(ys)),
+                    abs(y - max(ys)),
+                )
+                < 1e-6
+                for x, y in loops[0]
+            ):
+                return []
+
+            def samples(vals):
+                n = max(1, math.ceil((max(vals) - min(vals)) * 12 / math.pi))
+                return [
+                    min(vals) + j * (max(vals) - min(vals)) / n for j in range(n + 1)
+                ]
+
+            xx, yy = samples(xs), samples(ys)
+            for x1, x2 in zip(xx, xx[1:]):
+                for y1, y2 in zip(yy, yy[1:]):
+                    result.append(
+                        [
+                            project(frame, point)
+                            for point in [(x1, y1), (x2, y1), (x2, y2), (x1, y2)]
+                        ]
+                    )
+            continue
         arcs = [edge for edge in edges if len(edge) > 2]
         if (
             frame[-1]
