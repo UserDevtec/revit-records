@@ -50,7 +50,7 @@ async function sample(name) {
 function preview(){
   sample("house").then(html=>{
     if($("home").hidden)return;
-    $("preview").srcdoc=html.replace("</style>", "header,aside,nav,footer{display:none}main{display:block}section{height:100vh}</style>").replace("zoom*.96","zoom*1.35");
+    $("preview").srcdoc=html.replace("</style>", "header,aside,nav,footer{display:none}main{display:block}section{height:100vh}</style>");
   }).catch(()=>{$("preview").hidden=true});
 }
 $("back").onclick=()=>{
