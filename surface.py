@@ -196,10 +196,11 @@ def repair_frames(v, planes, pattern):
         valid.update(found)
 
 
-def surface_mesh(v, wall=False, embedded=False, repair=False):
+def surface_mesh(v, wall=False, embedded=False, repair=False, mullion=False):
     planes = wall_frames(v) if wall else frames(v)
     if not planes:
         return []
+    hidden_edges = defaultdict(int)
     modes = {}
     paths = defaultdict(list)
     adjacent = defaultdict(set)
@@ -294,6 +295,10 @@ def surface_mesh(v, wall=False, embedded=False, repair=False):
         )
         if match is None:
             continue
+        if mullion and v[j] == 0xE4:
+            hidden_edges[a] += 1
+            # Direction matters. On trimmed members the second face
+            # can be a visible replacement cut, even on a fully marked loop.
         modes[a], modes[b] = match
         adjacent[a].add(b)
         adjacent[b].add(a)
@@ -312,6 +317,19 @@ def surface_mesh(v, wall=False, embedded=False, repair=False):
                 remaining.remove(key)
                 group[key] = paths[key]
                 stack.extend(sorted(adjacent[key]))
+        # Keep seam edges for adjoining faces, omit only fully flagged end caps.
+        if mullion:
+            group = {
+                k: edges
+                for k, edges in group.items()
+                if not (
+                    len(edges) >= 3
+                    and hidden_edges[k] == len(edges)
+                    and planes[k][-1] is None
+                    and abs(planes[k][1][2]) < 1e-8
+                    and abs(planes[k][2][2]) < 1e-8
+                )
+            }
         faces = component_mesh(planes, group, modes)
         if faces:
             components.append(faces)

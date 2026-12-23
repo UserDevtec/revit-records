@@ -103,3 +103,11 @@ For the tested Revit 2026 project, join the class prefix from group 0 kind 102 t
 Preserve existing geometry when present. Reject a cache if any recovered vertex falls outside the recorded box by more than 0.1 mm. This containment check can still admit partial surfaces. Comparing all six extrema and total triangle area against the C# export provides additional checks, but does not establish identical topology.
 
 In RFA reports, the WebGL reference layer draws the segment joining each decoded pair of endpoints. Plane traces indicate position and direction only. They are excluded from physical geometry counts.
+
+## Directed mullion edges and analytical openings
+
+On the tested 2026 curtain wall mullions, the E4 82 08 00 edge marker applies to the **first** adjacent face ID. Keep the shared edge when reconstructing the second face. Omit a planar end cap perpendicular to local Z only when every validated edge in its rim marks that cap as the first face. Applying this rule symmetrically incorrectly removed replacement cuts on six trimmed members. Other categories use the standard surface decoder.
+
+An analytical surface (27 06) has a counted UTF-16 label following its XYZ loop, then a 32-bit opening count and signed 64-bit opening IDs. Resolve these against 1A 06 opening records. Project the coplanar loops into the host plane and use even-odd fill. Keep the openings as separate selectable elements. An opening touching two host edges still differs from the reference triangulation in one test case.
+
+The Snowdon architectural comparison went from 10,002 to 10,684 matches out of 12,266 reference elements with triangles. All 1,425 mullions and 3,040 of 3,041 analytical surfaces passed the comparison. The check measures extrema within 0.1 mm and total triangle area within 1%. It does not validate topology, individual materials or full view visibility.

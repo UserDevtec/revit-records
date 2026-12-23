@@ -256,7 +256,7 @@ def make(r, cuts):
     if kind in ("EnergyAnalysisSurface", "EnergyAnalysisOpening"):
         from analytical import faces
 
-        return faces(r["boundary_mm"])
+        return faces(r["boundary_mm"], r.get("opening_boundaries_mm", ()))
     if kind == "Wall":
         return r.get("_faces") or wall(r, cuts)
     if kind == "Floor" and "thickness_mm" in r and not r.get("profile_unresolved"):

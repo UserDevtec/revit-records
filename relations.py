@@ -291,10 +291,14 @@ class Document:
                 geometry_id = struct.unpack_from("<q", v, marker + 102)[0]
                 obj["geometry_id"] = geometry_id
                 if geometry_id in self.cached:
-                    if geometry_id not in shapes:
-                        shapes[geometry_id] = surface_mesh(self.cached[geometry_id])
-                    if shapes[geometry_id]:
-                        obj["_faces"] = shapes[geometry_id]
+                    mullion = self.headers.get(ident, {}).get("category_id") == -2000171
+                    shape_key = (geometry_id, mullion)
+                    if shape_key not in shapes:
+                        shapes[shape_key] = surface_mesh(
+                            self.cached[geometry_id], mullion=mullion
+                        )
+                    if shapes[shape_key]:
+                        obj["_faces"] = shapes[shape_key]
             values = instance_entries(v, marker + 118, self.definitions)
             if values:
                 obj["instance_parameters"] = values
@@ -397,6 +401,10 @@ class Document:
                     _faces=faces,
                 )
         for ident, obj in self.items.items():
+            if obj.get("opening_ids") and obj["kind"] == "EnergyAnalysisSurface":
+                children = [self.items.get(k, {}) for k in obj["opening_ids"]]
+                if all(c.get("kind") == "EnergyAnalysisOpening" for c in children):
+                    obj["opening_boundaries_mm"] = [c["boundary_mm"] for c in children]
             obj.update(self.headers.get(ident, {}))
             if obj.get("category_id") in CATEGORIES:
                 obj["category"] = CATEGORIES[obj["category_id"]]
