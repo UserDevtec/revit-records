@@ -74,3 +74,13 @@ The ac0f stair links an e90f type and child records. On some c70f runs and b10f 
 For the observed history layout, 17-byte entries are indexed in reverse by the creation generation from the element table. A little-endian GUID and the hexadecimal element ID give the unique ID. The IFC identifier uses the standard 64-character alphabet after combining the GUID and numeric ID. Custom IFC overrides may differ.
 
 For straight walls with equally sized parallel faces separated by the expected width, estimated_net_area_ft2 and estimated_volume_ft3 are geometric estimates. Revit schedules can use different join and opening rules. The built-in comparison checks these estimates separately by field with an absolute tolerance of 0.00001 in internal units. The top surface of a floor and its structural core can be at different elevations.
+
+## Family construction records
+
+The offline RFA report includes family_structure.json. The HTML embeds these records in the expandable Family structure section. It can identify a current association. A detached parameter with no association record and a parameter that was never linked can look identical.
+
+* In the observed 750e layout, the last frame contains the origin and two directions. The four limits before the frame define the extents. Evaluate the first axis at both limits with the second coordinate fixed at its lower limit to recover the bubble and free ends. Filter dependent internal records using the owner field.
+* Straight reference lines use ba03 records with category -2000083. The line can appear inside the record, away from the trailing bytes.
+* The owning af07 record contains typed parameter arrays. Resolve each key against the corresponding family definition. Template types whose names contain only spaces can be absent from PartAtom.
+* In the tested 9006 and c507 layouts, a family parameter ID and a target parameter ID are adjacent. The containing element is the owner. The association reader checks both IDs and a trailing marker. Validate unfamiliar families before relying on the result.
+* Formula roots use the 7002 and 7708 tags. Repeated breadth-first node sequences encode operators, functions, parameter references and typed literals. The decoder requires a consistent expression across the active and named types. It supports a subset of arithmetic, comparisons, if and or. Unknown expressions may be flagged without a decoded formula. Values in the Revit UI can be rounded relative to internal length literals. The reader does not evaluate arbitrary expressions or rebuild a live constraint solver.

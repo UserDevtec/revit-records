@@ -71,6 +71,31 @@ public static class Extractor
         }
     }
 
+    public static void WriteFamily(Document doc, string path)
+    {
+        if (!doc.IsFamilyDocument) throw new ArgumentException("Expected a family");
+        var fm = doc.FamilyManager;
+        var types = fm.Types.Cast<FamilyType>().ToList();
+        var parameters = fm.Parameters.Cast<FamilyParameter>().Where(p => p.Id.Value > 0).Select(p => new {
+            id = p.Id.Value, name = p.Definition.Name, instance = p.IsInstance, formula = p.Formula,
+            links = p.AssociatedParameters.Cast<Parameter>().Select(q => new { owner = q.Element.Id.Value, id = q.Id.Value }).ToArray(),
+            values = types.Select(t => new { type = t.Name, value = !t.HasValue(p) ? null : p.StorageType switch {
+                StorageType.String => (object?)t.AsString(p),
+                StorageType.Integer => t.AsInteger(p),
+                StorageType.Double => t.AsDouble(p),
+                StorageType.ElementId => t.AsElementId(p)?.Value,
+                _ => null
+            }}).ToArray()
+        }).ToArray();
+        var planes = new FilteredElementCollector(doc).OfClass(typeof(ReferencePlane)).Cast<ReferencePlane>()
+            .Select(r => new { id = r.Id.Value, name = r.Name, start = Point(r.BubbleEnd), end = Point(r.FreeEnd) }).ToArray();
+        var lines = new FilteredElementCollector(doc).OfClass(typeof(CurveElement)).OfType<ModelCurve>()
+            .Where(r => r.IsReferenceLine && r.GeometryCurve.IsBound)
+            .Select(r => new { id = r.Id.Value, start = Point(r.GeometryCurve.GetEndPoint(0)), end = Point(r.GeometryCurve.GetEndPoint(1)) }).ToArray();
+        using var output = new FileStream(path, FileMode.CreateNew, FileAccess.Write);
+        JsonSerializer.Serialize(output, new { parameters, planes, lines });
+    }
+
     static object? LocationOf(Element element)
     {
         if (element is Opening op && op.IsRectBoundary)

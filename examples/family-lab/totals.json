@@ -1,0 +1,13 @@
+{
+  "reference_records": 29512,
+  "category_matched": 29512,
+  "reference_custom_values": 184,
+  "custom_values_matched": 184,
+  "matched": 46,
+  "planes": 52,
+  "lines": 12,
+  "values": 102,
+  "formulas": 11,
+  "links": 13,
+  "parameters": 49
+}

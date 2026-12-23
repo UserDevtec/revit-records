@@ -25,3 +25,7 @@ Join instance type_id and level_id to other rows by id. Use uid for Revit unique
 Mesh coordinates are millimetres. Each triangle indexes the vertices of its own mesh starting at zero. Solids are triangulated per face. Curves are tessellated. Geometry instances use their instance geometry. This is a geometric approximation with fine detail and visible objects only. It does not reconstruct parametric constraints, expand linked documents or enumerate every family type configuration. An empty geometry array can be normal. Inspect errors on each row. Collector coverage differs from the internal element table.
 
 On the synthetic two-storey parameter model named **both**, the test run returned 2,459 rows and 19,281 parameter entries with no reported row errors. This is one integration test, not a coverage guarantee.
+
+## Family structure
+
+For an RFA, optionally set REVIT_STRUCTURE to a new JSON path before running export.py. WriteFamily reads FamilyManager types, formulas, associated parameter owners and target IDs, reference plane endpoints and straight or curved reference line endpoints. The offline decoder currently targets straight reference lines. See [the synthetic lab](../examples/family-lab/README.md) for reproduction instructions.

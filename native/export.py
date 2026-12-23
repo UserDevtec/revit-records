@@ -14,5 +14,7 @@ target = os.path.abspath(os.environ["REVIT_OUTPUT"])
 doc = __revit__.Application.OpenDocumentFile(source)
 try:
     Extractor.Write(doc, target)
+    if doc.IsFamilyDocument and os.environ.get('REVIT_STRUCTURE'):
+        Extractor.WriteFamily(doc, os.path.abspath(os.environ['REVIT_STRUCTURE']))
 finally:
     doc.Close(False)

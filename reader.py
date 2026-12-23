@@ -328,6 +328,10 @@ def run(source, out):
                 )
             ),
         )
+    if source.suffix.lower() == ".rfa":
+        from family_structure import write
+
+        write(out)
     report(
         out,
         items,

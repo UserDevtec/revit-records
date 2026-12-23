@@ -1,0 +1,335 @@
+"""Read family construction records in a decoded local report."""
+
+from html import escape
+import csv, json, math, struct, sys, re
+from parameters import definition, entries
+from geometry import markers, line
+from pathlib import Path
+from semantics import read_text
+from geometry import xyz
+
+
+def plane(v, ident):
+    j = v.find(struct.pack("<q", ident), 36, 64)
+    if j < 4 or len(v) < j + 71 or v[j - 4 : j] != bytes.fromhex("01000000"):
+        return
+    if struct.unpack_from("<q", v, j + 32)[0] != -1:
+        return
+    anchor = j - 6
+    name = read_text(v, anchor + 73)
+    if name is None:
+        return
+    if len(v) < 105 or v[-73] != 1:
+        return
+    lo, y, hi, _ = struct.unpack_from("<4d", v, len(v) - 105)
+    data = struct.unpack_from("<9d", v, len(v) - 72)
+    o, u, w = data[:3], data[3:6], data[6:]
+    if (
+        not all(abs(t) < 1e6 for t in (*data, lo, y, hi))
+        or not lo < hi
+        or abs(math.hypot(*u) - 1) > 1e-6
+        or abs(math.hypot(*w) - 1) > 1e-6
+    ):
+        return
+
+    def point(x):
+        return xyz([a + x * b + y * c for a, b, c in zip(o, u, w)])
+
+    return dict(
+        id=ident,
+        name=name or "Reference Plane",
+        start=point(hi),
+        end=point(lo),
+        cut_vector=w,
+    )
+
+
+def records(folder):
+    cache = {}
+    with (folder / "records.csv").open(encoding="utf-8-sig") as file:
+        for r in csv.DictReader(file):
+            if r["group"] != "0" or r["kind"] != "102":
+                continue
+            f = folder / ("p" + r["partition"] + "_0_102.bin")
+            if f not in cache:
+                cache[f] = f.read_bytes()
+            j = int(r["payload_offset"])
+            yield int(r["id"]), cache[f][j : j + int(r["size"])]
+
+
+def formulas(data, params, defs):
+    """Read breadth-first formula nodes when every type uses the same expression."""
+    roots = []
+    for key, p in params.items():
+        pos = data.find(struct.pack("<q", key))
+        if pos < 22:
+            continue
+        tag = data[pos - 22 : pos - 16]
+        if tag in (bytes.fromhex("ffffffff7002"), bytes.fromhex("ffffffff7708")):
+            p["formula_present"] = True
+            roots.append((pos, key, tag[-2:]))
+    if not roots:
+        return
+    roots.sort()
+    copies = 1 + len(params[roots[0][1]]["values"])
+    if copies * len(roots) > 4096:
+        return
+
+    def parse(pos):
+        queue = [[tag] for _ in range(copies) for _, _, tag in roots]
+        for node in queue:
+            if len(queue) > 32768 or pos + 8 > len(data):
+                return
+            tag = node[0].hex()
+            if tag == "610c":
+                key = struct.unpack_from("<q", data, pos)[0]
+                pos += 8
+                if key not in defs:
+                    return
+                node.append(defs[key]["name"])
+            elif tag == "0c0b":
+                val = struct.unpack_from("<d", data, pos)[0]
+                spec = read_text(data, pos + 8)
+                if not math.isfinite(val) or not spec:
+                    return
+                pos += 12 + len(spec.encode("utf-16le"))
+                if spec.startswith("autodesk.spec.aec:length-"):
+                    text = format(val * 304.8, ".12g") + " mm"
+                elif spec.startswith("autodesk.spec.aec:number-"):
+                    text = format(val, ".15g")
+                else:
+                    return
+                node.append(text)
+            elif tag in ("7002", "7708"):
+                op = struct.unpack_from("<I", data, pos)[0]
+                pos += 4
+                if tag == "7002":
+                    name = {1: "+", 2: "-", 3: "*", 4: "/", 7: ">", 8: "<"}.get(op)
+                    count = 2
+                else:
+                    name = {10: "if", 11: "or"}.get(op)
+                    count = struct.unpack_from("<I", data, pos)[0]
+                    pos += 4
+                if not name or not 1 <= count <= 32:
+                    return
+                node.append(name)
+                for _ in range(count):
+                    if data[pos : pos + 4] != b"\xff" * 4:
+                        return
+                    node.append([data[pos + 4 : pos + 6]])
+                    queue.append(node[-1])
+                    pos += 6
+            else:
+                return
+        if pos != len(data):
+            return
+        for node in reversed(queue):
+            if len(node) == 2:
+                continue
+            children = [x[1] for x in node[2:]]
+            if node[0].hex() == "7002":
+                if any(x[0].hex() == "7002" for x in node[2:]):
+                    return
+                node[1] = (" " + node[1] + " ").join(children)
+            else:
+                node[1] = node[1] + "(" + ", ".join(children) + ")"
+        results = [n[1] for n in queue[: len(roots)]]
+        if all(
+            n[1] == results[i % len(roots)]
+            for i, n in enumerate(queue[: copies * len(roots)])
+        ):
+            return results
+
+    # Match the leading operator and the first child descriptor.
+    skip = 4 if roots[0][2].hex() == "7002" else 8
+    for hit in re.compile(rb"\xff{4}(?:\x61\x0c|\x0c\x0b|\x70\x02|\x77\x08)").finditer(
+        data, max(0, len(data) - 200000)
+    ):
+        if hit.start() < skip:
+            continue
+        values = parse(hit.start() - skip)
+        if values:
+            for (_, key, _), value in zip(roots, values):
+                params[key]["formula"] = value
+            return
+
+
+def decode(folder):
+    result = dict(planes=[], lines=[], parameters=[])
+    with (folder / "metadata.csv").open(encoding="utf-8-sig") as file:
+        categories = {int(r["id"]): r["category_id"] for r in csv.DictReader(file)}
+    raw = {}
+    owner = None
+    for i, v in records(folder):
+        tag = v[:2].hex()
+        if tag in ("af07", "500c", "4f0c", "9006", "c507"):
+            raw[i] = v
+        if tag == "750e":
+            item = plane(v, i)
+            if item:
+                result["planes"].append(item)
+                j = v.find(struct.pack("<q", i), 36, 64)
+                owner = struct.unpack_from("<q", v, j + 16)[0]
+        if tag == "ba03" and categories.get(i) == "-2000083":
+            paths = [line(v, j) for j in markers(v)]
+            if len(paths) == 1 and paths[0]:
+                result["lines"].append(
+                    dict(id=i, start=paths[0]["start_mm"], end=paths[0]["end_mm"])
+                )
+    if owner not in raw or raw[owner][:2].hex() != "af07":
+        return result
+    defs = {}
+    for i, v in raw.items():
+        if v[:2].hex() not in ("500c", "4f0c"):
+            continue
+        j = v.find(struct.pack("<q", i), 34, 66)
+        if j < 0 or j + 24 > len(v) or struct.unpack_from("<q", v, j + 16)[0] != owner:
+            continue
+        spec = definition(v)
+        if spec:
+            defs[i] = spec
+    data = raw[owner]
+    names = set()
+    if (folder / "parameters.csv").exists():
+        with (folder / "parameters.csv").open(encoding="utf-8-sig") as file:
+            names = {r["type"] for r in csv.DictReader(file) if r["type"]}
+    # Some templates keep a whitespace-only type omitted by PartAtom.
+    for m in re.finditer(rb"(?:\x20\x00){1,32}", data):
+        if (
+            m.start() >= 4
+            and struct.unpack_from("<I", data, m.start() - 4)[0] == len(m[0]) // 2
+        ):
+            names.add(m[0].decode("utf-16le"))
+    params = {}
+    for name in sorted(names):
+        text = name.encode("utf-16le")
+        for hit in re.finditer(
+            re.escape(struct.pack("<I", len(text) // 2) + text), data
+        ):
+            values = entries(data, hit.end(), defs)
+            if not values:
+                continue
+            for slot in values:
+                key = slot["id"]
+                param = params.setdefault(
+                    key,
+                    dict(
+                        id=key,
+                        name=slot["name"],
+                        instance=slot["instance_slot"],
+                        formula=None,
+                        links=[],
+                        values=[],
+                    ),
+                )
+                item = dict(type=name, value=slot["value"])
+                if "value_mm" in slot:
+                    item["value_mm"] = slot["value_mm"]
+                param["values"].append(item)
+            break
+    formulas(data, params, defs)
+    for i, v in raw.items():
+        if v[:2].hex() not in ("9006", "c507"):
+            continue
+        for m in re.finditer(rb"(?=(....\x00{4}.{8})\xff{4}\x00)", v, re.S):
+            source, target = struct.unpack("<qq", m[1])
+            if source in params and (target in raw or -3000000 < target < -1000000):
+                params[source]["links"].append(dict(owner=i, id=target))
+    for param in params.values():
+        for link in param["links"]:
+            if link["id"] in raw:
+                target = definition(raw[link["id"]])
+                if target:
+                    link["target_name"] = target["name"]
+            elif link["id"] in (-1001801, -1001800):
+                link["target_name"] = (
+                    "Extrusion end" if link["id"] == -1001801 else "Extrusion start"
+                )
+    result["parameters"] = list(params.values())
+    return result
+
+
+def write(folder):
+    result = decode(folder)
+    (folder / "family_structure.json").write_text(
+        json.dumps(result, indent=2), encoding="utf8"
+    )
+
+
+if __name__ == "__main__":
+    write(Path(sys.argv[1]))
+
+
+def panel(data):
+    def safe(x):
+        return escape(str(x))
+
+    def table(labels, rows):
+        return (
+            "<table><thead><tr>"
+            + "".join("<th>" + label + "</th>" for label in labels)
+            + "</tr></thead><tbody>"
+            + "".join(
+                "<tr>" + "".join("<td>" + cell + "</td>" for cell in row) + "</tr>"
+                for row in rows
+            )
+            + "</tbody></table>"
+        )
+
+    params = []
+    for p in data["parameters"]:
+        vals = []
+        for item in p["values"]:
+            value = (
+                str(item["value_mm"]) + " mm"
+                if "value_mm" in item
+                else str(item["value"])
+            )
+            vals.append(
+                safe(item["type"].strip() or "(blank)") + " &nbsp; " + safe(value)
+            )
+        links = [
+            safe(l["owner"])
+            + " &rarr; "
+            + safe(l.get("target_name", l["id"]))
+            + " ("
+            + safe(l["id"])
+            + ")"
+            for l in p["links"]
+        ]
+        formula = p["formula"] or (
+            "Unsupported expression" if p.get("formula_present") else "—"
+        )
+        params.append(
+            [
+                safe(p["name"]) + " #" + str(p["id"]),
+                "Instance" if p["instance"] else "Type",
+                safe(formula),
+                "<br>".join(vals),
+                "<br>".join(links) or "No link found",
+            ]
+        )
+    refs = []
+    for group in ("planes", "lines"):
+        for r in data[group]:
+            refs.append(
+                [
+                    "Plane" if group == "planes" else "Line",
+                    safe(r.get("name", "")) + " #" + str(r["id"]),
+                    safe(r["start"]),
+                    safe(r["end"]),
+                ]
+            )
+    return (
+        """<style>.family{background:white;margin:14px 18px 0;padding:12px 18px;border:1px solid #d6e0e3;border-radius:10px;overflow:auto}.family summary{font-weight:650;color:#0c695e;cursor:pointer}.family table{border-collapse:collapse;width:100%;margin:12px 0;font-size:13px;text-align:left}.family td,.family th{border-bottom:1px solid #e4eced;padding:8px}.family th{background:#edf5f5}.family td:first-child{font-weight:600}</style><details class="family"><summary>Family structure &nbsp; · &nbsp; """
+        + str(len(params))
+        + " parameters &nbsp; · &nbsp; "
+        + str(len(refs))
+        + " references</summary>"
+        + table(
+            ["Parameter", "Scope", "Formula", "Values by type", "Owner and target"],
+            params,
+        )
+        + table(["Reference", "Name and ID", "Start XYZ (mm)", "End XYZ (mm)"], refs)
+        + "<p>Only recognized records are shown. An empty link does not prove a parameter is unused. Values without units are raw.</p></details>"
+    )

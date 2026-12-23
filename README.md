@@ -1,5 +1,7 @@
 # Revit Records
 
+**[Open the family lab](examples/family-lab/README.md)** for 12 parametric family examples and three projects with nested, rotated and detached components.
+
 **[Open the new multi-storey examples](examples/buildings/README.md)** with hosted doors, windows, stairs, railings and per-element C# comparisons.
 
 Read selected geometry and parameters from trusted Revit 2026 RVT and RFA files offline. The reader needs no Revit installation, API export or Ghidra session.
