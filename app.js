@@ -1,4 +1,5 @@
 const $ = id => document.getElementById(id);
+const version=new URL(document.currentScript.src).search;
 const input = document.querySelector("input");
 let worker, url, request=0;
 function finish(error="") {
@@ -69,7 +70,7 @@ window.ondragleave=()=>document.body.className="";
 window.ondrop=e=>{e.preventDefault();document.body.className="";openFile(e.dataTransfer.files)};
 $("cancel").onclick=()=>finish();
 async function sample(name) {
-  const res = await fetch(name+".html");
+  const res = await fetch(name+".html"+version);
   if(!res.ok) throw Error("Sample unavailable");
   return res.text();
 }
