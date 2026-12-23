@@ -1,5 +1,7 @@
 # Revit Records
 
+**[Open the online 3D viewer](https://userdevtec.github.io/revit-records/)** and drop a trusted RVT or RFA file onto the page. No installation or account required. The [site](site/README.md) runs the reader locally in a browser worker. Large projects can exceed browser memory.
+
 **[Open the family lab](examples/family-lab/README.md)** for 12 parametric family examples and three projects with nested, rotated and detached components.
 
 **[Open the new multi-storey examples](examples/buildings/README.md)** with hosted doors, windows, stairs, railings and per-element C# comparisons.

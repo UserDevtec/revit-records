@@ -1,0 +1,23 @@
+# GitHub Pages viewer
+
+[Open the site](https://userdevtec.github.io/revit-records/). The browser downloads Pyodide and a ZIP of the Python reader from this site. Each import gets a fresh worker and an in-memory filesystem. The worker passes the standalone HTML back to a sandboxed frame and exits. The page has no model upload endpoint. Saved HTML contains the decoded model and can include sensitive values.
+
+Use trusted files. Test coverage focuses on Revit 2026. A browser can exhaust memory on projects that the desktop app can handle. Use the desktop reader if you need the diagnostic files or the classic software view.
+
+## Build locally
+
+Run these commands from the repository root with Python and npm installed.
+
+~~~sh
+npm install --prefix output/site-tools --no-audit --no-fund pyodide@0.27.7
+python -m pip wheel --no-deps -w output/site-tools olefile==0.47
+python -c "import urllib.request;urllib.request.urlretrieve('https://raw.githubusercontent.com/pyodide/pyodide/0.27.7/LICENSE','output/site-tools/LICENSE-pyodide.txt')"
+python site/build.py
+python -m http.server 8000 --bind 127.0.0.1 --directory output/pages
+~~~
+
+Browse to http://127.0.0.1:8000/ and exercise the house example, then try a trusted RVT and an RFA. Check element selection and open a downloaded HTML after closing the server.
+
+GitHub Pages serves the root of the gh-pages branch. To update it, use a checkout of that branch at output/pages before running the build. Review the diff and publish only the generated site. The three bundled examples come from synthetic models. Do not copy user reports into the site directory.
+
+The [Pyodide runtime](https://github.com/pyodide/pyodide/tree/0.27.7) is distributed with its MPL license. The reader archive includes olefile and its license.
