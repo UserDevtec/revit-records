@@ -361,9 +361,9 @@ if(info.project){
  }
  const formatStyle=s=>Object.entries(s||{}).filter(([k])=>k!=="id").map(([k,v])=>k.replaceAll("_"," ")+" "+v).join(" · ");
  const sections=[
- ["Overview",()=>{cards("Project information",data.information);cards("File",data.file);cards("Decoded records",{"Levels":data.levels.length,"Phases":data.phases.length,"Views":data.views.length,"Sheets":data.sheets.length,"Revisions":data.revisions.length})}],
+ ["Overview",()=>{cards("Project information",data.information);cards("File",data.file);cards("Decoded records",{"Levels":data.levels.length,"Phases":data.phases.length,"Views":data.views.length,"Sheets":data.sheets.length,"Schedules":data.schedules?.length||0,"Revisions":data.revisions.length})}],
  ["Levels & phases",()=>{el("h3","Levels",body);grid(data.levels,["name","elevation_mm","id"]);el("h3","Phases",body);grid(data.phases,["name","id"])}],
- ["Views",()=>grid(data.views,["name","kind","template","scale","level","phase","sheets","id"])],
+ ["Views",()=>grid(data.views,["name","sheet_title","record_kind","kind","template","scale","level","phase","sheets","id"])],
  ["View Templates",()=>{
   const names=new Map(data.views.map(r=>[r.id,r.name+" #"+r.id]));
   grid((data.templates||[]).map(t=>({...t,detail:["","Coarse","Medium","Fine"][t.detail_level],
@@ -436,7 +436,45 @@ if(info.project){
    trim_zeros:f.zeros,group_digits:f.grouping,rounding:f.rounding,spec:f.spec})),
    ["quantity","unit","accuracy","symbol","trim_zeros","group_digits","rounding","spec"]);
  }],
- ["Sheets",()=>{grid(data.sheets,["number","name","views","issue_date","drawn_by","checked_by","designed_by","approved_by","id"]);if(data.viewports.length){el("h3","Viewports",body);grid(data.viewports,["id","sheet_id","view_id","detail_number"])}}],
+ ["Sheets",()=>{
+  grid(data.sheets,["number","name","views","schedules","issue_date","drawn_by","checked_by","id"]);
+  if(data.viewports.length){
+   el("h3","Viewports",body);
+   grid(data.viewports.map(p=>({...p,sheet:data.sheets.find(s=>s.id===p.sheet_id)?.number,view:data.views.find(v=>v.id===p.view_id)?.name})),["sheet","detail_number","view","view_id","id"])
+  }
+  if(data.schedule_placements?.length){
+   el("h3","Schedules on sheets",body);
+   grid(data.schedule_placements.map(p=>({...p,sheet:data.sheets.find(s=>s.id===p.sheet_id)?.number,schedule:data.schedules.find(s=>s.id===p.schedule_id)?.name})),["sheet","schedule","point_mm","schedule_id","id"])
+  }
+ }],
+ ["Schedules",()=>{
+  const schedules=data.schedules||[];
+  if(!schedules.length){el("p","No schedule views decoded.",body);return}
+  const select=el("select","",body);select.setAttribute("aria-label","Schedule");
+  for(const s of schedules)el("option",(s.is_template?"Template · ":"")+s.name+" · #"+s.id,select);
+  const target=el("div","",body);
+  function show(){
+   const s=schedules[select.selectedIndex];
+   target.replaceChildren();
+   el("h3",s.name,target);
+   const desc=s.is_template?"Schedule template":s.sheets.length?"Sheets "+s.sheets.join(", "):"Unplaced";
+   el("p",desc+" · "+(info.categories[s.category]||s.category||"Unknown category"),target);
+   if(s.rows){
+    el("small",s.rows.length+" rows reconstructed from decoded elements. Check units, grouping and filters against the source.",target);
+    const table=el("table","",target),header=el("tr","",el("thead","",table)),rows=el("tbody","",table);
+    for(const c of s.columns)el("th",c,header);
+    for(const row of s.rows){const tr=el("tr","",rows);for(const cell of row)el("td",cell,tr)}
+   }else el("p","The reader could not reconstruct the rows for this definition.",target);
+   if(s.fields){
+    el("h3","Schedule fields",target);
+    grid(s.fields.map(f=>({...f,width_mm:f.width,sort:s.sorting.find(k=>k.field===f.id)?.order,filter:s.filters.filter(k=>k.field===f.id).map(k=>k.operator+" "+k.value).join(", ")})),["title","parameter","width_mm","hidden","sort","filter"],target)
+   }
+  }
+  select.selectedIndex=Math.max(0,schedules.findIndex(s=>!routing&&s.name===window.siteRoute?.title));
+  select.onchange=()=>{show();if(info.browserDemo)window.routeSample?.({section:"Schedules",title:schedules[select.selectedIndex].name})};
+  show()
+ }],
+
  ["Revisions",()=>grid(data.revisions,["number","description","date","issued_by","issued_to","id"])],
  ["Materials",()=>catalog(data.materials,["name","color","transparency","smoothness","shininess","id"])],
  ["Library",()=>catalog(data.library.map(r=>({...r,pattern:r.segments?.map(s=>s.kind+" "+s.length_mm+" mm").join(" / ")})),["kind","name","pattern","id"])],
@@ -446,11 +484,18 @@ if(info.project){
  }],
  ["Locations",()=>{el("p","Stored location records, including internal records. Coordinates refer to the internal origin. The active site is not identified.",body);for(const site of data.locations)cards(site.name,site)}]
  ];
+ let routing=false;
  for(const [title,render] of sections){
-  const btn=button(title,tabs,()=>{body.replaceChildren();body.scrollTop=body.scrollLeft=0;for(const b of tabs.children)b.setAttribute("aria-pressed",String(b===btn));render()});
+  if(info.browserDemo&&!["Views","Sheets","Schedules"].includes(title))continue;
+  const btn=button(title,tabs,()=>{body.replaceChildren();body.scrollTop=body.scrollLeft=0;for(const b of tabs.children)b.setAttribute("aria-pressed",String(b===btn));render();if(routing)window.routeSample?.({section:title})});
  }
- tabs.firstChild.click();
- if(scene.counts.drawn_objects===0)dialog.showModal();
+ if(info.browserDemo){
+   const initial=[...tabs.children].find(b=>b.textContent===window.siteRoute?.section);
+   (initial||tabs.firstChild).click();routing=true;dialog.showModal()
+ }else{
+   tabs.firstChild.click();
+   if(scene.counts.drawn_objects===0)dialog.showModal()
+ }
 }
 function notice(text){$("notice").hidden=!text;$("notice").textContent=text||""}
 if(!gl){notice("WebGL 2 is unavailable. Enable graphics acceleration or use the desktop viewer.");$("status").textContent="WebGL unavailable";throw Error("WebGL 2 unavailable")}
