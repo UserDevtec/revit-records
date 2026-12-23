@@ -12,6 +12,7 @@ DEMOS = {
     "Systems": "systems",
     "Atlas": "atlas",
     "Details": "construction-details",
+    "DrawingSet": "drawing-set",
     "Filters": "view-filters",
     "Nested": "nested-families",
     "Bay": "reference-planes",
@@ -51,6 +52,16 @@ def build_routes(out):
                 section, title = card["section"], card["title"]
                 add(
                     path + "/" + slug(section) + "/" + slug(title), demo, section, title
+                )
+        if demo == "DrawingSet":
+            for section in ("Views", "Sheets", "Schedules"):
+                add(path + "/" + slug(section), demo, section)
+            for table in info["project"]["schedules"]:
+                add(
+                    path + "/schedules/" + slug(table["name"]),
+                    demo,
+                    "Schedules",
+                    table["name"],
                 )
         if demo == "Details":
             links = "".join(

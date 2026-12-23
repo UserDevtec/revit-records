@@ -1,0 +1,766 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Revit Records · WebGL</title>
+<style>
+[hidden]{display:none!important}
+:root{--border:#dfe4eb;--blue:#245ad9;--tint:#eaf1ff;--muted:#657389;--shadow:0 2px 6px #142b5110,0 6px 20px #142b5108}
+*{box-sizing:border-box;scrollbar-width:thin;scrollbar-color:#d6dde7 transparent}
+body{margin:0;height:100dvh;color:#222d3e;display:flex;flex-direction:column;font:13px/1.45 "Segoe UI",system-ui,sans-serif}
+header,footer,.paneTitle,nav,.tools,.corner,#controls,.actions,.cat,.row{display:flex;align-items:center;gap:6px}
+header{height:48px;padding:0 16px;gap:16px;border-bottom:1px solid var(--border)}
+header b{color:var(--blue)}header strong{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+main{position:relative;display:flex;min-height:0;flex:1}
+aside{flex:none;width:clamp(222px,19vw,288px);background:white;overflow:auto;padding:0 14px 14px;border-right:1px solid var(--border)}
+aside:last-child{width:clamp(246px,20vw,310px);border:0;border-left:1px solid var(--border)}
+.paneTitle{margin:0 -14px 14px;padding:0 12px 0 16px;height:46px;background:#fff;position:sticky;top:0;z-index:1;border-bottom:1px solid var(--border);gap:9px}
+h2{font-size:14px;font-weight:600;flex:1;margin:0}
+h3{font-size:11px;color:var(--muted);letter-spacing:.07em;text-transform:uppercase;margin:18px 0 8px}
+button,input,select{background:white;border:1px solid var(--border);padding:7px 10px;font:inherit;color:inherit;border-radius:6px;max-width:100%;accent-color:var(--blue)}
+button,select,summary,input[type=range]{cursor:pointer}
+button:hover,button[aria-pressed=true],.on{background:var(--tint);color:var(--blue)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #6394ff}
+input[type=search],select{width:100%;margin-bottom:9px}
+#query{background:#f6f8fb;padding-left:31px}
+.search{position:relative}.search svg{position:absolute;left:9px;top:8px;color:var(--muted)}
+small,dt,footer{font-size:12px;color:var(--muted)}
+#controls{margin:8px 0}#controls button{border:0;font-size:12px;padding:5px 7px;font-weight:600}
+#reset{margin-left:auto;color:var(--blue)}
+#summary{display:block;margin:10px 0 6px}
+.cat,.row{border:0;width:100%;text-align:left;gap:9px;padding:7px 6px}
+.cat i,.row i{width:10px;height:10px;border-radius:3px;flex-shrink:0}
+.cat span,.row span{flex:1;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.row small,.cat small{font-variant-numeric:tabular-nums}
+#list{max-height:36vh;overflow:auto;margin:-6px -5px 12px}
+#list:empty{display:none}
+#list+.paneTitle{position:static;border-top:1px solid var(--border)}
+#details,#family{overflow-wrap:anywhere}#details>p{color:var(--muted);text-align:center;padding:12px;line-height:1.6}
+#details>p svg{display:block;margin:0 auto 10px;width:25px;height:25px}
+dl{margin:6px 0}dt{padding-top:5px}dd{margin:2px 0 5px;border-bottom:1px solid #edf0f5;padding-bottom:5px;overflow-wrap:anywhere}
+summary{font-weight:600;margin:12px 0}.actions{flex-wrap:wrap;margin:10px 0}
+#coverage{margin-top:16px;border-top:1px solid var(--border)}
+section{position:relative;min-width:0;flex:1;background:radial-gradient(circle,#d8dfe9 .75px,transparent 1px) 50% 50%/20px 20px,#f5f7fa;overflow:hidden}
+canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+svg.icon{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.iconBtn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;padding:7px}
+nav,.tools,.corner,#cutPanel,#notice{position:absolute}
+nav,.tools,#cutPanel,#notice,.corner>button{background:white;border:1px solid var(--border);border-radius:9px;box-shadow:var(--shadow);padding:4px;gap:3px}
+nav,.corner{top:14px;left:14px}nav{font-size:12px;font-weight:500}
+.corner{left:auto;right:14px}.corner>button{padding:9px}
+.tools,#cutPanel{bottom:18px;left:50%;transform:translateX(-50%)}
+.tools .iconBtn{padding:9px}.tools svg{width:19px;height:19px}
+.sep{height:20px;border-left:1px solid var(--border);margin:0 4px}
+#cutPanel{bottom:76px;padding:10px 14px;white-space:nowrap}
+#clip{vertical-align:middle;padding:0}#lightControl{display:block}
+#cube{position:absolute;right:12px;top:60px;width:86px;height:86px;filter:drop-shadow(0 3px 3px #38518014)}
+#cube polygon{cursor:pointer;stroke:#8796ad;stroke-width:1.1;stroke-linejoin:round}
+#cube polygon:hover{fill:#b5d1ff}
+#cube text{font:600 10px "Segoe UI",sans-serif;fill:#455771;pointer-events:none}
+#axis{position:absolute;left:12px;bottom:12px;width:80px;height:80px;pointer-events:none}
+#notice{left:10%;right:10%;top:38%;padding:16px;text-align:center}
+footer{padding:5px 14px;border-top:1px solid var(--border);gap:16px;font-size:11px}
+#status{margin-right:auto}#status:before{content:"";display:inline-block;width:7px;height:7px;background:#28a678;border-radius:50%;margin-right:7px}
+#projectOpen{white-space:nowrap}
+@media(max-width:1050px){footer span:last-child{display:none}#axis{width:55px;bottom:70px}aside:last-child{width:225px}}
+@media(max-width:890px){aside{position:absolute;inset:0 auto 0 0;z-index:2;box-shadow:var(--shadow);width:min(290px,88vw)}aside:last-child{left:auto;right:0;width:min(290px,88vw)}}
+@media(max-width:550px){#axis,footer span:nth-child(2),nav svg.icon{display:none}nav{left:7px}.corner{right:7px}footer{gap:4px}header b{display:none}.tools .iconBtn{padding:7px}#cube{width:65px;top:56px}nav .iconBtn{padding:7px 6px}#projectOpen{font-size:0;gap:0}}
+
+#projectDialog{width:min(920px,92vw);max-height:86dvh;box-sizing:border-box;border:none;border-radius:12px;padding:0;color:#173547;box-shadow:0 12px 60px #102e3c44}
+#projectDialog::backdrop{background:#102e3c80}
+#projectBar{display:flex;align-items:center;gap:12px;padding:16px 21px;background: #1c2a42;color:white}
+#projectBar h2{flex:1;margin:0}#projectBar button{color:#173547}
+#projectTabs{display:flex;flex-wrap:wrap;gap:5px;padding:12px 20px;background:#f1f6f7}
+#projectTabs button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:white}
+#projectBody{overflow:auto;padding:0 22px 18px;max-height:48dvh}
+#projectBody dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:0 20px}
+#projectBody dt{grid-row:auto;margin-top:8px}#projectBody dd{white-space:pre-wrap;min-height:24px}
+#projectBody select{padding:9px 14px;max-width:100%;margin-top:14px;background:white;color:inherit;border:1px solid #aebfc6;border-radius:6px}
+#graphicsPanel{margin-bottom:10px}#graphicsPanel label{display:block;color:var(--muted);font-weight:600;margin-bottom:5px}#graphicsHint{display:block;line-height:1.4}
+#projectBody table{border-collapse:collapse;width:100%;text-align:left;font-size:13px}
+#projectBody th,#projectBody td{padding:9px 10px;border-bottom:1px solid #e4ebee;vertical-align:top;min-width:60px}
+#projectBody th{white-space:nowrap;position:sticky;top:0;background:white;color:#507182}
+#projectBody td{max-width:290px;overflow-wrap:anywhere}
+#projectHint{padding:10px 22px;display:block;background:#f1f6f7}
+@media(max-width:710px){header{gap:8px;padding:10px}#projectBar{flex-wrap:wrap}#projectBody{max-height:45dvh}#projectTabs{padding:6px}#projectTabs button{padding:5px}}
+#atlas:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:12px}
+#atlas button{padding:7px 4px;font-size:12px}
+#atlas button[aria-pressed=true]{color:white;background:var(--blue);border-color:var(--blue)}
+#studyNote{background:#eff4ff;color:#344968;padding:12px;border-left:3px solid #678ee4;border-radius:4px;font-size:13px;margin:10px 0}
+</style>
+<header><b>REVIT RECORDS</b><strong id="title"></strong><a href="index.html" id="classic">Classic view</a></header>
+<dialog id="projectDialog" aria-labelledby="projectTitle"><div id="projectBar"><h2 id="projectTitle">Project information</h2><button id="projectSave">Export JSON</button><button id="projectClose" aria-label="Close project information">Close</button></div><div id="projectTabs"></div><div id="projectBody"></div><small id="projectHint">Read locally from the RVT. Saved reports can contain project addresses and coordinates.</small></dialog>
+<main><aside id="browser">
+<div class="paneTitle" data-icon="browser"><h2>Model browser</h2><button id="browserClose" data-icon="left" title="Hide model browser"></button></div>
+<div id="atlas" hidden></div><div class="search" data-icon="search"><input id="query" type="search" placeholder="ID, family, type or mark" aria-label="Search model"></div>
+<div id="graphicsPanel" hidden><label for="graphicsView">View graphics</label><select id="graphicsView"><option value="">All model geometry</option></select><small id="graphicsHint"></small></div>
+<select id="level" aria-label="Level"><option value="">All levels</option></select>
+<select id="scope" aria-label="Record scope"><option value="physical">Physical geometry</option><option value="volumes">Rooms and spaces</option><option value="analysis">Analytical geometry</option><option value="all">All geometry</option><option value="bounds">Bounds only</option><option value="records">Records without geometry</option></select>
+<label id="lightControl" hidden><input type="checkbox" id="light">Light distribution</label><div id="controls"><button id="all">All categories</button> <button id="reset">Reset</button></div><small id="summary"></small><div id="cats"></div>
+<details id="coverage"><summary>Coverage</summary><div id="counts"></div><small>Records can include types, views and annotations. A record without a mesh is not necessarily a missing solid.</small></details></aside>
+<section><canvas id="canvas" aria-label="Interactive 3D model"></canvas>
+<nav aria-label="Views">
+<button id="browserOpen" data-icon="left" title="Model browser"></button>
+<button id="iso" data-icon="iso">3D</button><button id="top" data-icon="top">Plan</button><button id="front" data-icon="front">Front</button>
+</nav>
+<div class="corner"><button hidden id="projectOpen" data-icon="info">Project information</button><button id="inspectorOpen" data-icon="right" title="Elements and properties"></button></div>
+<svg id="cube" viewBox="0 0 100 100" text-anchor="middle" aria-label="Click a face to change view"></svg>
+<svg id="axis" viewBox="0 0 100 100" text-anchor="middle" aria-hidden="true"></svg>
+<div class="tools" role="group" aria-label="Navigation">
+<button id="orbit" data-icon="orbit" title="Orbit"></button><button id="pan" data-icon="pan" title="Pan"></button><i class="sep"></i>
+<button id="minus" data-icon="minus" title="Zoom out"></button><button id="plus" data-icon="plus" title="Zoom in"></button>
+<button id="fit" data-icon="fit" title="Fit"></button><i class="sep"></i>
+<button id="cut" data-icon="cut" title="Cut height" aria-controls="cutPanel" aria-pressed="false"></button></div>
+<div id="cutPanel" hidden><label>Cut height <input id="clip" type="range" min="0" max="100" value="100" aria-label="Cut height"></label></div>
+<div id="notice" hidden></div></section>
+<aside id="inspector"><div class="paneTitle" data-icon="elements"><h2>Elements</h2><button id="inspectorClose" data-icon="right" title="Hide elements and properties"></button></div>
+<div id="list"></div><div class="paneTitle" data-icon="properties"><h2>Properties</h2></div>
+<div id="details"></div><div id="family"></div></aside></main>
+<footer><span id="status">Loading model…</span><span id="stats"></span><span>Drag to orbit · Shift + drag to pan · Wheel to zoom</span></footer>
+<script type="application/json" id="info">{"name":"DrawingSet.rvt","browserDemo":true,"project":{"sheets":[{"id":5273,"name":"Overview","kind":"Sheet","record_kind":"Sheet","scale":1,"type_id":1733,"number":"A-100","issue_date":"12/23/26","drawn_by":"Author","checked_by":"Checker","designed_by":"Designer","approved_by":"Approver","views":["Ground floor","Wall study","Across the walls"],"schedules":["Wall lengths"]},{"id":5278,"name":"Facade studies","kind":"Sheet","record_kind":"Sheet","scale":1,"type_id":1733,"number":"A-501","issue_date":"12/23/26","drawn_by":"Author","checked_by":"Checker","designed_by":"Designer","approved_by":"Approver","views":["D01 - Facade base","D02 - Window sill","D03 - Roof parapet"]},{"id":5283,"name":"Edge conditions","kind":"Sheet","record_kind":"Sheet","scale":1,"type_id":1733,"number":"A-502","issue_date":"12/23/26","drawn_by":"Author","checked_by":"Checker","designed_by":"Designer","approved_by":"Approver","views":["D04 - Window head","D05 - Floor edge","D06 - Terrace threshold"]},{"id":5288,"name":"Registers","kind":"Sheet","record_kind":"Sheet","scale":1,"type_id":1733,"number":"A-900","issue_date":"12/23/26","drawn_by":"Author","checked_by":"Checker","designed_by":"Designer","approved_by":"Approver","schedules":["Sheet register","View register","Wall lengths","Wall notes"]}],"viewports":[{"id":5293,"sheet_id":5273,"view_id":5243,"detail_number":"1","origin_mm":[91.0,215.136]},{"id":5294,"sheet_id":5273,"view_id":5255,"detail_number":"2","origin_mm":[455.0,253.670068]},{"id":5295,"sheet_id":5273,"view_id":5265,"detail_number":"3","origin_mm":[596.504,160.272]},{"id":5296,"sheet_id":5278,"view_id":2903,"detail_number":"1","origin_mm":[121.375,265.185]},{"id":5297,"sheet_id":5278,"view_id":3223,"detail_number":"2","origin_mm":[472.865,265.185]},{"id":5298,"sheet_id":5278,"view_id":3579,"detail_number":"3","origin_mm":[818.3,265.185]},{"id":5299,"sheet_id":5283,"view_id":4048,"detail_number":"1","origin_mm":[122.4,265.185]},{"id":5300,"sheet_id":5283,"view_id":4396,"detail_number":"2","origin_mm":[474.65,265.185]},{"id":5301,"sheet_id":5283,"view_id":4931,"detail_number":"3","origin_mm":[827.33,265.185]}],"schedules":[{"id":5302,"name":"Sheet register","sheets":["A-900"],"is_template":false,"category":-2003100,"itemized":true,"fields":[{"id":0,"title":"Drawing","parameter":-1007401,"width":36.0,"hidden":false},{"id":1,"title":"Description","parameter":-1007400,"width":72.0,"hidden":false}],"sorting":[{"field":0,"order":"Ascending"}],"filters":[],"filter_count":0,"columns":["Drawing","Description"],"rows":[["A-100","Overview"],["A-501","Facade studies"],["A-502","Edge conditions"],["A-900","Registers"]]},{"id":5306,"name":"View register","sheets":["A-900"],"is_template":false,"category":-2000279,"itemized":true,"fields":[{"id":0,"title":"View title","parameter":-1005112,"width":78.0,"hidden":false},{"id":1,"title":"Scale","parameter":-1005150,"width":27.0,"hidden":false}],"sorting":[{"field":0,"order":"Descending"}],"filters":[],"filter_count":0,"columns":["View title","Scale"],"rows":[["Wall study","100"],["Level 1","100"],["Level 1","100"],["Level 1","100"],["Ground floor","50"],["D06 - Terrace threshold","5"],["D05 - Floor edge","5"],["D04 - Window head","5"],["D03 - Roof parapet","5"],["D02 - Window sill","5"],["D01 - Facade base","5"],["Across the walls","25"]]},{"id":5310,"name":"Wall lengths","sheets":["A-900","A-100"],"is_template":false,"category":-2000011,"itemized":true,"fields":[{"id":0,"title":"Code","parameter":-1001203,"width":24.0,"hidden":false},{"id":1,"title":"Length","parameter":-1004005,"width":32.0,"hidden":false},{"id":2,"title":"Room","parameter":-1010106,"width":48.0,"hidden":false}],"sorting":[{"field":0,"order":"Ascending"}],"filters":[],"filter_count":0,"columns":["Code","Length","Room"],"rows":[["W-01","5100","Studio"],["W-02","3700","Lobby"],["W-03","6400","Garden"]]},{"id":5314,"name":"Wall notes","sheets":["A-900"],"is_template":false,"category":-2000011,"itemized":true,"fields":[{"id":0,"title":"Space","parameter":-1010106,"width":55.0,"hidden":false},{"id":1,"title":"Reference","parameter":-1001203,"width":35.0,"hidden":false}],"sorting":[{"field":0,"order":"Descending"}],"filters":[],"filter_count":0,"columns":["Space","Reference"],"rows":[["Studio","W-01"],["Lobby","W-02"],["Garden","W-03"]]}],"schedule_placements":[{"id":5330,"sheet_id":5288,"schedule_id":5302,"point_mm":[50.0,350.0]},{"id":5331,"sheet_id":5288,"schedule_id":5306,"point_mm":[210.0,320.0]},{"id":5332,"sheet_id":5288,"schedule_id":5310,"point_mm":[370.0,290.0]},{"id":5333,"sheet_id":5288,"schedule_id":5314,"point_mm":[530.0,260.0]},{"id":5334,"sheet_id":5273,"schedule_id":5310,"point_mm":[35.0,90.0]}],"views":[{"name":"D01 - Facade base","kind":"Detail View 1","record_kind":"Drafting","scale":5,"sheets":["A-501"],"id":2903},{"name":"D02 - Window sill","kind":"Detail View 1","record_kind":"Drafting","scale":5,"sheets":["A-501"],"id":3223},{"name":"D03 - Roof parapet","kind":"Detail View 1","record_kind":"Drafting","scale":5,"sheets":["A-501"],"id":3579},{"name":"D04 - Window head","kind":"Detail View 1","record_kind":"Drafting","scale":5,"sheets":["A-502"],"id":4048},{"name":"D05 - Floor edge","kind":"Detail View 1","record_kind":"Drafting","scale":5,"sheets":["A-502"],"id":4396},{"name":"D06 - Terrace threshold","kind":"Detail View 1","record_kind":"Drafting","scale":5,"sheets":["A-502"],"id":4931},{"name":"Ground floor","kind":"Floor Plan","record_kind":"Plan","scale":50,"level":"Ground","phase":"New Construction","sheets":["A-100"],"id":5243},{"name":"Wall study","kind":"3D View","record_kind":"3D","scale":100,"phase":"New Construction","sheets":["A-100"],"id":5255},{"name":"Across the walls","kind":"Section 1","record_kind":"Section","scale":25,"phase":"New Construction","sheets":["A-100"],"id":5265},{"name":"Sheet register","kind":"Schedule","record_kind":"Schedule","scale":1,"phase":"New Construction","id":5302},{"name":"View register","kind":"Schedule","record_kind":"Schedule","scale":1,"phase":"New Construction","id":5306},{"name":"Wall lengths","kind":"Schedule","record_kind":"Schedule","scale":1,"phase":"New Construction","id":5310},{"name":"Wall notes","kind":"Schedule","record_kind":"Schedule","scale":1,"phase":"New Construction","id":5314},{"name":"Project View","kind":"Project browser","record_kind":"Project browser","scale":100,"phase":"New Construction","id":1527},{"name":"Level 1","kind":"Structural Plan","record_kind":"Plan","scale":100,"level":"Level 1","phase":"New Construction","id":1960},{"name":"Level 1","kind":"Ceiling Plan","record_kind":"Plan","scale":100,"level":"Level 1","phase":"New Construction","id":1970},{"name":"Level 1","kind":"Floor Plan","record_kind":"Plan","scale":100,"level":"Level 1","phase":"New Construction","id":1979},{"name":"System Browser","kind":"System browser","record_kind":"System browser","scale":100,"phase":"New Construction","id":2293}],"filters":[]},"categories":{"-2000011":"Walls","-2003100":"Sheets","-2000279":"Views"},"inventory":[]}</script>
+<script type="application/json" id="scene">{"candidates":[{"id":5240,"kind":"Wall","category":"Walls","category_id":-2000011,"mark":"W-03","comments":"Garden","height_mm":4000.0,"length_mm":6400.0,"width_mm":200.0,"start_mm":[0.0,0.0,0.0],"end_mm":[6400.0,0.0,0.0]},{"id":5241,"kind":"Wall","category":"Walls","category_id":-2000011,"mark":"W-02","comments":"Lobby","height_mm":4000.0,"length_mm":3700.0,"width_mm":200.0,"start_mm":[0.0,2600.0,0.0],"end_mm":[3700.0,2600.0,0.0]},{"id":5242,"kind":"Wall","category":"Walls","category_id":-2000011,"mark":"W-01","comments":"Studio","height_mm":4000.0,"length_mm":5100.0,"width_mm":200.0,"start_mm":[0.0,5200.0,0.0],"end_mm":[5100.0,5200.0,0.0]}],"meshes":{"5240":[[[0.0,-100.0,0.0],[6400.0,-100.0,0.0],[6400.0,-100.0,4000.0],[0.0,-100.0,4000.0],[0.0,100.0,4000.0],[0.0,100.0,-0.0],[6400.0,100.0,4000.0],[6400.0,100.0,0.0]],[[0,1,2,3],[3,4,5,0],[2,6,4,3],[1,7,6,2],[0,5,7,1],[7,5,4,6]]],"5241":[[[0.0,2500.0,0.0],[3700.0,2500.0,0.0],[3700.0,2500.0,4000.0],[0.0,2500.0,4000.0],[0.0,2700.0,4000.0],[0.0,2700.0,-0.0],[3700.0,2700.0,4000.0],[3700.0,2700.0,0.0]],[[0,1,2,3],[3,4,5,0],[2,6,4,3],[1,7,6,2],[0,5,7,1],[7,5,4,6]]],"5242":[[[0.0,5100.0,0.0],[5100.0,5100.0,0.0],[5100.0,5100.0,4000.0],[0.0,5100.0,4000.0],[0.0,5300.0,4000.0],[0.0,5300.0,-0.0],[5100.0,5300.0,4000.0],[5100.0,5300.0,0.0]],[[0,1,2,3],[3,4,5,0],[2,6,4,3],[1,7,6,2],[0,5,7,1],[7,5,4,6]]]},"counts":{"drawn_objects":3}}</script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id),info=JSON.parse($("info").textContent),scene=JSON.parse($("scene").textContent);
+$("title").textContent=info.name;document.title=info.name+" · Revit Records";
+const fmt=n=>n.toLocaleString("en-US"),el=(tag,text,parent)=>{const a=document.createElement(tag);a.textContent=text;parent.append(a);return a},
+button=(label,parent,fn)=>{const a=el("button",label,parent);a.onclick=fn;return a};
+const paths={
+ browser:"M3 4h7v6H3zM14 4h7v6h-7zM3 14h7v6H3zM14 14h7v6h-7z",
+ elements:"m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5",
+ left:"M3 4h18v16H3zM9 4v16",right:"M3 4h18v16H3zM15 4v16",
+ search:"M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0m-2 5 6 6",
+ iso:"m3 7 9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5m-9 5v10",
+ top:"M3 3h18v18H3zM3 12h10V3m0 9v4",
+ front:"M3 21V8l9-6 9 6v13zM9 21v-8h6v8",
+ fit:"M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6",
+ pan:"M8 11V5a1.5 1.5 0 0 1 3 0v5-7a1.5 1.5 0 0 1 3 0v7-5a1.5 1.5 0 0 1 3 0v6-3a1.5 1.5 0 0 1 3 0v7q0 7-7 7-4 0-6-3l-5-7q1-3 4 0l2 2z",
+ orbit:"M8 6c-9 1-8 9 4 10 13 0 13-9 3-10m3-3-4 3 4 3M8 10c1-10 7-10 8 0m0 3c-1 12-8 12-8 0",
+ plus:"M12 5v14M5 12h14",minus:"M5 12h14",
+ cut:"M5 9V4h14v5M5 15v5h14v-5M2 12h20m-16 8 5-5m1 5 5-5",
+ info:"M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v6m0-10v.5",
+ cursor:"m4 3 5 17 3-7 7-3zM14 14l6 6",
+ properties:"M4 6h5m4 0h7M4 17h10m4 0h2M9 4h4v4H9zM14 15h4v4h-4z"
+};
+const icon=name=>'<svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[name]+'"/></svg>';
+for(const node of document.querySelectorAll("[data-icon]")){
+ node.insertAdjacentHTML("afterbegin",icon(node.dataset.icon));
+ if(node.tagName==="BUTTON"){
+  node.classList.add("iconBtn");
+  node.setAttribute("aria-label",node.title||node.textContent);
+ }
+}
+if(location.href==="about:srcdoc"&&window.parent!==window){
+ document.querySelector("header").hidden=true;
+ window.ondragover=e=>{e.preventDefault();parent.postMessage("drag-files","*")};
+ window.ondrop=e=>{e.preventDefault();parent.postMessage({files:e.dataTransfer.files},"*")};
+}
+const compact=matchMedia("(max-width:890px)");
+function panel(side,open){
+ $(side).hidden=!open;
+ $(side+"Open").hidden=open;
+ if(open&&compact.matches)panel(side==="browser"?"inspector":"browser",false);
+}
+for(const side of ["browser","inspector"]){
+ $(side+"Open").onclick=()=>panel(side,true);
+ $(side+"Close").onclick=()=>panel(side,false);
+}
+function layout(){for(const side of ["browser","inspector"])panel(side,!compact.matches)}
+compact.onchange=layout;layout();
+document.addEventListener("keydown",event=>{
+ if(event.key==="Escape"){
+  $("cutPanel").hidden=true;$("cut").setAttribute("aria-pressed","false");
+  if(compact.matches)layout();
+ }
+});
+
+const rgb={Walls:"#bac9d0",Doors:"#d57c43",Windows:"#5aa7c7",Floors:"#76a89d",Roofs:"#a26f5f",Rooms:"#dbac65","Stair Runs":"#987bb5","Stair Landings":"#7859a2","Curtain Wall Mullions":"#546574","Curtain Panels":"#7bbac6","Generic Models":"#759bb1"};
+
+function color(cat){let hash=0;for(let ch of cat)hash=(hash*31+ch.charCodeAt(0))>>>0;return rgb[cat]||["#99b6be","#738b95","#b7aa91","#8da48b","#9a94be","#c88975","#76aba5"][hash%7]}
+const rows=new Map(scene.candidates.map(r=>[r.id,r]));
+for(let [id,category_id,tag,box] of info.inventory){
+ let r=rows.get(id);if(!r){r={id,category_id,kind:"Record"};rows.set(id,r)}
+ if(tag)r.record_tag=tag;if(box&&!r.bounds_3d_mm)r.bounds_3d_mm=box;
+}
+if(location.pathname.endsWith("/webgl.html")&&location.protocol==="http:"){
+ let a=el("a","Open file",$("classic").parentNode);a.href="../";
+ let save=el("a","Save 3D page",a.parentNode);save.href="webgl.html";save.download=info.name+".html";
+}else if(!location.pathname.endsWith("/webgl.html"))$("classic").hidden=true;
+const traces=new Set();
+if(info.family){
+ for(let [category,items] of [["Reference Planes",info.family.planes],["Reference Lines",info.family.lines]]){
+  for(let {id,name,start,end} of items){
+   if(!scene.meshes[id])scene.meshes[id]=[[start,end],[[0,1]]];
+   let r=rows.get(id)||{id};Object.assign(r,{category,name,start_mm:start,end_mm:end,kind:"Reference trace"});
+   rows.set(id,r);traces.add(id);
+  }
+ }
+ if(traces.size)$("scope").add(new Option("Reference traces","references"));
+}
+if([...rows.values()].some(r=>r.annotation_local))$("scope").add(new Option("Local annotations","annotations"));
+if([...rows.values()].some(r=>r.construction_operand))$("scope").add(new Option("Construction operands","operands"));
+const atlas=info.study||info.atlas||(info.name==="Atlas.rvt"&&[...rows.values()].some(r=>r.mark==="F14 - folded slab"));
+Object.assign(rgb,{"Structural Framing":"#588c9a",Plates:"#519d9a",Bolts:"#ec9950","Structural Connections":"#d78b52",Areas:"#44b2a1","Detail Items":"#ddb168"});
+if(atlas)Object.assign(rgb,{Walls:"#e7995b",Floors:"#45a59d","Analytical Panels":"#558cb6","Shaft Openings":"#ca552e"});
+let atlasTest=null;
+function setupAtlas(){
+ // The two comparison grids occupy the east half of the generated project.
+ const frame=r=>r.kind==="FamilyInstance"&&r.origin_mm?.[0]>=45000;
+ const native=r=>r.kind!=="DirectShape"&&!frame(r);
+ const wall=r=>/^W[0-9]/.test(r.mark)||r.kind==="FamilyInstance"&&r.origin_mm?.[1]>=5900&&r.origin_mm?.[1]<=6200;
+ const floor=r=>r.kind==="Floor";
+ const presets={
+  "Walls + floors":r=>wall(r)||floor(r),"Full model":()=>true,
+  "Walls":wall,"Floors":floor,
+  "Profiles":r=>/^W(0[789]|10|1[3456]) /.test(r.mark),"Openings":r=>/^W0[1234] /.test(r.mark),
+  "Services":r=>/^(Flex|Pipe|Duct|CableTray|Conduit)/.test(r.kind),"Stairs":r=>/^(Stairs|Railing)/.test(r.kind),
+  "Families":frame,"DirectShape":r=>r.kind==="DirectShape",
+  "Analysis":r=>/^Analytical(Member|Panel|Opening)$/.test(r.kind),
+  "Shaft":r=>r.kind==="ShaftOpening"||/^F(19|20) /.test(r.mark),
+  "Native set":native,"Equipment":r=>native(r)&&r.kind==="FamilyInstance"&&r.origin_mm?.[1]===26800
+ };
+ const panel=$("atlas");panel.hidden=false;
+ if(info.study){
+  const note=el("p","",panel.parentNode);note.id="studyNote";panel.after(note);
+  for(const key of Object.keys(presets))delete presets[key];
+  for(const [name,group] of Object.entries(info.study))presets[name]=r=>group.ids.includes(r.id);
+  $("scope").hidden=$("level").hidden=true;
+ }
+ for(const [name,test] of Object.entries(presets)){
+  const b=button(name,panel,()=>{
+   for(const a of panel.children)a.setAttribute("aria-pressed",String(a===b));
+   atlasTest=test;$("scope").value="all";$("query").value="";$("level").value="";$("clip").value=100;
+   az=name==="Shaft" ? -.62 : -.32;
+   tilt=name==="Floors" ? .99 : name==="Walls + floors" ? .81 : .55;
+   if(info.study){
+    if(panel.dataset.ready)window.routeSample?.({title:name});
+    const group=info.study[name];$("studyNote").textContent=group.note;
+    az=group.az??-.53;tilt=group.tilt??.62;
+    if(group.records)$("scope").value="records";
+   }
+   viewPicker.value="";applyView()
+  })
+ }
+ $("scope").onchange=()=>{
+  atlasTest=null;for(const a of panel.children)a.setAttribute("aria-pressed","false");
+  refresh()
+ };
+ const initialButton=[...panel.children].find(b=>b.textContent===window.siteRoute?.title);
+ (initialButton||panel.firstChild).click();panel.dataset.ready="1"
+}
+const byIndex=[null],groups=new Map(),levels=new Map();
+for(let r of rows.values()){
+ r.category=r.category||info.categories[r.category_id]||(r.category_id?"Category "+r.category_id:r.kind==="Record"?"Unclassified":r.kind);
+ if(r.kind==="Level")levels.set(r.id,r.name||String(r.id));
+ let mesh=scene.meshes[r.id];
+ r._group=r.annotation_local?"annotations":r.construction_operand?"operands":traces.has(r.id)?"references":mesh?(/Analytical/.test(r.category)?"analysis":["Rooms","Spaces"].includes(r.category)?"volumes":"physical"):r.bounds_3d_mm?"bounds":"records";
+ r._i=byIndex.length;byIndex.push(r);r._search=[r.id,r.category,r.name,r.family,r.type_name,r.mark,r.kind,r.comments,r.geometry_source].join(" ").toLowerCase();
+ groups.set(r._group,(groups.get(r._group)||0)+1);
+}
+for(let [id,name] of levels){const a=el("option",name,$("level"));a.value=id}
+for(let [k,n] of [["Geometry",Object.keys(scene.meshes).length],["Bounds only",groups.get("bounds")||0],["Other records",groups.get("records")||0]])el("p",k+" · "+fmt(n),$("counts"));
+function properties(parent,items){
+ let dl=el("dl","",parent);for(let [key,value] of items){if(value==null)continue;el("dt",String(key).replaceAll("_"," "),dl);el("dd",String(value),dl)}
+}
+function section(parent,title){let h=el("details","",parent);el("summary",title,h);return h}
+if(info.family){
+ let f=info.family;el("h3","Family structure",$("family"));
+ for(let p of f.parameters){let h=section($("family"),p.name+" · "+(p.instance?"Instance":"Type"));
+ properties(h,[["Storage",p.storage],["Group",p.group],["Spec",p.spec],["Formula",p.formula||(p.formula_present?"Unsupported expression":"—")],...p.values.map(v=>[v.type.trim()||"(blank)",v.value_mm!=null?v.value_mm+" mm":v.value]),...p.links.map(l=>["Owner "+l.owner,l.target_name||l.id])]);if(!p.links.length)el("small","No link found",h)}
+ for(let [label,refs] of [["Reference planes",f.planes],["Reference lines",f.lines]]){let h=section($("family"),label+" · "+refs.length);for(let r of refs)properties(h,[[r.name||r.id,r.start.join(", ")+" → "+r.end.join(", ")+" mm"]])}
+}
+</script>
+<script>
+"use strict";
+const cv=$("canvas"),gl=cv.getContext("webgl2",{antialias:true,alpha:true});
+const viewPicker=$("graphicsView"),filterDefs=new Map((info.project?.filters||[]).map(d=>[d.id,d]));
+const choices=[...(info.project?.views||[]),...(info.project?.templates||[])].filter(r=>r.visibility);
+function describeRule(n){
+ if(!n)return "Unsupported";
+ if(n.inverse)return "NOT ("+describeRule(n.inverse)+")";
+ if(n.children||n.rules)return "("+ (n.children||n.rules).map(describeRule).join(n.op==="LogicalOrFilter"?" OR ":" AND ")+")";
+ const label=({"-1001203":"Mark","-1010106":"Comments","-1001108":"Base offset"})[n.parameter]||n.parameter;
+ return label+" "+n.op.replace(/^Filter(String|Numeric)/,"").replace(/([a-z])([A-Z])/g,"$1 $2").toLowerCase()+" "+(n.parameter===-1001108?+(n.value*304.8).toFixed(6)+" mm":JSON.stringify(n.value));
+}
+function ruleText(f){return f?.selection?"Selection · "+f.selection.join(", "):describeRule(f?.tree)}
+function viewLabel(v){return (v.is_template?"Template · ":"")+v.name+" · "+v.kind+" #"+v.id}
+for(const v of choices)el("option",viewLabel(v),viewPicker).value=String(v.id);
+$("graphicsPanel").hidden=!choices.length;
+function applyView(){
+ if(info.initialView&&window.graphicsReady)window.routeSample?.({title:viewPicker.value||"all"});
+ const view=choices.find(v=>String(v.id)===viewPicker.value),g=view?.visibility;
+ const categories=new Map((g?.overrides||[]).map(o=>[o.id,o])),individual=new Map((g?.elements||[]).map(o=>[o.id,o]));
+ const hidden=new Set(g?.hidden_elements||[]),hiddenCats=new Set(g?.hidden||[]),styles=new Map();
+ let incomplete=!!g?.incomplete_overrides;
+ // Lower rows in the filter list supply defaults for higher-priority rows.
+ for(const a of [...(g?.filters||[])].reverse()){
+  if(!a.enabled)continue;
+  const def=filterDefs.get(a.id);
+  if(!def||def.unsupported||def.unresolved)incomplete=true;
+  for(const id of def?.matches||[]){
+   if(!a.visible)hidden.add(id);
+   else styles.set(id,{...styles.get(id),...a.style});
+  }
+ }
+ for(const r of rows.values()){
+  r._hidden=hidden.has(r.id)||hiddenCats.has(r.category_id);
+  if(!r._box)continue;
+  const s={...categories.get(r.category_id),...styles.get(r.id),...individual.get(r.id)};
+  const hex=(s.surface_visible!==false&&s.surface_color)||(s.surface_background_visible!==false&&s.surface_background_color)||s.color||r.display_color||color(r.category);
+  const col=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255).map(x=>s.halftone ? .5*x+.5 : x);
+  r._opacity=1-(s.transparency||0)/100;
+  r._style=g?s:null;
+  for(let i=r._first;i<r._last;i++)verts.set(col,i*7+3);
+ }
+ gl.bufferSubData(gl.ARRAY_BUFFER,0,verts);
+ $("graphicsHint").textContent=g?(incomplete?"Partial preview · some rules or styles could not be decoded.":"3D preview · stored visibility and approximate surface colors. No view range or cut patterns."):"";
+ refresh()
+}
+viewPicker.onchange=applyView;
+
+if(info.project){
+ const data=info.project,dialog=$("projectDialog"),body=$("projectBody"),tabs=$("projectTabs");
+ $("projectOpen").hidden=false;
+ $("projectOpen").onclick=()=>dialog.showModal();
+ $("projectClose").onclick=()=>dialog.close();
+ $("projectSave").onclick=()=>{
+  const link=document.createElement("a");
+  link.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));
+  link.download="project_info.json";link.click();setTimeout(()=>URL.revokeObjectURL(link.href),3000);
+ };
+ function cards(title,record){
+  el("h3",title,body);
+  const list=el("dl","",body);
+  for(const [key,value] of Object.entries(record)){
+   const tile=el("div","",list);
+   el("dt",key.replaceAll("_"," "),tile);el("dd",String(value),tile);
+  }
+  if(!list.childElementCount)el("small","No stored values found.",body);
+ }
+ function grid(records,keys,host=body){
+  if(!records.length){el("p","No matching records decoded.",host);return}
+  const table=el("table","",host),head=el("tr","",el("thead","",table)),rows=el("tbody","",table);
+  for(const key of keys)el("th",key==="id"?"ID":key.replaceAll("_"," ").replace(/^./,s=>s.toUpperCase()),head);
+  for(const record of records){
+   const tr=el("tr","",rows);
+   for(const key of keys){
+    let value=record[key];if(key==="scale"&&value)value="1:"+value;
+    if(Array.isArray(value))value=value.join(", ");
+    const cell=el("td",value==null?"-":String(value),tr);
+    if(key==="value"&&/^#[a-f0-9]{6}$/i.test(value)){cell.style.borderLeft="12px solid "+value}
+   }
+  }
+ }
+ function catalog(records,keys){
+  const search=el("input","",body);search.type="search";search.placeholder="Filter by name, ID or value";search.setAttribute("aria-label",search.placeholder);
+  const target=el("div","",body);
+  function refresh(){
+   const term=search.value.toLowerCase(),matches=records.filter(r=>keys.some(k=>String(r[k]??"").toLowerCase().includes(term)));
+   target.replaceChildren();el("small",fmt(matches.length)+" records",target);
+   grid(matches,keys,target);
+  }
+  search.oninput=refresh;refresh();
+ }
+ const formatStyle=s=>Object.entries(s||{}).filter(([k])=>k!=="id").map(([k,v])=>k.replaceAll("_"," ")+" "+v).join(" · ");
+ const sections=[
+ ["Overview",()=>{cards("Project information",data.information);cards("File",data.file);cards("Decoded records",{"Levels":data.levels.length,"Phases":data.phases.length,"Views":data.views.length,"Sheets":data.sheets.length,"Schedules":data.schedules?.length||0,"Revisions":data.revisions.length})}],
+ ["Levels & phases",()=>{el("h3","Levels",body);grid(data.levels,["name","elevation_mm","id"]);el("h3","Phases",body);grid(data.phases,["name","id"])}],
+ ["Views",()=>grid(data.views,["name","sheet_title","record_kind","kind","template","scale","level","phase","sheets","id"])],
+ ["View Templates",()=>{
+  const names=new Map(data.views.map(r=>[r.id,r.name+" #"+r.id]));
+  grid((data.templates||[]).map(t=>({...t,detail:["","Coarse","Medium","Fine"][t.detail_level],
+    applied_to:t.applied_to?.map(i=>names.get(i)),
+    exclusions:t.excluded_parameters?.map(i=>i===-1005150?"View scale":i)})),
+    ["name","kind","scale","detail","applied_to","exclusions","id"]);
+ }],
+ ["View Filters",()=>catalog((data.filters||[]).map(f=>({
+  name:f.name,rule:ruleText(f),categories:f.categories?.map(i=>info.categories[i]||i),matches:f.matches?.length,unresolved:f.unresolved,id:f.id
+ })),["name","rule","categories","matches","unresolved","id"])],
+ ["Visibility/Graphics",()=>{
+  const choices=[...data.views,...(data.templates||[])].filter(r=>r.visibility);
+  if(!choices.length){el("p","No supported graphics maps decoded.",body);return}
+  const priority=v=>(v.visibility.filters?.length||0)+(v.visibility.elements?.length||0)+(v.visibility.hidden_elements?.length||0)+v.visibility.overrides.length;
+  choices.sort((a,b)=>priority(b)-priority(a));
+  const select=el("select","",body);select.setAttribute("aria-label","View or template");
+  for(const v of choices)el("option",(v.is_template?"Template · ":"")+v.name+" · "+v.kind+" #"+v.id,select);
+  const target=el("div","",body);
+  const patterns=new Map(data.library.filter(r=>r.kind.endsWith("pattern")).map(r=>[r.id,r.name]));
+  const label=i=>info.categories[i]||"Category";
+  function show(){
+   const v=choices[select.selectedIndex],g=v.visibility;
+   target.replaceChildren();
+   if(v.template)el("p","Assigned template · "+v.template,target);
+   button("Apply to 3D",target,()=>{viewPicker.value=String(v.id);applyView();dialog.close()});
+   if(g.incomplete_overrides)el("p","Some overrides could not be read.",target);
+   if(g.filters?.length){
+    el("h3","View filters · in priority order",target);
+    grid(g.filters.map(a=>{
+     const f=filterDefs.get(a.id);
+     return {name:f?.name||a.id,enabled:a.enabled,visible:a.visible,rule:ruleText(f),matches:f?.matches?.length,style:formatStyle(a.style)};
+    }),["name","enabled","visible","rule","matches","style"],target);
+   }
+   if(g.hidden_elements?.length){
+    el("h3","Individually hidden",target);
+    grid(g.hidden_elements.map(id=>({id,category:rows.get(id)?.category,mark:rows.get(id)?.mark})),["id","category","mark"],target);
+   }
+   if(g.elements?.length){
+    el("h3","Individual overrides",target);
+    grid(g.elements.map(o=>({id:o.id,mark:rows.get(o.id)?.mark,style:formatStyle(o)})),["id","mark","style"],target);
+   }
+
+   el("h3","Category overrides",target);
+   const fields=[];
+   for(const o of g.overrides)for(const [field,value] of Object.entries(o)){
+    if(field==="id")continue;
+    const pattern=/(pattern|fill|background)$/.test(field)&&patterns.get(value);
+    fields.push({category:label(o.id),id:o.id,setting:field.replaceAll("_"," "),
+      value:pattern?pattern+" #"+value:field==="transparency"?value+"%":value});
+   }
+   if(fields.length)grid(fields,["category","id","setting","value"],target);
+   else el("p","No category overrides in this map.",target);
+   el("h3","Hidden categories ("+g.hidden.length+")",target);
+   el("p","Filters and individually hidden elements are listed separately.",target);
+   grid(g.hidden.slice().reverse().map(id=>({category:label(id),id})),["category","id"],target);
+  }
+  if(viewPicker.value)select.selectedIndex=Math.max(0,choices.findIndex(v=>String(v.id)===viewPicker.value));
+  select.onchange=show;show();
+ }],
+ ["Project Units",()=>{
+  const u=data.units;
+  if(!u){el("p","No supported project unit table decoded.",body);return}
+  const short=s=>s.split(":").pop().split("-")[0];
+  const title=s=>short(s).replace(/([a-z])([A-Z])/g,"$1 $2").replace(/^./,c=>c.toUpperCase());
+  const common=["length","area","volume","angle","slope"];
+  const rank=s=>common.includes(short(s))?common.indexOf(short(s)):99;
+  el("p","Decimal separator · "+(u.decimal_symbol||"unknown")+"   /   Grouping · "+(u.grouping_symbol||"unknown")+"   /   Digits · "+(u.group_amount||"unknown"),body);
+  catalog(u.formats.slice().sort((a,b)=>rank(a.spec)-rank(b.spec)).map(f=>({
+   quantity:title(f.spec),unit:title(f.unit),accuracy:f.accuracy,symbol:short(f.symbol),
+   trim_zeros:f.zeros,group_digits:f.grouping,rounding:f.rounding,spec:f.spec})),
+   ["quantity","unit","accuracy","symbol","trim_zeros","group_digits","rounding","spec"]);
+ }],
+ ["Sheets",()=>{
+  grid(data.sheets,["number","name","views","schedules","issue_date","drawn_by","checked_by","id"]);
+  if(data.viewports.length){
+   el("h3","Viewports",body);
+   grid(data.viewports.map(p=>({...p,sheet:data.sheets.find(s=>s.id===p.sheet_id)?.number,view:data.views.find(v=>v.id===p.view_id)?.name})),["sheet","detail_number","view","view_id","id"])
+  }
+  if(data.schedule_placements?.length){
+   el("h3","Schedules on sheets",body);
+   grid(data.schedule_placements.map(p=>({...p,sheet:data.sheets.find(s=>s.id===p.sheet_id)?.number,schedule:data.schedules.find(s=>s.id===p.schedule_id)?.name})),["sheet","schedule","point_mm","schedule_id","id"])
+  }
+ }],
+ ["Schedules",()=>{
+  const schedules=data.schedules||[];
+  if(!schedules.length){el("p","No schedule views decoded.",body);return}
+  const select=el("select","",body);select.setAttribute("aria-label","Schedule");
+  for(const s of schedules)el("option",(s.is_template?"Template · ":"")+s.name+" · #"+s.id,select);
+  const target=el("div","",body);
+  function show(){
+   const s=schedules[select.selectedIndex];
+   target.replaceChildren();
+   el("h3",s.name,target);
+   const desc=s.is_template?"Schedule template":s.sheets.length?"Sheets "+s.sheets.join(", "):"Unplaced";
+   el("p",desc+" · "+(info.categories[s.category]||s.category||"Unknown category"),target);
+   if(s.rows){
+    el("small",s.rows.length+" rows reconstructed from decoded elements. Check units, grouping and filters against the source.",target);
+    const table=el("table","",target),header=el("tr","",el("thead","",table)),rows=el("tbody","",table);
+    for(const c of s.columns)el("th",c,header);
+    for(const row of s.rows){const tr=el("tr","",rows);for(const cell of row)el("td",cell,tr)}
+   }else el("p","The reader could not reconstruct the rows for this definition.",target);
+   if(s.fields){
+    el("h3","Schedule fields",target);
+    grid(s.fields.map(f=>({...f,width_mm:f.width,sort:s.sorting.find(k=>k.field===f.id)?.order,filter:s.filters.filter(k=>k.field===f.id).map(k=>k.operator+" "+k.value).join(", ")})),["title","parameter","width_mm","hidden","sort","filter"],target)
+   }
+  }
+  select.selectedIndex=Math.max(0,schedules.findIndex(s=>!routing&&s.name===window.siteRoute?.title));
+  select.onchange=()=>{show();if(info.browserDemo)window.routeSample?.({section:"Schedules",title:schedules[select.selectedIndex].name})};
+  show()
+ }],
+
+ ["Revisions",()=>grid(data.revisions,["number","description","date","issued_by","issued_to","id"])],
+ ["Materials",()=>catalog(data.materials,["name","color","transparency","smoothness","shininess","id"])],
+ ["Library",()=>catalog(data.library.map(r=>({...r,pattern:r.segments?.map(s=>s.kind+" "+s.length_mm+" mm").join(" / ")})),["kind","name","pattern","id"])],
+ ["Graphics",()=>{
+  const patterns=new Map(data.library.filter(r=>r.kind==="Line pattern").map(r=>[r.id,r.name]));
+  catalog(data.graphics.map(r=>({...r,category:info.categories[r.category_id],pattern:patterns.get(r.line_pattern_id)})),["category","category_id","mode","pattern","id"]);
+ }],
+ ["Locations",()=>{el("p","Stored location records, including internal records. Coordinates refer to the internal origin. The active site is not identified.",body);for(const site of data.locations)cards(site.name,site)}]
+ ];
+ let routing=false;
+ for(const [title,render] of sections){
+  if(info.browserDemo&&!["Views","Sheets","Schedules"].includes(title))continue;
+  const btn=button(title,tabs,()=>{body.replaceChildren();body.scrollTop=body.scrollLeft=0;for(const b of tabs.children)b.setAttribute("aria-pressed",String(b===btn));render();if(routing)window.routeSample?.({section:title})});
+ }
+ if(info.browserDemo){
+   const initial=[...tabs.children].find(b=>b.textContent===window.siteRoute?.section);
+   (initial||tabs.firstChild).click();routing=true;dialog.showModal()
+ }else{
+   tabs.firstChild.click();
+   if(scene.counts.drawn_objects===0)dialog.showModal()
+ }
+}
+function notice(text){$("notice").hidden=!text;$("notice").textContent=text||""}
+if(!gl){notice("WebGL 2 is unavailable. Enable graphics acceleration or use the desktop viewer.");$("status").textContent="WebGL unavailable";throw Error("WebGL 2 unavailable")}
+const program=gl.createProgram();
+function shader(kind,source){const s=gl.createShader(kind);gl.shaderSource(s,"#version 300 es\n"+source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));gl.attachShader(program,s)}
+shader(gl.VERTEX_SHADER,`
+layout(location=0) in vec3 p;
+layout(location=1) in vec3 tint;
+layout(location=2) in float objectId;
+uniform vec3 center,right,up,eye;
+uniform vec2 pan;
+uniform vec3 scale;
+out vec3 localPos;
+out vec3 color;
+flat out int oid;
+out float height;
+void main(){
+ vec3 a=p-center;
+ localPos=vec3(dot(a,right),dot(a,up),dot(a,eye));
+ gl_Position=vec4(localPos*scale+vec3(pan,0.),1.);
+ color=tint; oid=int(objectId); height=p.z;
+}`);
+shader(gl.FRAGMENT_SHADER,`
+precision highp float;
+precision highp int;
+in vec3 color;
+in vec3 localPos;
+in float height;
+flat in int oid;
+uniform float zmax,opacity;
+uniform int selected,pick,lines;
+out vec4 outColor;
+void main(){
+ if(height>zmax)discard;
+ if(pick==1){outColor=vec4(float(oid&255),float((oid>>8)&255),float((oid>>16)&255),255.)/255.;return;}
+ vec3 n=normalize(cross(dFdx(localPos),dFdy(localPos)));
+ float light=lines==1?0.86:0.60+0.44*abs(dot(n,normalize(vec3(-0.45,0.64,0.75))));
+ vec3 base=oid==selected?vec3(1.,0.49,0.08):color;
+ outColor=vec4(base*light,opacity);
+}`);
+gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+gl.useProgram(program);gl.enable(gl.DEPTH_TEST);gl.disable(gl.DITHER);
+const loc={};for(let k of ["center","right","up","eye","scale","pan","zmax","opacity","selected","pick","lines"])loc[k]=gl.getUniformLocation(program,k);
+let vertexCount=0,indexCount=0;
+for(let r of rows.values()){
+ let g=scene.meshes[r.id];
+ if(g){vertexCount+=g[0].length;for(let f of g[1])indexCount+=f.length===2?2:3*(f.length-2)}
+ else if(r.bounds_3d_mm){vertexCount+=8;indexCount+=24}
+}
+const verts=new Float32Array(vertexCount*7),indices=new Uint32Array(indexCount);
+let v=0,t=0,l=indexCount;
+function vertex(p,col,i){let k=v++*7;verts[k]=p[0];verts[k+1]=p[1];verts[k+2]=p[2];verts[k+3]=col[0];verts[k+4]=col[1];verts[k+5]=col[2];verts[k+6]=i}
+for(let r of rows.values()){
+ const g=scene.meshes[r.id],box=r.bounds_3d_mm;if(!g&&!box)continue;
+ const start=v,hex=r.display_color||color(r.category),col=[1,3,5].map(j=>parseInt(hex.slice(j,j+2),16)/255);
+ let lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
+ r._t=t;r._l=l;
+ if(g){
+  for(let p of g[0]){vertex(p,col,r._i);for(let i=0;i<3;i++){lo[i]=Math.min(lo[i],p[i]);hi[i]=Math.max(hi[i],p[i])}}
+  let faceNumber=0;
+  for(let f of g[1]){
+   if(faceNumber++===r.photometric_start_index){r._light=t;$("lightControl").hidden=false}
+   if(f.length===2){indices[--l]=start+f[0];indices[--l]=start+f[1];continue}
+   for(let j=2;j<f.length;j++){indices[t++]=start+f[0];indices[t++]=start+f[j-1];indices[t++]=start+f[j]}
+  }
+ }else{
+  [lo,hi]=box;
+  for(let i=0;i<8;i++){vertex([box[i&1][0],box[i>>1&1][1],box[i>>2&1][2]],col,r._i);for(let b of [1,2,4])if(!(i&b)){indices[--l]=start+i;indices[--l]=start+i+b}}
+ }
+ r._first=start;r._last=v;r._box=[lo,hi];r._te=t;r._ls=l;
+}
+gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,verts,gl.STATIC_DRAW);
+for(let i=0;i<3;i++){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,i===2?1:3,gl.FLOAT,false,28,12*i)}
+gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());
+const active=new Uint32Array(indexCount);
+let translucent=[],opaque=0,tri=0,lin=0,selected=null,cat="",visible=[],isolate=null,az=-.63,tilt=.52,zoom=1,pan=[0,0],center=[0,0,0],radius=1,zrange=[0,1],depth=1;
+function bounds(items){
+ let min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
+ for(let r of items)if(r._box)for(let k=0;k<3;k++){min[k]=Math.min(min[k],r._box[0][k]);max[k]=Math.max(max[k],r._box[1][k])}
+ if(!Number.isFinite(min[0]))return null;return [min,max]
+}
+function fit(items=visible){
+ let box=bounds(items);if(!box)return;
+ let [a,b]=box;center=a.map((x,k)=>(x+b[k])/2);
+ radius=Math.max(1,Math.hypot(...a.map((x,k)=>x-b[k]))/2);pan=[0,0];zoom=1;draw()
+}
+let hand=false;
+function tool(panMode){
+ hand=panMode;
+ $("orbit").setAttribute("aria-pressed",String(!hand));
+ $("pan").setAttribute("aria-pressed",String(hand));
+ cv.style.cursor=hand?"move":"";
+}
+$("pan").onclick=()=>tool(true);
+$("orbit").onclick=()=>tool(false);
+tool(false);
+for(const [id,k] of [["plus",1.25],["minus",.8]])$(id).onclick=()=>{
+ const next=Math.max(.02,Math.min(500,zoom*k));
+ pan=pan.map(x=>x*next/zoom);zoom=next;paint()
+};
+$("cut").onclick=()=>{
+ const open=$("cutPanel").hidden;
+ $("cutPanel").hidden=!open;
+ $("cut").setAttribute("aria-pressed",String(open))
+};
+const sides=[["RIGHT","LEFT"],["BACK","FRONT"],["TOP","BASE"]];
+let lastAngle="";
+function orient(c,s,t,u){
+ const key=az+","+tilt;
+ if(key===lastAngle)return;
+ lastAngle=key;
+ for(const [id,a,b] of [["iso",-.63,.52],["top",0,Math.PI/2],["front",0,0]])
+  $(id).setAttribute("aria-pressed",String(Math.abs(az-a)+Math.abs(tilt-b)<.001));
+ const axes=[[c,s*u,s*t],[s,-c*u,-c*t],[0,-t,u]];
+ let faces="",axis="";
+ for(const [i,[x,y,z]] of axes.entries()){
+  const color=["#d45058","#269368","#286be1"][i];
+  axis+='<g fill="'+color+'"><path stroke="'+color+'" stroke-width="2" d="M50 50l'+x*32+' '+y*32+'"/><text x="'+(50+x*42)+'" y="'+(54+y*42)+'">'+"XYZ"[i]+'</text></g>';
+  if(Math.abs(z)<.001)continue;
+  const dir=Math.sign(z),cx=50+x*25*dir,cy=50+y*25*dir;
+  const [a,b]=axes.filter((v,j)=>j!==i);
+  const corners=[[-1,-1],[-1,1],[1,1],[1,-1]].map(([j,k])=>[cx+25*(j*a[0]+k*b[0]),cy+25*(j*a[1]+k*b[1])].join(",")).join(" ");
+  const name=sides[i][z>0?0:1];
+  faces+='<polygon data-face="'+name+'" points="'+corners+'" fill="'+["#d3ddeb","#e8edf5","#fff"][i]+'"><title>'+name+'</title></polygon>';
+  if(Math.abs(z)>.46)faces+='<text x="'+cx+'" y="'+(cy+3)+'">'+name+'</text>';
+ }
+ $("axis").innerHTML=axis;$("cube").innerHTML=faces;
+}
+$("cube").onclick=e=>{
+ const angle={RIGHT:[Math.PI/2,0],LEFT:[-Math.PI/2,0],FRONT:[0,0],BACK:[Math.PI,0],TOP:[0,Math.PI/2],BASE:[0,-Math.PI/2]}[e.target.dataset.face];
+ if(angle){[az,tilt]=angle;fit();paint()}
+};
+
+function draw(pick=false){
+ const w=cv.width,h=cv.height,s=Math.min(w,h)*zoom*.81/radius;
+ let ca=Math.cos(az),sa=Math.sin(az),ct=Math.cos(tilt),st=Math.sin(tilt);
+ if(!pick)orient(ca,sa,ct,st);
+ gl.viewport(0,0,w,h);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+ gl.uniform3fv(loc.center,center);gl.uniform3f(loc.right,ca,sa,0);gl.uniform3f(loc.up,-sa*st,ca*st,ct);gl.uniform3f(loc.eye,sa*ct,-ca*ct,st);
+ gl.uniform2fv(loc.pan,pan);gl.uniform3f(loc.scale,s/w,s/h,-.45/depth);
+ gl.uniform1i(loc.pick,pick?1:0);gl.uniform1i(loc.selected,selected?selected._i:0);
+ let ratio=Number($("clip").value)/100;
+ gl.uniform1f(loc.zmax,ratio===1?1e30:zrange[0]+ratio*(zrange[1]-zrange[0]));
+ gl.uniform1f(loc.opacity,1);gl.uniform1i(loc.lines,0);
+ gl.drawElements(gl.TRIANGLES,pick?tri:opaque,gl.UNSIGNED_INT,0);
+ if(!pick&&translucent.length){
+  // Sort by object center. Picking still uses the depth buffer and opaque IDs.
+  const distance=r=>r._box.reduce((sum,p)=>sum+sa*ct*p[0]-ca*ct*p[1]+st*p[2],0);
+  translucent.sort((a,b)=>distance(a)-distance(b));
+  gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+  gl.depthMask(false);
+  for(const r of translucent){
+   gl.uniform1f(loc.opacity,r===selected?1:r._opacity);
+   gl.drawElements(gl.TRIANGLES,r._count,gl.UNSIGNED_INT,r._offset*4)
+  }
+  gl.depthMask(true);gl.disable(gl.BLEND);gl.uniform1f(loc.opacity,1);
+ }
+ gl.uniform1i(loc.lines,1);gl.drawElements(gl.LINES,lin,gl.UNSIGNED_INT,tri*4)
+}
+let scheduled=false;
+function paint(){if(!scheduled){scheduled=true;requestAnimationFrame(()=>{scheduled=false;draw()})}}
+function updateGeometry(){
+ tri=0;lin=0;
+ translucent=[];
+ function append(r){
+  const end=$("light").checked?r._te:(r._light??r._te);
+  r._offset=tri;r._count=end-r._t;active.set(indices.subarray(r._t,end),tri);tri+=r._count
+ }
+ for(const r of visible)if(r._box){if(r._opacity<1)translucent.push(r);else append(r)}
+ opaque=tri;for(const r of translucent)append(r);
+ for(let r of visible)if(r._box){active.set(indices.subarray(r._ls,r._l),tri+lin);lin+=r._l-r._ls}
+ gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,active.subarray(0,tri+lin),gl.DYNAMIC_DRAW);
+ let box=bounds(visible);
+ if(box){zrange=[box[0][2],box[1][2]];depth=Math.max(1,Math.hypot(...box[0].map((x,k)=>x-box[1][k])));fit()}
+ else draw();
+ notice(visible.length===0?"No elements match these filters.":!box?"These records have no display geometry. Select one to inspect its metadata.":null);
+ $("stats").textContent=fmt(visible.length)+" records · "+fmt(tri/3)+" triangles · "+fmt(lin/2)+" lines"
+}
+function select(r){
+ selected=r;paint();let d=$("details");d.replaceChildren();
+ $("list").querySelector(".on")?.classList.remove("on");
+ if(!r){el("p","Select an element in the model or list to inspect its properties.",d).insertAdjacentHTML("afterbegin",icon("cursor"));return}
+ $("list").querySelector('[data-index="'+r._i+'"]')?.classList.add("on");
+ panel("inspector",true);$("inspector").scrollTop=0;
+ el("h3",r.category+" · #"+r.id,d);el("strong",r.type_name||r.name||r.kind,d);
+ if(r._style&&Object.keys(r._style).length){
+  const style=section(d,"View graphics");style.open=true;
+  properties(style,Object.entries(r._style).filter(([key])=>key!=="id"));
+ }
+ let acts=el("div","",d);acts.className="actions";
+ if(r._box){button("Focus",acts,()=>fit([r]));button("Isolate",acts,()=>{isolate=r;filter();select(r)})}
+ const members=(r.member_ids||[]).filter(i=>scene.meshes[i]);
+ if(members.length)button("Show members ("+members.length+")",acts,()=>{
+  isolate=new Set(members);filter();fit();select(r)
+ });
+ if(isolate)button(atlas?"Back to group":"Show all",acts,()=>{isolate=null;filter()});
+ for(let [key,id] of [["Parent",r.parent],["Host",r.host],...(r.upstream_ids||[]).map(i=>["Supply",i]),...(r.downstream_ids||[]).map(i=>["Feeds",i]),...(r.load_ids||[]).map(i=>["Load",i]),["Load set",r.load_set_id],["Air",r.air_system_id],["Heating",r.hot_water_loop_id],...(r.system_ids||[]).map(i=>["System",i]),["Level",r.level],...(r.children||[]).map(i=>["Child",i]),
+  ...(r.input_ids||[]).map(i=>["Input",i]),...(r.member_ids||[]).map(i=>["Member",i]),...(r.shaft_ids||[]).map(i=>["Shaft",i]),...(r.cut_floor_ids||[]).map(i=>["Cut floor",i]),
+  ...(r.opening_ids||[]).map(i=>["Opening",i])]){
+  if(rows.has(id))button(key+" "+id,acts,()=>{let x=rows.get(id);select(x);if(atlas&&isolate&&x._box){isolate=x;filter();select(x)}else if(x._box&&!isolate)fit([x])})
+ }
+ for(let [key,title] of [["routing_rules","Routing preferences · part IDs"],["steel_parameters","Steel components"],["reference_parameters","C# reference parameters"],["builtin_parameters","Built-in parameters"],["instance_parameters","Instance parameters"],["type_parameters","Type parameters"]]){
+  if(r[key]?.length){let h=section(d,title+" · "+r[key].length);h.open=key==="steel_parameters"||key==="routing_rules"||key==="instance_parameters"||key==="reference_parameters"||r.kind.startsWith("Steel");properties(h,r[key].map(p=>[p.name,p.value_mm!=null?p.value_mm+" mm":p.value]))}
+ }
+ properties(d,Object.entries(r).filter(([k,v])=>!k.startsWith("_")&&typeof v!=="object"));
+ if(r._box)properties(d,[["Bounds in mm",r._box.map(p=>p.map(x=>+x.toFixed(2)).join(", ")).join(" → ")]])
+}
+function list(){
+ const node=$("list");node.replaceChildren();let j=0;
+ function more(){let stop=Math.min(j+120,visible.length);
+ for(;j<stop;j++){const r=visible[j],b=button("",node,()=>{if(atlas&&r._box){isolate=r;filter()}select(r)});b.className="row";b.dataset.index=r._i;el("i","",b).style.background=color(r.category);el("span",(atlas&&/^(Tile|Study) /.test(r.mark)?r.category+" · ":"")+(r.mark||r.name||r.type_name||r.category),b);b.title=b.textContent;el("small","#"+r.id,b)}
+ if(j<visible.length){let b=button("Load more",node,()=>{b.remove();more()})}}
+ more()
+}
+function filter(){
+ $("cut").classList.toggle("on",Number($("clip").value)<100);
+ let scope=$("scope").value,level=$("level").value,q=$("query").value.trim().toLowerCase(),counts=new Map();
+ visible=[];
+ for(let r of rows.values()){
+  if(r._hidden||isolate&&(isolate instanceof Set?!isolate.has(r.id):r!==isolate))continue;
+  if(!isolate){
+   if(atlasTest&&!atlasTest(r))continue;
+   if(scope==="records"?!["bounds","records"].includes(r._group):scope==="all"?!scene.meshes[r.id]:scope!==r._group)continue;
+   if(level&&String(r.level)!==level)continue;
+   if(q&&!r._search.includes(q))continue
+  }
+  counts.set(r.category,(counts.get(r.category)||0)+1);if(!cat||cat===r.category||isolate)visible.push(r)
+ }
+ $("cats").replaceChildren();
+ for(let [name,n] of [...counts].sort((a,b)=>b[1]-a[1])){
+  let b=button("",$("cats"),()=>{cat=cat===name?"":name;filter()});b.className="cat"+(cat===name?" on":"");el("i","",b).style.background=color(name);b.title=name;el("span",name,b);el("small",fmt(n),b)
+ }
+ $("summary").textContent=fmt(visible.length)+" shown · "+counts.size+" categories";list();select(null);updateGeometry()
+}
+function refresh(){isolate=null;cat="";filter()}
+$("scope").onchange=$("level").onchange=$("all").onclick=refresh;
+let timer;$("query").oninput=()=>{clearTimeout(timer);timer=setTimeout(refresh,160)};
+$("reset").onclick=()=>{if(atlas)return $("atlas").firstChild.click();$("query").value="";$("scope").value=initial;$("level").value="";$("clip").value=100;az=-.63;tilt=.52;viewPicker.value="";applyView()};
+$("clip").oninput=()=>{$("cut").classList.toggle("on",Number($("clip").value)<100);paint()};
+$("light").onchange=updateGeometry;
+for(let [id,a,b] of [["iso",-.63,.52],["top",0,Math.PI/2],["front",0,0]])$(id).onclick=()=>{az=a;tilt=b;fit()};
+$("fit").onclick=()=>{if(atlas&&isolate){isolate=null;filter()}else fit()};
+let drag;
+cv.oncontextmenu=e=>e.preventDefault();
+cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,a:az,t:tilt,p:pan,pan:hand||e.shiftKey||e.button!==0,moved:false}};
+cv.onpointermove=e=>{if(!drag)return;let dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)<3&&!drag.moved)return;drag.moved=true;
+ if(drag.pan)pan=[drag.p[0]+2*dx/cv.clientWidth,drag.p[1]-2*dy/cv.clientHeight];else{az=drag.a-dx*.008;tilt=Math.max(-1.57,Math.min(1.57,drag.t+dy*.008))}paint()};
+cv.onpointercancel=()=>drag=null;
+cv.onpointerup=e=>{if(drag&&!drag.moved){
+ const box=cv.getBoundingClientRect(),px=new Uint8Array(4);draw(true);
+ gl.readPixels(Math.floor((e.clientX-box.left)*cv.width/box.width),cv.height-1-Math.floor((e.clientY-box.top)*cv.height/box.height),1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);
+ select(byIndex[px[0]+256*px[1]+65536*px[2]]);draw()
+}drag=null};
+cv.onwheel=e=>{e.preventDefault();let next=Math.max(.02,Math.min(500,zoom*Math.exp(-e.deltaY*.0015)));pan=[2*e.offsetX/cv.clientWidth-1,1-2*e.offsetY/cv.clientHeight].map((x,i)=>x+(pan[i]-x)*next/zoom);zoom=next;paint()};
+new ResizeObserver(()=>{let d=Math.min(2,devicePixelRatio);cv.width=Math.max(1,Math.round(cv.clientWidth*d));cv.height=Math.max(1,Math.round(cv.clientHeight*d));paint()}).observe(cv);
+const initial=groups.get("physical")?"physical":Object.keys(scene.meshes).length?"all":groups.get("bounds")?"bounds":"records";
+$("scope").value=initial;
+if(atlas)setupAtlas();else if(info.initialView){viewPicker.value=window.siteRoute?.title==="all"?"":window.siteRoute?.title||String(info.initialView);applyView();window.graphicsReady=true}else filter();
+$("status").textContent=info.reference?"RVT + C# steel reference":info.study?"RVT geometry":"WebGL 2 · Local file";
+if(info.reference&&!info.study){
+ const notice=el("p",info.reference.length+(info.reference.length===1?" steel record uses":" steel records use")+" C# reference geometry. Other geometry was decoded from the model.",$("atlas").parentNode);
+ notice.id="studyNote";$("atlas").after(notice)
+}else if(!info.study&&[...rows.values()].some(r=>["SteelPlate","SteelBolts","StructuralConnectionHandler"].includes(r.kind)&&!scene.meshes[r.id])){
+ const hint=el("p","Steel details are not decoded. Open the RVT with its matching Fine view JSONL to see reference geometry.",$("atlas").parentNode);
+ hint.id="studyNote";$("atlas").after(hint);
+ button("Inspect steel records",hint,()=>{$("scope").value="records";$("query").value="Steel";refresh()}).style.marginTop="8px"
+}
+</script></html>

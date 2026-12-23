@@ -36,7 +36,7 @@ CATALOG = {
 TAGS = {
     *CATALOG,
     *"6c04 de10 df10 4c08 0c0a 4311 0a08 e102 cc08 fe07".split(),  # Drafting views and styles
-    *'3a0f e611 2e0a 9505 e000 af0a ac0a 2b0a 590e 930c 9906 a806 2e0e db0d c80e e411 870d e70e 7309 0404 fb0f ce0d ce0c d40c 7400 c00d 0808 2610 2910 e607 ba03 6803'.split(),
+    *"3a0f e611 2e0a 9505 e000 af0a ac0a 2b0a 590e 930c 9906 a806 2e0e db0d c80e e411 870d e70e 7309 0404 fb0f ce0d ce0c d40c 7400 c00d 0808 2610 2910 e607 ba03 6803".split(),
     "620c",
     "2a0f",
     "1e11",
@@ -48,6 +48,13 @@ TAGS = {
     "180d",
     "e008",
     "e108",
+    "af07",
+    "de05",
+    "7d04",
+    "7704",
+    "8204",
+    "7e04",
+    "0a0f",
     "7804",
     "6e04",
     "8d08",
@@ -56,6 +63,11 @@ TAGS = {
     "8604",
 }
 VIEWS = {
+    "6c04": "Drafting",
+    "7d04": "Rendering",
+    "7704": "Legend",
+    "8204": "Section",
+    "7e04": "Schedule",
     "7804": "Plan",
     "6504": "3D",
     "6e04": "Sheet",
@@ -144,15 +156,23 @@ def view(v, tag, key):
     anchor = v.find(bytes.fromhex("ffffffffd10c"), 100, 2000)
     if anchor < 0:
         return
-    name = read_text(v, anchor + 10)
+    title = read_text(v, anchor + 6)
+    if title is None:
+        return
+    name_offset = anchor + 10 + len(title.encode("utf-16le"))
+    name = read_text(v, name_offset)
     if name is None:
         return
-    end = anchor + 14 + len(name.encode("utf-16le"))
+    end = name_offset + 4 + len(name.encode("utf-16le"))
     if end + 142 > len(v) or v[end : end + 6] != bytes.fromhex("ffffffffd011"):
         return
     if name == "???" and tag in ("7c04", "6f0d"):
         name = {"7c04": "Project View", "6f0d": "System Browser"}[tag]
-    row = dict(id=key, name=name, kind=VIEWS[tag])
+    row = dict(id=key, name=name, kind=VIEWS[tag], record_kind=VIEWS[tag])
+    if title:
+        row["sheet_title"] = title
+    if tag in ("8204", "6c04", "7704", "7e04") and end + 236 < len(v):
+        row["is_template"] = v[end + 235] == 1
     ratio = struct.unpack_from("<d", v, end + 134)[0]
     if 1e-6 <= ratio <= 1 and abs(1 / ratio - round(1 / ratio)) < 1e-6:
         row["scale"] = round(1 / ratio)
@@ -173,7 +193,15 @@ def view(v, tag, key):
     if tag in ("7804", "6504"):
         view_settings(v, anchor, end, row)
     if tag == "6e04":
-        vals = strings(v, end + 250, 6)
+        # Revision references and per-sheet overrides precede the title block fields.
+        pos = end + 238
+        for stride in (8, 12, 12):
+            if pos + 4 > len(v):
+                return row
+            pos += 4 + stride * struct.unpack_from("<I", v, pos)[0]
+        if pos > len(v):
+            return row
+        vals = strings(v, pos, 6)
         if vals and vals[0] and all(x.isprintable() or not x for x in vals):
             row.update(
                 zip(
@@ -313,6 +341,16 @@ def decode(data, records, items, builtins):
             if name and name.isprintable():
                 types[k] = name
         elif tag in VIEWS:
+            # Embedded document and group-owned view records are outside
+            # the project's View collector. Match the owner record as well.
+            pos = v.find(struct.pack("<Iq", 1, k), 30, 80)
+            if pos >= 0 and pos + 36 <= len(v):
+                owner, group = struct.unpack_from("<qq", v, pos + 20)
+                if (
+                    records.get(owner, b"")[:2].hex() == "af07"
+                    or records.get(group, b"")[:2].hex() == "de05"
+                ):
+                    continue
             row = view(v, tag, k)
             if row:
                 (sheets if tag == "6e04" else views)[k] = row
@@ -325,6 +363,11 @@ def decode(data, records, items, builtins):
                     view_id=struct.unpack_from("<q", v, len(v) - 25)[0],
                     detail_number=number,
                 )
+                j = 141 + len(number.encode("utf-16le"))
+                if j + 16 <= len(v):
+                    xy = struct.unpack_from("<2d", v, j)
+                    if all(abs(x) < 1e5 for x in xy):
+                        ports[k]["origin_mm"] = [round(x * 304.8, 6) for x in xy]
         elif tag == "e008" and len(v) >= 160:
             name = read_text(v, 117)
             site = struct.unpack_from("<q", v, len(v) - 16)[0]
@@ -359,7 +402,7 @@ def decode(data, records, items, builtins):
     for row in ports.values():
         sheet = sheets.get(row["sheet_id"])
         plan = views.get(row["view_id"])
-        if sheet and plan:
+        if sheet and plan and plan["record_kind"] != "Schedule":
             valid.append(row)
             sheet.setdefault("views", []).append(plan["name"])
             plan.setdefault("sheets", []).append(sheet.get("number", sheet["name"]))
@@ -380,4 +423,7 @@ def decode(data, records, items, builtins):
         sheets=list(sheets.values()),
         viewports=valid,
     )
+    from revit_records.decode.schedules import attach
+
+    attach(data, records, items)
     return data
