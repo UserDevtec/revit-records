@@ -88,6 +88,8 @@ class Document:
         self.families = {}
         self.names = {}
         self.wall_symbols = set()
+        self.options = {}
+        self.option_sets = {}
         self.stair_records = {}
         self.widths = {}
         self.groups = {}
@@ -108,7 +110,29 @@ class Document:
             self.cached[ident] = v
         if kind != 102:
             return
-        if tag in ("ac0f", "e90f", "d10f", "c70f", "da0f", "4302", "c40f", "e30f"):
+        if tag == "be04":
+            name = read_text(v, 108)
+            if name:
+                off = 112 + len(name.encode("utf-16le"))
+                if off + 8 <= len(v):
+                    self.options[ident] = (name, struct.unpack_from("<q", v, off)[0])
+        if tag == "c204" and len(v) > 108:
+            n = struct.unpack_from("<I", v, 104)[0]
+            self.option_sets[ident] = read_text(v, 112 + 8 * n)
+        if tag == "f70a":
+            self.wall_symbols.add(ident)
+        if tag in (
+            "b10f",
+            "bc0f",
+            "ac0f",
+            "e90f",
+            "d10f",
+            "c70f",
+            "da0f",
+            "4302",
+            "c40f",
+            "e30f",
+        ):
             self.stair_records[ident] = v
             return
         if tag == "520c":
@@ -158,12 +182,13 @@ class Document:
         else:
             obj = interpret(v, ident)
         if obj:
-            if obj["kind"] in ("Wall", "FamilyInstance"):
+            if obj["kind"] in ("Wall", "FamilyInstance", "Floor"):
                 anchor = v.find(bytes.fromhex("fd0201000000"), 30, 70)
                 obj["phase_created_id"], obj["phase_demolished_id"] = (
                     struct.unpack_from("<qq", v, anchor + 46)
                 )
             if obj["kind"] == "Wall":
+                obj["_wall_data"] = v
                 obj["_type_candidates"] = {
                     struct.unpack_from("<q", v, j)[0]: struct.unpack_from(
                         "<q", v, j + 8
@@ -313,10 +338,26 @@ class Document:
                     for k in obj["children"]
                     if self.items.get(k, {}).get("parent") == ident
                 ]
-            if obj["kind"] == "Wall" and ident in self.cached:
+            option = obj.get("design_option_id")
+            if option == -1:
+                obj["design_option"] = "Main Model"
+            elif option in self.options:
+                title, parent = self.options[option]
+                if self.option_sets.get(parent):
+                    obj["design_option"] = self.option_sets[parent] + " : " + title
+            if (
+                obj.get("category") == "Doors"
+                and obj.get("sill_mm") is not None
+                and obj.get("height_mm") is not None
+            ):
+                obj["head_height_mm"] = round(obj["sill_mm"] + obj["height_mm"], 3)
+            if obj["kind"] in ("Wall", "Floor") and ident in self.cached:
                 faces = [
                     face
-                    for group in surface_mesh(self.cached[ident], wall=True)
+                    for group in (
+                        surface_mesh(self.cached[ident], wall=True)
+                        or surface_mesh(self.cached[ident])
+                    )
                     for face in group
                 ]
                 box = obj.get("bounds_3d_mm")
@@ -331,13 +372,29 @@ class Document:
                     )
                 ):
                     obj["_faces"] = faces
-                    obj["geometry_source"] = "linked wall faces"
+                    obj["geometry_source"] = "linked " + obj["kind"].lower() + " faces"
             if obj["kind"] == "Wall":
+                wall_data = obj.pop("_wall_data", b"")
                 links = obj.pop("_type_candidates", {})
                 candidates = self.wall_symbols.intersection(links)
                 if len(candidates) == 1:
                     obj["type_id"] = candidates.pop()
                     top = links[obj["type_id"]]
+                    j = wall_data.find(
+                        struct.pack("<qq", obj["type_id"], top), 150, 320
+                    )
+                    if j >= 0 and j + 72 <= len(wall_data):
+                        loc, section = struct.unpack_from("<ii", wall_data, j + 64)
+                        if 0 <= loc <= 5:
+                            obj["location_line"] = loc
+                        if 0 <= section <= 2:
+                            obj["cross_section"] = section
+                    if top == -1:
+                        h = wall_data.find(struct.pack("<q", -1001105), 150, 650)
+                        if h >= 8:
+                            value = struct.unpack_from("<d", wall_data, h - 8)[0]
+                            if 0 < value < 1e5:
+                                obj["unconnected_height_mm"] = mm(value)
                     if top == -1 or self.items.get(top, {}).get("kind") == "Level":
                         obj["top_constraint_id"] = top
                 elif obj.get("type_id") not in self.wall_symbols:

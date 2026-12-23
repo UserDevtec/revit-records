@@ -144,7 +144,22 @@ def family_mesh(r):
         switches = {p["name"]: p["value"] for p in r.get("instance_parameters", [])}
         modes = (switches.get("Masonry Frame"), switches.get("Dry Wall Frame"))
         if modes in ((1, 0), (0, 1)):
-            components = [components[modes[0]]] + components[2:]
+            # A glazed leaf can precede both alternative frames. The
+            # first solid then fits strictly inside the frame in height.
+            heights = [
+                max(pt[2] for f in g for pt in f) - min(pt[2] for f in g for pt in f)
+                for g in components[:3]
+            ]
+            start = int(
+                heights[0] < heights[2]
+                and heights[0] < heights[1]
+                and heights[1] > heights[2]
+            )
+            components = (
+                components[:start]
+                + [components[start + modes[0]]]
+                + components[start + 2 :]
+            )
             r["geometry_variant"] = "Masonry Frame" if modes[0] else "Dry Wall Frame"
     box = r.get("bounds_3d_mm")
     margin = 5 if any(f.get("circles") for f in r.get("local_extrusions", [])) else 0.1
@@ -232,6 +247,8 @@ def family_mesh(r):
 
 def make(r, cuts):
     kind = r["kind"]
+    if kind != "FamilyInstance" and r.get("_faces"):
+        return r["_faces"]
     if kind in ("StairsRun", "StairsSupport", "Railing"):
         from flights import stair_mesh
 
@@ -242,7 +259,7 @@ def make(r, cuts):
         return faces(r["boundary_mm"])
     if kind == "Wall":
         return r.get("_faces") or wall(r, cuts)
-    if kind == "Floor" and "thickness_mm" in r:
+    if kind == "Floor" and "thickness_mm" in r and not r.get("profile_unresolved"):
         return profile(r, r["top_mm"] - r["thickness_mm"], r["top_mm"])
     if kind in ("Ceiling", "FootPrintRoof") and "bounds_3d_mm" in r:
         a, b = r["bounds_3d_mm"]

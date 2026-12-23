@@ -19,6 +19,8 @@ def frames(v):
         offset = pos + 78
         if v[pos + 61 : pos + 65] == b"\x04\x00\x08\x00":
             offset += 102
+        elif v[pos + 61 : pos + 65] == bytes.fromhex("04060808"):
+            offset += 104
         elif v[pos + 61 : pos + 65] == bytes.fromhex("04800800"):
             # Extended face header found on the inside faces of frames.
             offset += 226
@@ -98,14 +100,14 @@ def wall_frames(v):
     for m in re.finditer(rb"\x04\x00\x08\x00", v):
         j = m.start()
         pos = j + 8 + 2 * (v[j + 8 : j + 10] == b"\x7f\x05")
-        if pos + 252 > len(v) or v[pos + 61 : pos + 65] != b"\x04\x00\x08\x00":
+        if pos + 150 > len(v):
             continue
         key = struct.unpack_from("<I", v, pos)[0]
         if not 0 < key < 100000:
             continue
-        for delta in [180, 182]:
+        for delta in [78, 180, 182, 82, 184, 186, 256, 294, 304, 333]:
             offset = pos + delta
-            for k in range(10):
+            for k in range(64):
                 if offset + 72 > len(v) or v[offset - 1] != 1:
                     break
                 data = struct.unpack_from("<9d", v, offset)
@@ -121,10 +123,12 @@ def wall_frames(v):
                     p[key + k - 1] = (*p[key + k - 1][:3], None)
                 p.setdefault(key + k, (o, u, w, None))
                 offset += 105
+            if offset > pos + delta:
+                break
     return p
 
 
-def surface_mesh(v, wall=False):
+def surface_mesh(v, wall=False, embedded=False):
     planes = wall_frames(v) if wall else frames(v)
     if not planes:
         return []
@@ -134,6 +138,8 @@ def surface_mesh(v, wall=False):
     pattern = (
         rb"(?:[\x04\xe4]\x82|\x24\x83)\x08\x00" if wall else rb"[\x04\xe4]\x82\x08\x00"
     )
+    if embedded:
+        pattern = rb"[\x04\xe4]\x02\x08\x00"
     for m in re.finditer(pattern, v):
         j = m.start()
         if j + 96 > len(v):
@@ -270,7 +276,7 @@ def component_mesh(planes, paths, modes):
                 return []
 
             def samples(vals):
-                n = max(1, math.ceil((max(vals) - min(vals)) * 12 / math.pi))
+                n = max(1, math.ceil((max(vals) - min(vals)) * 10 / math.pi))
                 return [
                     min(vals) + j * (max(vals) - min(vals)) / n for j in range(n + 1)
                 ]

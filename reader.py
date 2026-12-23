@@ -32,7 +32,7 @@ def run(source, out):
             w.writerows(rows)
 
     document = Document()
-    increments = b""
+    increments = history = b""
     chosen = {}
     duplicates = []
     streams = []
@@ -82,6 +82,8 @@ def run(source, out):
                     (out / (re.sub("[^a-zA-Z0-9_-]", "_", name) + ".bin")).write_bytes(
                         data
                     )
+                    if name == "Global/History":
+                        history = data
                     if name == "Global/DocumentIncrementTable":
                         increments = data
                     if name == "Global/ElemTable":
@@ -248,7 +250,21 @@ def run(source, out):
             duplicates,
         )
     items = document.resolve()
+    import uuid
+
+    alphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_$"
     for row in items:
+        ident = row["id"]
+        if ident in index and 0 < ident < 2**32 and len(history) >= 22:
+            generation = index[ident][1]
+            pos = len(history) - 21 - 17 * generation
+            if 0 <= generation < struct.unpack_from("<I", history, 14)[0] and pos >= 22:
+                guid = uuid.UUID(bytes_le=history[pos : pos + 16])
+                row["unique_id"] = f"{guid}-{ident:08x}"
+                value = guid.int ^ ident
+                row["ifc_guid"] = "".join(
+                    alphabet[value >> n & 63] for n in range(126, -1, -6)
+                )
         if row["id"] not in index:
             row["outside_element_table"] = True
     table(

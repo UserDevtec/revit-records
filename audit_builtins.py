@@ -5,6 +5,9 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 COMMON = {
+    -1019000: "ifc_guid",
+    -1013201: "design_option_id",
+    -1013200: "design_option",
     -1012100: "phase_created_id",
     -1012101: "phase_demolished_id",
     # The API exposes separate type-reference slots with different display labels.
@@ -20,6 +23,11 @@ COMMON = {
 }
 BY_CATEGORY = {
     "Walls": {
+        -1012829: "base_extension_mm",
+        -1012828: "top_extension_mm",
+        -1001122: "location_line",
+        -1019100: "cross_section",
+        -1001007: "room_bounding",
         -1001103: "top_constraint_id",
         -1001105: "height_mm",
         -1001107: "level",
@@ -28,6 +36,7 @@ BY_CATEGORY = {
         -1004005: "length_mm",
     },
     "Doors": {
+        -1001362: "head_height_mm",
         -1001210: "frame_material",
         -1001208: "finish",
         -1001305: "rough_width_mm",
@@ -78,6 +87,8 @@ def audit(folder, reference):
                 if pid >= 0 or expected is None:
                     continue
                 key = BY_CATEGORY[cat].get(pid, COMMON.get(pid))
+                if pid == -1001105 and "unconnected_height_mm" in row:
+                    key = "unconnected_height_mm"
                 actual = row.get(key)
                 if key and key.endswith("_mm"):
                     expected *= 304.8

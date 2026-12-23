@@ -17,6 +17,8 @@ def metadata(v):
         category_id=category if category != -1 else None,
         parameter_keys=[struct.unpack_from("<q", v, j)[0] for j in range(6, start, 22)],
     )
+    if start + 32 <= len(v):
+        result["design_option_id"] = struct.unpack_from("<q", v, start + 24)[0]
     if (
         v[start + 60 : start + 70] == bytes.fromhex("ffff6101fffffffff105")
         and len(v) >= start + 118
@@ -159,11 +161,16 @@ def interpret(v, ident=None):
                 type_id=read("q", anchor + 150),
                 base_offset_mm=dimension(-1001108),
                 top_offset_mm=dimension(-1001109),
+                room_bounding=v[anchor + 81] & 1,
+                top_extension_mm=dimension(-1012828),
+                base_extension_mm=dimension(-1012829),
                 height_mm=h,
                 **shape
             )
     if tag in ("3f08", "eb02", "0c0d", "9006"):
         shape = profiles(v)
+        if not shape and tag == "3f08":
+            shape = {"profile_unresolved": True}
         if not shape:
             return
         if tag == "9006":
@@ -194,7 +201,10 @@ def interpret(v, ident=None):
         if (
             0 < top - bottom < 100
             and abs(top) < 1e6
-            and round(mm(top) - shape["elevation_mm"], 3) == result["offset_mm"]
+            and (
+                "elevation_mm" not in shape
+                or round(mm(top) - shape["elevation_mm"], 3) == result["offset_mm"]
+            )
         ):
             result["thickness_mm"] = mm(top - bottom)
             result["top_mm"] = mm(top)
