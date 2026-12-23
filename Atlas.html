@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Revit Records · WebGL</title>
+<title>Revit Records · WebGL</title><script data-legacy>if(self===top && /^https?:$/.test(location.protocol))location.replace("atlas/"+location.search)</script>
 <style>
 [hidden]{display:none!important}
 :root{--border:#dfe4eb;--blue:#245ad9;--tint:#eaf1ff;--muted:#657389;--shadow:0 2px 6px #142b5110,0 6px 20px #142b5108}
@@ -282,6 +282,7 @@ function setupAtlas(){if(info.catalog)return setupCatalog();
    az=name==="Shaft" ? -.62 : -.32;
    tilt=name==="Floors" ? .99 : name==="Walls + floors" ? .81 : .55;
    if(info.study){
+    if(panel.dataset.ready)window.routeSample?.({title:name});
     const group=info.study[name];$("studyNote").textContent=group.note;
     az=group.az??-.53;tilt=group.tilt??.62;
     if(group.records)$("scope").value="records";
@@ -293,7 +294,8 @@ function setupAtlas(){if(info.catalog)return setupCatalog();
   atlasTest=null;for(const a of panel.children)a.setAttribute("aria-pressed","false");
   refresh()
  };
- panel.firstChild.click()
+ const initialButton=[...panel.children].find(b=>b.textContent===window.siteRoute?.title);
+ (initialButton||panel.firstChild).click();panel.dataset.ready="1"
 }
 const byIndex=[null],groups=new Map(),levels=new Map();
 for(let r of rows.values()){
@@ -334,6 +336,7 @@ function viewLabel(v){return (v.is_template?"Template · ":"")+v.name+" · "+v.k
 for(const v of choices)el("option",viewLabel(v),viewPicker).value=String(v.id);
 $("graphicsPanel").hidden=!choices.length;
 function applyView(){
+ if(info.initialView&&window.graphicsReady)window.routeSample?.({title:viewPicker.value||"all"});
  const view=choices.find(v=>String(v.id)===viewPicker.value),g=view?.visibility;
  const categories=new Map((g?.overrides||[]).map(o=>[o.id,o])),individual=new Map((g?.elements||[]).map(o=>[o.id,o]));
  const hidden=new Set(g?.hidden_elements||[]),hiddenCats=new Set(g?.hidden||[]),styles=new Map();
@@ -756,7 +759,7 @@ cv.onwheel=e=>{e.preventDefault();let next=Math.max(.02,Math.min(500,zoom*Math.e
 new ResizeObserver(()=>{let d=Math.min(2,devicePixelRatio);cv.width=Math.max(1,Math.round(cv.clientWidth*d));cv.height=Math.max(1,Math.round(cv.clientHeight*d));paint()}).observe(cv);
 const initial=groups.get("physical")?"physical":Object.keys(scene.meshes).length?"all":groups.get("bounds")?"bounds":"records";
 $("scope").value=initial;
-if(atlas)setupAtlas();else if(info.initialView){viewPicker.value=String(info.initialView);applyView()}else filter();
+if(atlas)setupAtlas();else if(info.initialView){viewPicker.value=window.siteRoute?.title==="all"?"":window.siteRoute?.title||String(info.initialView);applyView();window.graphicsReady=true}else filter();
 $("status").textContent=info.reference?"RVT + C# steel reference":info.study?"RVT geometry":"WebGL 2 · Local file";
 if(info.reference&&!info.study){
  const notice=el("p",info.reference.length+(info.reference.length===1?" steel record uses":" steel records use")+" C# reference geometry. Other geometry was decoded from the model.",$("atlas").parentNode);
@@ -826,7 +829,7 @@ function setupCatalog(){
   for(const [id,name] of [...categories].sort((a,b)=>a[1].localeCompare(b[1])))
    if(mode(id)===geometry)group.append(new Option(name+" · "+id,id))
  }
- button("Back to 3D",bar,()=>library.close());
+ button("Back to 3D",bar,()=>show(current,both));
  const tabs=el("div","",library);tabs.id="libraryTabs";
  const description=el("div","",library);description.id="libraryDescription";
  const grid=el("div","",library);grid.id="libraryGrid";
@@ -844,7 +847,10 @@ function setupCatalog(){
   "Floor studies":"Inspect slabs with sketch loops, opening tools, curved edges and edited elevations."
  };
  let current=0,sectionName="Featured",results=[];
- const open=()=>{library.showModal();search.focus({preventScroll:true})};
+ let ready=false;
+ const publishCollection=()=>{if(ready)window.routeSample?.({section:sectionName==="Featured"?"":sectionName,category:category.value})};
+ const open=()=>{library.showModal();search.focus({preventScroll:true});publishCollection()};
+ library.oncancel=e=>{e.preventDefault();show(current,both)};
  const browse=button("Browse atlas",toolbar,open);
  browse.insertAdjacentHTML("afterbegin",icon("browser"));
  const picker=el("select","",toolbar);picker.setAttribute("aria-label","Atlas view");
@@ -884,6 +890,7 @@ function setupCatalog(){
   if(card.owner)select(rows.get(card.owner));
   if(card.records&&visible.length)select(visible[0]);
   if(compact.matches&&!card.records)layout();
+  if(ready)window.routeSample?.({section:card.section,title:card.title,both,category:category.value});
  }
  function step(delta){
   const pool=results.includes(current)?results:cards.map((_,i)=>i);
@@ -923,9 +930,17 @@ function setupCatalog(){
    if(first.comparison==="different")el("em","Check extent",tile);
   }
  }
- for(const s of sections)button(s,tabs,()=>{sectionName=s;refreshCards()});
- category.onchange=search.oninput=refreshCards;
- show(0);refreshCards();open();
+ for(const s of sections)button(s,tabs,()=>{sectionName=s;refreshCards();publishCollection()});
+ category.onchange=()=>{refreshCards();publishCollection()};
+ search.oninput=refreshCards;
+ const route=window.siteRoute;
+ if(route?.section&&sections.includes(route.section))sectionName=route.section;
+ if(route?.category&&categories.has(Number(route.category)))category.value=route.category;
+ const initialCard=cards.findIndex(c=>c.title===route?.title&&c.section===sectionName);
+ refreshCards();
+ show(initialCard<0?0:initialCard,route?.both);
+ if(initialCard<0)open();
+ ready=true;
 }
 
 function previewCard(cv,card){
