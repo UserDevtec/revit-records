@@ -3,6 +3,8 @@
 from pathlib import Path
 from revit_records.reports.model import report
 from revit_records.decode.relations import Document
+from revit_records.raw_archive import RawDumps
+from zipfile import BadZipFile
 import csv, hashlib, re, struct, zlib, olefile
 import xml.etree.ElementTree as ET
 from collections import defaultdict
@@ -20,11 +22,11 @@ def inflate(data):
     return result, len(data) - len(d.unused_data)
 
 
-def run(source, out, display_name=None):
+def run(source, out, display_name=None, *, archive_raw=False):
     if out.exists():
         raise FileExistsError(out)
     try:
-        _decode(source, out, display_name)
+        dumps = _decode(source, out, display_name)
     except ValueError as exc:
         if (
             str(exc) != "table length"
@@ -37,10 +39,17 @@ def run(source, out, display_name=None):
         if not catalog_page(out, display_name or source.name):
             raise
         print("Unsupported table layout. Showing family catalog only.")
+        return
+    if archive_raw and dumps is not None:
+        try:
+            dumps.archive()
+        except (OSError, ValueError, BadZipFile, zlib.error) as exc:
+            print(f"Raw cleanup stopped. Check the report directory. {exc}")
 
 
 def _decode(source, out, display_name=None):
     out.mkdir(exist_ok=False, parents=True)
+    dumps = RawDumps(out)
 
     def table(name, fields, rows):
         with (out / (name + ".csv")).open(
@@ -103,9 +112,7 @@ def _decode(source, out, display_name=None):
                     if b"\x1f\x8b\x08" not in x:
                         continue
                     data, _ = inflate(x[x.index(b"\x1f\x8b\x08") :])
-                    (out / (re.sub("[^a-zA-Z0-9_-]", "_", name) + ".bin")).write_bytes(
-                        data
-                    )
+                    dumps.write(re.sub("[^a-zA-Z0-9_-]", "_", name) + ".bin", data)
                     if name == "Global/History":
                         history = data
                     if name == "Global/DocumentIncrementTable":
@@ -217,7 +224,7 @@ def _decode(source, out, display_name=None):
                         )
                     )
                     j = pos + n + 4
-                (out / f"p{part}_{seq}_{t}.bin").write_bytes(buf)
+                dumps.write(f"p{part}_{seq}_{t}.bin", buf)
 
             for m in re.finditer(
                 rb"\x28\x0f[\x04-\x07]\x00\x00\x00.{12}[efg]\x00{7}\x1f\x8b\x08",
@@ -262,7 +269,7 @@ def _decode(source, out, display_name=None):
         "partition group kind id in_table payload_offset size first_bytes",
         recs,
     )
-    (out / "layout.bin").write_bytes(layout)
+    dumps.write("layout.bin", layout)
     found = set()
     for (p, g, t), ids in list(groups.items()):
         if t == 101:
@@ -453,6 +460,7 @@ def _decode(source, out, display_name=None):
     print(
         f"{len(found.intersection(index))}/{len(index)} table IDs matched. {len(items)} candidates. Open {out/'webgl.html'}"
     )
+    return dumps
 
 
 def main():
@@ -461,8 +469,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path)
     parser.add_argument("output", type=Path, help="A new directory")
+    parser.add_argument("--keep-raw", action="store_true",
+                        help="Keep loose binary dumps instead of archiving them")
     args = parser.parse_args()
-    run(args.source, args.output)
+    run(args.source, args.output, archive_raw=not args.keep_raw)
 
 
 if __name__ == "__main__":

@@ -15,7 +15,7 @@ def decode(source):
     while folder.exists():
         n += 1
         folder = source.with_name(source.name + ".report-" + str(n))
-    run(source, folder)
+    run(source, folder, archive_raw=True)
     return folder / "webgl.html"
 
 
@@ -29,7 +29,7 @@ def main():
 
         export_dwg(Path(sys.argv[2]), Path(sys.argv[3]))
     elif len(sys.argv) == 4 and sys.argv[1] == "--export":
-        run(Path(sys.argv[2]), Path(sys.argv[3]))
+        run(Path(sys.argv[2]), Path(sys.argv[3]), archive_raw=True)
     else:
         import tkinter as tk
         from tkinter import filedialog, messagebox

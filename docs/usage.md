@@ -29,6 +29,19 @@ For scripts, use a fresh destination folder.
 python reader.py building.rvt output/building
 ~~~
 
+The CLI and desktop exports automatically pack this run's binary dumps into
+`raw-streams.zip` after a full report succeeds. They reopen the archive and
+verify every member against its original SHA-256 digest before removing any
+loose dumps. Reports, source files and older folders stay in place. Allow
+space for both copies during verification. A failed verification can leave
+an incomplete ZIP alongside the loose files.
+
+Extract the ZIP into the report folder to use the offsets below. For research
+workflows, run `python reader.py building.rvt output/debug --keep-raw`.
+The Python API keeps loose files by default. Pass `archive_raw=True` to
+`run` to enable cleanup. Temporary web sessions already discard their working
+directory and skip archiving.
+
 Open **output/building/index.html** to explore the decoded model. **geometry.obj** uses millimetres and names objects by element ID. It omits missing geometry bounds. **family_values.csv** and **parameter_definitions.csv** appear when supported definitions are present. Join owner IDs to instance or type IDs. Values are in internal units with a separate millimetre field for recognized lengths. **metadata.csv** lists categories, key candidates and bounds. **parameters.csv** is separate PartAtom data when present.
 
 - **project_info.json** contains project properties, views, sheets, materials and other supported RVT records. Select **Project information** in **webgl.html** to inspect **View Templates**, **Visibility/Graphics** and **Project Units**. See [settings examples](../examples/settings/README.md).
