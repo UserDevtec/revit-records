@@ -231,6 +231,56 @@ public static class Extractor
         JsonSerializer.Serialize(stream, new { locations, views, graphics, lines, active = document.ActiveProjectLocation.Id.Value });
     }
 
+    public static void WriteProbe(Document document, string path, string ids)
+    {
+        using var output = new StreamWriter(new FileStream(path, FileMode.CreateNew, FileAccess.Write));
+        using var options = new Options { DetailLevel = ViewDetailLevel.Fine };
+        foreach (var id in ids.Split(',').Select(long.Parse))
+        {
+            var e = document.GetElement(new ElementId(id));
+            if (e == null) { output.WriteLine(JsonSerializer.Serialize(new { id, missing = true })); continue; }
+            try
+            {
+                var dependents = e.GetDependentElements(null).Select(k => k.Value).ToArray();
+                var data = Describe(e, options);
+                var system = e as MEPSystem;
+                var members = system?.Elements.Cast<Element>().Select(x => x.Id.Value).ToArray();
+                var equipment = system?.BaseEquipment?.Id.Value;
+                output.WriteLine(JsonSerializer.Serialize(new { id, data, dependents, members, equipment }));
+            }
+            catch (Exception ex) { output.WriteLine(JsonSerializer.Serialize(new { id, error = ex.Message })); }
+        }
+    }
+
+
+    public static void WriteAdditional(Document document, string path)
+    {
+        var rules = new List<object>();
+        var clouds = new List<object>();
+        foreach (var t in new FilteredElementCollector(document).OfClass(typeof(MEPCurveType)).Cast<MEPCurveType>())
+        {
+            if (t is not Autodesk.Revit.DB.Mechanical.DuctType && t is not Autodesk.Revit.DB.Plumbing.PipeType) continue;
+            var manager = t.RoutingPreferenceManager;
+            foreach (var group in Enum.GetValues<RoutingPreferenceRuleGroupType>())
+            {
+                if (group.ToString() == "Undefined") continue;
+                for (int i = 0; i < manager.GetNumberOfRules(group); ++i)
+                {
+                    using var rule = manager.GetRule(group, i);
+                    rules.Add(new { owner = t.Id.Value, group = group.ToString(), index = i, part = rule.MEPPartId.Value });
+                }
+            }
+        }
+        foreach (PointCloudInstance cloud in new FilteredElementCollector(document).OfClass(typeof(PointCloudInstance)))
+        {
+            var tr = cloud.GetTransform();
+            clouds.Add(new { id = cloud.Id.Value, origin = Point(tr.Origin), scale = tr.Scale, type = cloud.GetTypeId().Value });
+        }
+        using var output = new FileStream(path, FileMode.CreateNew, FileAccess.Write);
+        JsonSerializer.Serialize(output, new { rules, clouds });
+    }
+
+
     public static void Write(Document document, string path) => WriteInView(document, path, null);
 
     public static void WriteInView(Document document, string path, View? view)

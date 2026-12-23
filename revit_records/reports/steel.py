@@ -61,6 +61,7 @@ def fields(row):
 def overlay(scene, lines):
     rows = {r["id"]: r for r in scene["candidates"] if r["kind"] in STEEL.values()}
     added = []
+    decoded = False
     for line in lines:
         if not line.strip():
             continue
@@ -75,6 +76,10 @@ def overlay(scene, lines):
             continue
         key = str(item["id"])
         if key in scene["meshes"]:
+            if item.get("geometry_source", "").startswith("RVT") and rec.get(
+                "geometry"
+            ):
+                decoded = True
             continue
         mesh = geometry(rec)
         if mesh[1]:
@@ -84,7 +89,7 @@ def overlay(scene, lines):
                 reference_parameters=fields(rec),
             )
             added.append(item["id"])
-    if not added:
+    if not added and not decoded:
         raise ValueError("No matching steel meshes")
     scene["counts"]["drawn_objects"] = len(scene["meshes"])
     return added
@@ -99,7 +104,10 @@ def attach(page, reference):
     raw, meta = read("scene"), read("info")
     scene, info = json.loads(raw), json.loads(meta)
     with reference.open(encoding="utf-8-sig") as file:
-        info["reference"] = overlay(scene, file)
+        added = overlay(scene, file)
+        if not added:
+            return
+        info["reference"] = added
     page.write_text(
         html.replace(raw, dump(scene), 1).replace(meta, dump(info), 1), encoding="utf8"
     )

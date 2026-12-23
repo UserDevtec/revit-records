@@ -2,33 +2,79 @@
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Revit Records · WebGL</title>
 <style>
-*{box-sizing:border-box}body{margin:0;color:#173547;background:#f6f8fa;font:14px/1.45 system-ui,sans-serif;display:flex;flex-direction:column;height:100dvh}
-header{background:#102e3c;color:white;display:flex;align-items:center;padding:16px 21px;gap:22px}header b{font-size:12px;letter-spacing:2px;color:#90e2d2}header strong{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}a{color:inherit}main{display:grid;grid-template-columns:270px minmax(0,1fr) 310px;min-height:0;flex:1}
-aside{background:white;min-width:0;overflow:auto;padding:16px;border-right:1px solid #d6e0e5}
-aside:last-child{border-left:1px solid #d6e0e5;border-right:0}section{position:relative;min-width:0;background:radial-gradient(ellipse at 50% 35%,#fcfdfe,#dee7ea);overflow:hidden}
+[hidden]{display:none!important}
+:root{--border:#dfe4eb;--blue:#245ad9;--tint:#eaf1ff;--muted:#657389;--shadow:0 2px 6px #142b5110,0 6px 20px #142b5108}
+*{box-sizing:border-box;scrollbar-width:thin;scrollbar-color:#d6dde7 transparent}
+body{margin:0;height:100dvh;color:#222d3e;display:flex;flex-direction:column;font:13px/1.45 "Segoe UI",system-ui,sans-serif}
+header,footer,.paneTitle,nav,.tools,.corner,#controls,.actions,.cat,.row{display:flex;align-items:center;gap:6px}
+header{height:48px;padding:0 16px;gap:16px;border-bottom:1px solid var(--border)}
+header b{color:var(--blue)}header strong{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+main{position:relative;display:flex;min-height:0;flex:1}
+aside{flex:none;width:clamp(222px,19vw,288px);background:white;overflow:auto;padding:0 14px 14px;border-right:1px solid var(--border)}
+aside:last-child{width:clamp(246px,20vw,310px);border:0;border-left:1px solid var(--border)}
+.paneTitle{margin:0 -14px 14px;padding:0 12px 0 16px;height:46px;background:#fff;position:sticky;top:0;z-index:1;border-bottom:1px solid var(--border);gap:9px}
+h2{font-size:14px;font-weight:600;flex:1;margin:0}
+h3{font-size:11px;color:var(--muted);letter-spacing:.07em;text-transform:uppercase;margin:18px 0 8px}
+button,input,select{background:white;border:1px solid var(--border);padding:7px 10px;font:inherit;color:inherit;border-radius:6px;max-width:100%;accent-color:var(--blue)}
+button,select,summary,input[type=range]{cursor:pointer}
+button:hover,button[aria-pressed=true],.on{background:var(--tint);color:var(--blue)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #6394ff}
+input[type=search],select{width:100%;margin-bottom:9px}
+#query{background:#f6f8fb;padding-left:31px}
+.search{position:relative}.search svg{position:absolute;left:9px;top:8px;color:var(--muted)}
+small,dt,footer{font-size:12px;color:var(--muted)}
+#controls{margin:8px 0}#controls button{border:0;font-size:12px;padding:5px 7px;font-weight:600}
+#reset{margin-left:auto;color:var(--blue)}
+#summary{display:block;margin:10px 0 6px}
+.cat,.row{border:0;width:100%;text-align:left;gap:9px;padding:7px 6px}
+.cat i,.row i{width:10px;height:10px;border-radius:3px;flex-shrink:0}
+.cat span,.row span{flex:1;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.row small,.cat small{font-variant-numeric:tabular-nums}
+#list{max-height:36vh;overflow:auto;margin:-6px -5px 12px}
+#list:empty{display:none}
+#list+.paneTitle{position:static;border-top:1px solid var(--border)}
+#details,#family{overflow-wrap:anywhere}#details>p{color:var(--muted);text-align:center;padding:12px;line-height:1.6}
+#details>p svg{display:block;margin:0 auto 10px;width:25px;height:25px}
+dl{margin:6px 0}dt{padding-top:5px}dd{margin:2px 0 5px;border-bottom:1px solid #edf0f5;padding-bottom:5px;overflow-wrap:anywhere}
+summary{font-weight:600;margin:12px 0}.actions{flex-wrap:wrap;margin:10px 0}
+#coverage{margin-top:16px;border-top:1px solid var(--border)}
+section{position:relative;min-width:0;flex:1;background:radial-gradient(circle,#d8dfe9 .75px,transparent 1px) 50% 50%/20px 20px,#f5f7fa;overflow:hidden}
 canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
-h2{font-size:17px;margin:0 0 10px}h3{font-size:11px;text-transform:uppercase;letter-spacing:1px;margin:18px 0 8px;color:#527080}
-button,input,select{font:inherit;color:inherit;border:1px solid #cfdbdf;background:#fff;border-radius:6px;padding:7px 10px;max-width:100%}button{cursor:pointer}button:hover,.on{background:#e2f5ef;color:#075c54}button:disabled{opacity:.5;cursor:default}
-input[type=search],select{width:100%;margin-bottom:9px}input{accent-color:#07786a}small{color:#516f7a}
-nav,footer{position:absolute;display:flex;gap:6px;flex-wrap:wrap;left:15px;right:15px;align-items:center}nav{top:15px}footer{bottom:15px;pointer-events:none;justify-content:space-between}footer span,nav label{background:#ffffffeb;border-radius:7px;padding:7px 10px;font-size:12px;box-shadow:0 1px 5px #16374413}nav label[hidden]{display:none}nav label{display:flex;align-items:center;gap:5px}input[type=range]{width:90px;padding:0}
-.cat,.row{width:100%;display:flex;align-items:center;gap:7px;border:0;text-align:left;padding:7px 5px;border-bottom:1px solid #edf1f3;border-radius:0;font-size:13px}.cat span,.row span{flex:1;overflow-wrap:anywhere}.cat i{width:10px;height:10px;border-radius:3px;flex-shrink:0}.row small{font-size:11px}
-dl{margin:4px 0}dt{font-size:12px;color:#567380}dd{margin:2px 0 7px;overflow-wrap:anywhere;border-bottom:1px solid #e8edef;padding-bottom:5px}
-#details{overflow-wrap:anywhere}#notice{position:absolute;left:10%;right:10%;top:32%;background:white;border-radius:10px;box-shadow:0 6px 25px #19374617;padding:20px}
-summary{cursor:pointer;font-weight:600;margin:7px 0}#list{max-height:34vh;overflow:auto}#list:empty{display:none}.actions{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}#status{font-size:12px;color:#9be0cd}#controls{margin-bottom:10px}
-@media(max-width:980px){main{grid-template-columns:210px minmax(0,1fr) 235px}aside{padding:9px}footer span+span{display:none}}
-@media(max-width:710px){main{display:flex;flex-direction:column;overflow:auto}section{order:-1;min-height:54vh}aside{overflow:visible}header b,#status{display:none}header{padding:9px}#cats{max-height:160px;overflow:auto}nav{left:6px;top:6px}}
-#projectOpen{background:#a2e8d9;color:#123944;border:none;font-weight:600;white-space:nowrap}
+svg.icon{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.iconBtn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;padding:7px}
+nav,.tools,.corner,#cutPanel,#notice{position:absolute}
+nav,.tools,#cutPanel,#notice,.corner>button{background:white;border:1px solid var(--border);border-radius:9px;box-shadow:var(--shadow);padding:4px;gap:3px}
+nav,.corner{top:14px;left:14px}nav{font-size:12px;font-weight:500}
+.corner{left:auto;right:14px}.corner>button{padding:9px}
+.tools,#cutPanel{bottom:18px;left:50%;transform:translateX(-50%)}
+.tools .iconBtn{padding:9px}.tools svg{width:19px;height:19px}
+.sep{height:20px;border-left:1px solid var(--border);margin:0 4px}
+#cutPanel{bottom:76px;padding:10px 14px;white-space:nowrap}
+#clip{vertical-align:middle;padding:0}#lightControl{display:block}
+#cube{position:absolute;right:12px;top:60px;width:86px;height:86px;filter:drop-shadow(0 3px 3px #38518014)}
+#cube polygon{cursor:pointer;stroke:#8796ad;stroke-width:1.1;stroke-linejoin:round}
+#cube polygon:hover{fill:#b5d1ff}
+#cube text{font:600 10px "Segoe UI",sans-serif;fill:#455771;pointer-events:none}
+#axis{position:absolute;left:12px;bottom:12px;width:80px;height:80px;pointer-events:none}
+#notice{left:10%;right:10%;top:38%;padding:16px;text-align:center}
+footer{padding:5px 14px;border-top:1px solid var(--border);gap:16px;font-size:11px}
+#status{margin-right:auto}#status:before{content:"";display:inline-block;width:7px;height:7px;background:#28a678;border-radius:50%;margin-right:7px}
+#projectOpen{white-space:nowrap}
+@media(max-width:1050px){footer span:last-child{display:none}#axis{width:55px;bottom:70px}aside:last-child{width:225px}}
+@media(max-width:890px){aside{position:absolute;inset:0 auto 0 0;z-index:2;box-shadow:var(--shadow);width:min(290px,88vw)}aside:last-child{left:auto;right:0;width:min(290px,88vw)}}
+@media(max-width:550px){#axis,footer span:nth-child(2),nav svg.icon{display:none}nav{left:7px}.corner{right:7px}footer{gap:4px}header b{display:none}.tools .iconBtn{padding:7px}#cube{width:65px;top:56px}nav .iconBtn{padding:7px 6px}#projectOpen{font-size:0;gap:0}}
+
 #projectDialog{width:min(920px,92vw);max-height:86dvh;box-sizing:border-box;border:none;border-radius:12px;padding:0;color:#173547;box-shadow:0 12px 60px #102e3c44}
 #projectDialog::backdrop{background:#102e3c80}
-#projectBar{display:flex;align-items:center;gap:12px;padding:16px 21px;background:#102e3c;color:white}
+#projectBar{display:flex;align-items:center;gap:12px;padding:16px 21px;background: #1c2a42;color:white}
 #projectBar h2{flex:1;margin:0}#projectBar button{color:#173547}
 #projectTabs{display:flex;flex-wrap:wrap;gap:5px;padding:12px 20px;background:#f1f6f7}
-#projectTabs button[aria-pressed=true]{background:#087667;border-color:#087667;color:white}
+#projectTabs button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:white}
 #projectBody{overflow:auto;padding:0 22px 18px;max-height:48dvh}
 #projectBody dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:0 20px}
 #projectBody dt{grid-row:auto;margin-top:8px}#projectBody dd{white-space:pre-wrap;min-height:24px}
 #projectBody select{padding:9px 14px;max-width:100%;margin-top:14px;background:white;color:inherit;border:1px solid #aebfc6;border-radius:6px}
-#graphicsPanel{margin-bottom:10px}#graphicsPanel label{display:block;color:#12695e;font-weight:600;margin-bottom:5px}#graphicsHint{display:block;line-height:1.4}
+#graphicsPanel{margin-bottom:10px}#graphicsPanel label{display:block;color:var(--muted);font-weight:600;margin-bottom:5px}#graphicsHint{display:block;line-height:1.4}
 #projectBody table{border-collapse:collapse;width:100%;text-align:left;font-size:13px}
 #projectBody th,#projectBody td{padding:9px 10px;border-bottom:1px solid #e4ebee;vertical-align:top;min-width:60px}
 #projectBody th{white-space:nowrap;position:sticky;top:0;background:white;color:#507182}
@@ -37,28 +83,95 @@ summary{cursor:pointer;font-weight:600;margin:7px 0}#list{max-height:34vh;overfl
 @media(max-width:710px){header{gap:8px;padding:10px}#projectBar{flex-wrap:wrap}#projectBody{max-height:45dvh}#projectTabs{padding:6px}#projectTabs button{padding:5px}}
 #atlas:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:12px}
 #atlas button{padding:7px 4px;font-size:12px}
-#atlas button[aria-pressed=true]{color:white;background:#12675f;border-color:#12675f}
-#studyNote{background:#e8f4f2;color:#234d50;padding:12px;border-left:3px solid #269487;border-radius:4px;font-size:13px;margin:10px 0}
+#atlas button[aria-pressed=true]{color:white;background:var(--blue);border-color:var(--blue)}
+#studyNote{background:#eff4ff;color:#344968;padding:12px;border-left:3px solid #678ee4;border-radius:4px;font-size:13px;margin:10px 0}
 </style>
-<header><b>REVIT RECORDS</b><strong id="title"></strong><span id="status">Loading model…</span><button hidden id="projectOpen">Project information</button><a href="index.html" id="classic">Classic view</a></header>
+<header><b>REVIT RECORDS</b><strong id="title"></strong><a href="index.html" id="classic">Classic view</a></header>
 <dialog id="projectDialog" aria-labelledby="projectTitle"><div id="projectBar"><h2 id="projectTitle">Project information</h2><button id="projectSave">Export JSON</button><button id="projectClose" aria-label="Close project information">Close</button></div><div id="projectTabs"></div><div id="projectBody"></div><small id="projectHint">Read locally from the RVT. Saved reports can contain project addresses and coordinates.</small></dialog>
-<main><aside><h2>Model browser</h2><div id="atlas" hidden></div><input id="query" type="search" placeholder="ID, family, type or mark" aria-label="Search model">
+<main><aside id="browser">
+<div class="paneTitle" data-icon="browser"><h2>Model browser</h2><button id="browserClose" data-icon="left" title="Hide model browser"></button></div>
+<div id="atlas" hidden></div><div class="search" data-icon="search"><input id="query" type="search" placeholder="ID, family, type or mark" aria-label="Search model"></div>
 <div id="graphicsPanel" hidden><label for="graphicsView">View graphics</label><select id="graphicsView"><option value="">All model geometry</option></select><small id="graphicsHint"></small></div>
 <select id="level" aria-label="Level"><option value="">All levels</option></select>
 <select id="scope" aria-label="Record scope"><option value="physical">Physical geometry</option><option value="volumes">Rooms and spaces</option><option value="analysis">Analytical geometry</option><option value="all">All geometry</option><option value="bounds">Bounds only</option><option value="records">Records without geometry</option></select>
-<div id="controls"><button id="all">All categories</button> <button id="reset">Reset</button></div><small id="summary"></small><div id="cats"></div>
-<h3>Coverage</h3><div id="counts"></div><small>Records can include types, views and annotations. A record without a mesh is not necessarily a missing solid.</small></aside>
-<section><canvas id="canvas"></canvas><nav><button id="iso">3D</button><button id="top">Plan</button><button id="front">Front</button><button id="fit">Fit</button><label>Cut height <input id="clip" type="range" min="0" max="100" value="100" aria-label="Cut height"></label><label id="lightControl" hidden><input type="checkbox" id="light">Light distribution</label></nav>
-<div id="notice" hidden></div><footer><span id="stats"></span><span>Drag to orbit · Shift + drag to pan · Wheel to zoom</span></footer></section>
-<aside><h2>Elements</h2><div id="list"></div><div id="details"></div><div id="family"></div></aside></main>
-<script type="application/json" id="info">{"name":"Systems & reinforcement · Revit 2026","study":{"Area + MEP":{"ids":[1663963,1663965,1663971,1663980,1663931,1663932,1663933,1663934,1663936,1663968],"note":"Closed area boundary, two detail regions, wire control points and conduit routes. The area is calculated from the saved model.","records":false,"tilt":1.18},"Reinforcement":{"ids":[1664847,1664857,1664863,1664866,1664868],"note":"Revit returns boundary curves for these systems. Select a row to isolate a boundary and inspect its data.","records":false,"tilt":0.75},"Areas":{"ids":[1663931,1663932,1663933,1663934,1663936],"note":"The reader derives 16.32 m² from a single closed 5.1 × 3.2 m boundary.","records":false,"tilt":1.4},"Wires":{"ids":[1663963,1663965,1663968],"note":"Wire control polygon and two conduit types. Only the continuous conduit has an associated run.","records":false,"tilt":0.75},"Electrical":{"ids":[1663941,1663942,1663943,1663944,1663945,1663967,1664812],"note":"These are data records. Select an entry to inspect the saved properties.","records":true,"tilt":0.75},"HVAC":{"ids":[1663937,1663938,1663939,1663940,350682],"note":"System definitions and names read from the RVT. These entries have no separate solid.","records":true,"tilt":0.75}},"reference":null,"inventory":[],"categories":{}}</script>
-<script type="application/json" id="scene">{"candidates":[{"id":1663963,"kind":"Conduit","category":"Conduits","category_id":-2008132,"length_mm":4800.0,"type_id":785192,"outside_diameter_mm":25.4},{"id":1663965,"kind":"Conduit","category":"Conduits","category_id":-2008132,"length_mm":5100.0,"type_id":785193,"run_id":1663967,"outside_diameter_mm":25.4},{"id":1663971,"kind":"FilledRegion","category":"Detail Items","category_id":-2002000,"geometry_source":"linked project faces","masking":true},{"id":1663980,"kind":"FilledRegion","category":"Detail Items","category_id":-2002000,"geometry_source":"linked project faces","masking":false},{"id":1663931,"kind":"AreaBoundary","category":"Area Boundaries","category_id":-2000079,"length_mm":5100.0,"scheme_id":32250},{"id":1663932,"kind":"AreaBoundary","category":"Area Boundaries","category_id":-2000079,"length_mm":3200.0,"scheme_id":32250},{"id":1663933,"kind":"AreaBoundary","category":"Area Boundaries","category_id":-2000079,"length_mm":5100.0,"scheme_id":32250},{"id":1663934,"kind":"AreaBoundary","category":"Area Boundaries","category_id":-2000079,"length_mm":3200.0,"scheme_id":32250},{"id":1663936,"kind":"Area","name":"Area","category":"Areas","category_id":-2003200,"area_m2":16.32,"geometry_source":"Closed area boundary","scheme_id":32250,"number":"1"},{"id":1663968,"kind":"Wire","category":"Wires","category_id":-2008039,"type_id":83912,"geometry_source":"Wire control polygon","vertex_count":3},{"id":1664847,"kind":"AreaReinforcement","category":"Structural Area Reinforcement","category_id":-2009003,"host":1664820,"type_id":1664816,"reinforcement_volume_m3":0.007343394287949794,"geometry_source":"Reinforcement boundary curves"},{"id":1664857,"kind":"PathReinforcement","category":"Structural Path Reinforcement","category_id":-2009009,"host":1664829,"type_id":1664817,"bar_spacing_mm":300.0,"primary_length_mm":2000.0,"reinforcement_volume_m3":0.0014176436849323928,"geometry_source":"Reinforcement boundary curves"},{"id":1664863,"kind":"FabricArea","category":"Structural Fabric Areas","category_id":-2009017,"host":1664838,"geometry_source":"Reinforcement boundary curves"},{"id":1664866,"kind":"FabricSheet","category":"Structural Fabric Reinforcement","category_id":-2009016,"host":1664863,"geometry_source":"Reinforcement boundary curves"},{"id":1664868,"kind":"FabricSheet","category":"Structural Fabric Reinforcement","category_id":-2009016,"host":1664863,"geometry_source":"Reinforcement boundary curves"},{"id":1663941,"kind":"ElectricalAnalyticalNode","name":"Probe PowerSource","category":"Electrical Analytical Power Source","category_id":-2001026},{"id":1663942,"kind":"ElectricalAnalyticalNode","name":"Probe Bus","category":"Electrical Analytical Bus","category_id":-2001021},{"id":1663943,"kind":"ElectricalAnalyticalNode","name":"Probe TransferSwitch","category":"Electrical Analytical Transfer Switch","category_id":-2001023},{"id":1663944,"kind":"ElectricalAnalyticalNode","name":"Probe Transformer","category":"Electrical Analytical Transformer","category_id":-2001077},{"id":1663945,"kind":"ElectricalAnalyticalLoadSet","name":"Probe load","category":"Electrical Analytical Load Set","category_id":-2001098},{"id":1663967,"kind":"ConduitRun","category":"Conduit Runs","category_id":-2008149,"length_mm":5100.0,"type_id":785193,"member_ids":[1663965]},{"id":1664812,"kind":"ElectricalSystem","category":"Electrical Circuits","category_id":-2008037,"load_name":"Receptacle"},{"id":1663937,"kind":"Zone","name":"1","category":"HVAC Zones","category_id":-2008107},{"id":1663938,"kind":"ZoneEquipment","name":"Probe AHU","category":"Zone Equipment","category_id":-2001010},{"id":1663939,"kind":"AirSystem","name":"Probe AirSystem","category":"Air Systems","category_id":-2001008},{"id":1663940,"kind":"WaterLoop","name":"Probe WaterLoop","category":"Water Loops","category_id":-2001009},{"id":350682,"kind":"MechanicalEquipmentSetType","name":"Default","category":"Mechanical Equipment Sets","category_id":-2000985}],"meshes":{"1663963":[[[6000.0,12.456,897.5224],[6000.0,11.7333,895.1399],[6000.0,10.5597,892.9443],[6000.0,8.9803,891.0197],[6000.0,7.0557,889.4403],[6000.0,4.8601,888.2667],[6000.0,2.4776,887.544],[6000.0,-0.0,887.3],[6000.0,-2.4776,887.544],[6000.0,-4.8601,888.2667],[6000.0,-7.0557,889.4403],[6000.0,-8.9803,891.0197],[6000.0,-10.5597,892.9443],[6000.0,-11.7333,895.1399],[6000.0,-12.456,897.5224],[6000.0,-12.7,900.0],[6000.0,-12.456,902.4776],[6000.0,-11.7333,904.8601],[6000.0,-10.5597,907.0557],[6000.0,-8.9803,908.9803],[6000.0,-7.0557,910.5597],[6000.0,-4.8601,911.7333],[6000.0,-2.4776,912.456],[6000.0,0.0,912.7],[6000.0,2.4776,912.456],[6000.0,4.8601,911.7333],[6000.0,7.0557,910.5597],[6000.0,8.9803,908.9803],[6000.0,10.5597,907.0557],[6000.0,11.7333,904.8601],[6000.0,12.456,902.4776],[6000.0,12.7,900.0],[10800.0,12.7,900.0],[10800.0,12.456,902.4776],[10800.0,11.7333,904.8601],[10800.0,10.5597,907.0557],[10800.0,8.9803,908.9803],[10800.0,7.0557,910.5597],[10800.0,4.8601,911.7333],[10800.0,2.4776,912.456],[10800.0,0.0,912.7],[10800.0,-2.4776,912.456],[10800.0,-4.8601,911.7333],[10800.0,-7.0557,910.5597],[10800.0,-8.9803,908.9803],[10800.0,-10.5597,907.0557],[10800.0,-11.7333,904.8601],[10800.0,-12.456,902.4776],[10800.0,-12.7,900.0],[10800.0,-12.456,897.5224],[10800.0,-11.7333,895.1399],[10800.0,-10.5597,892.9443],[10800.0,-8.9803,891.0197],[10800.0,-7.0557,889.4403],[10800.0,-4.8601,888.2667],[10800.0,-2.4776,887.544],[10800.0,-0.0,887.3],[10800.0,2.4776,887.544],[10800.0,4.8601,888.2667],[10800.0,7.0557,889.4403],[10800.0,8.9803,891.0197],[10800.0,10.5597,892.9443],[10800.0,11.7333,895.1399],[10800.0,12.456,897.5224]],[[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31],[32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63],[31,30,33,32],[30,29,34,33],[29,28,35,34],[28,27,36,35],[27,26,37,36],[26,25,38,37],[25,24,39,38],[24,23,40,39],[23,22,41,40],[22,21,42,41],[21,20,43,42],[20,19,44,43],[19,18,45,44],[18,17,46,45],[17,16,47,46],[16,15,48,47],[15,14,49,48],[14,13,50,49],[13,12,51,50],[12,11,52,51],[11,10,53,52],[10,9,54,53],[9,8,55,54],[8,7,56,55],[7,6,57,56],[6,5,58,57],[5,4,59,58],[4,3,60,59],[3,2,61,60],[2,1,62,61],[1,0,63,62],[0,31,32,63]]],"1663965":[[[6000.0,-487.544,897.5224],[6000.0,-488.2667,895.1399],[6000.0,-489.4403,892.9443],[6000.0,-491.0197,891.0197],[6000.0,-492.9443,889.4403],[6000.0,-495.1399,888.2667],[6000.0,-497.5224,887.544],[6000.0,-500.0,887.3],[6000.0,-502.4776,887.544],[6000.0,-504.8601,888.2667],[6000.0,-507.0557,889.4403],[6000.0,-508.9803,891.0197],[6000.0,-510.5597,892.9443],[6000.0,-511.7333,895.1399],[6000.0,-512.456,897.5224],[6000.0,-512.7,900.0],[6000.0,-512.456,902.4776],[6000.0,-511.7333,904.8601],[6000.0,-510.5597,907.0557],[6000.0,-508.9803,908.9803],[6000.0,-507.0557,910.5597],[6000.0,-504.8601,911.7333],[6000.0,-502.4776,912.456],[6000.0,-500.0,912.7],[6000.0,-497.5224,912.456],[6000.0,-495.1399,911.7333],[6000.0,-492.9443,910.5597],[6000.0,-491.0197,908.9803],[6000.0,-489.4403,907.0557],[6000.0,-488.2667,904.8601],[6000.0,-487.544,902.4776],[6000.0,-487.3,900.0],[11100.0,-487.3,900.0],[11100.0,-487.544,902.4776],[11100.0,-488.2667,904.8601],[11100.0,-489.4403,907.0557],[11100.0,-491.0197,908.9803],[11100.0,-492.9443,910.5597],[11100.0,-495.1399,911.7333],[11100.0,-497.5224,912.456],[11100.0,-500.0,912.7],[11100.0,-502.4776,912.456],[11100.0,-504.8601,911.7333],[11100.0,-507.0557,910.5597],[11100.0,-508.9803,908.9803],[11100.0,-510.5597,907.0557],[11100.0,-511.7333,904.8601],[11100.0,-512.456,902.4776],[11100.0,-512.7,900.0],[11100.0,-512.456,897.5224],[11100.0,-511.7333,895.1399],[11100.0,-510.5597,892.9443],[11100.0,-508.9803,891.0197],[11100.0,-507.0557,889.4403],[11100.0,-504.8601,888.2667],[11100.0,-502.4776,887.544],[11100.0,-500.0,887.3],[11100.0,-497.5224,887.544],[11100.0,-495.1399,888.2667],[11100.0,-492.9443,889.4403],[11100.0,-491.0197,891.0197],[11100.0,-489.4403,892.9443],[11100.0,-488.2667,895.1399],[11100.0,-487.544,897.5224]],[[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31],[32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63],[31,30,33,32],[30,29,34,33],[29,28,35,34],[28,27,36,35],[27,26,37,36],[26,25,38,37],[25,24,39,38],[24,23,40,39],[23,22,41,40],[22,21,42,41],[21,20,43,42],[20,19,44,43],[19,18,45,44],[18,17,46,45],[17,16,47,46],[16,15,48,47],[15,14,49,48],[14,13,50,49],[13,12,51,50],[12,11,52,51],[11,10,53,52],[10,9,54,53],[9,8,55,54],[8,7,56,55],[7,6,57,56],[6,5,58,57],[5,4,59,58],[4,3,60,59],[3,2,61,60],[2,1,62,61],[1,0,63,62],[0,31,32,63]]],"1663971":[[[6000.0,3500.0,0.0],[8000.0,3500.0,0.0],[8000.0,4600.0,0.0],[6000.0,4600.0,0.0]],[[0,1,2,3]]],"1663980":[[[8800.0,3500.0,0.0],[11000.0,3500.0,0.0],[11000.0,4900.0,0.0],[8800.0,4900.0,0.0]],[[0,1,2,3]]],"1663931":[[[0.0,0.0,0.0],[5100.0,0.0,0.0]],[[0,1]]],"1663932":[[[5100.0,0.0,0.0],[5100.0,3200.0,0.0]],[[0,1]]],"1663933":[[[5100.0,3200.0,0.0],[0.0,3200.0,0.0]],[[0,1]]],"1663934":[[[0.0,3200.0,0.0],[0.0,0.0,0.0]],[[0,1]]],"1663936":[[[0.0,0.0,0.0],[5100.0,0.0,0.0],[5100.0,3200.0,0.0],[0.0,3200.0,0.0]],[[0,1,2,3]]],"1663968":[[[6000.0,1000.0,0.0],[7500.0,2500.0,0.0],[10000.0,2500.0,0.0]],[[0,1],[1,2]]],"1664847":[[[0.0,12500.0,-100.0],[3000.0,12500.0,-100.0],[0.0,14900.0,-100.0],[3000.0,14900.0,-100.0],[0.0,12500.0,0.0],[3000.0,12500.0,0.0],[0.0,14900.0,0.0],[3000.0,14900.0,0.0]],[[0,1],[2,0],[3,2],[1,3],[4,5],[6,4],[7,6],[5,7]]],"1664857":[[[4250.0,13700.0,-100.0],[4250.0,15700.0,-100.0],[6700.0,13700.0,-100.0],[6700.0,15700.0,-100.0],[4250.0,13700.0,0.0],[4250.0,15700.0,0.0],[6700.0,13700.0,0.0],[6700.0,15700.0,0.0]],[[0,1],[2,3],[4,5],[6,7],[3,1],[7,5],[2,0],[6,4]]],"1664863":[[[8000.0,12500.0,-100.0],[11000.0,12500.0,-100.0],[8000.0,14900.0,-100.0],[11000.0,14900.0,-100.0],[8000.0,12500.0,0.0],[11000.0,12500.0,0.0],[8000.0,14900.0,0.0],[11000.0,14900.0,0.0]],[[0,1],[2,0],[3,2],[1,3],[4,5],[6,4],[7,6],[5,7]]],"1664866":[[[10960.0,14369.0,-100.0],[8040.0,14369.0,-100.0],[10960.0,12540.0,-100.0],[8040.0,12540.0,-100.0],[10960.0,14369.0,0.0],[8040.0,14369.0,0.0],[10960.0,12540.0,0.0],[8040.0,12540.0,0.0]],[[0,1],[2,0],[3,2],[1,3],[4,5],[6,4],[7,6],[5,7]]],"1664868":[[[10960.0,14165.8,-100.0],[10960.0,14860.0,-100.0],[8040.0,14165.8,-100.0],[8040.0,14860.0,-100.0],[10960.0,14165.8,0.0],[10960.0,14860.0,0.0],[8040.0,14165.8,0.0],[8040.0,14860.0,0.0]],[[0,1],[2,0],[3,2],[1,3],[4,5],[6,4],[7,6],[5,7]]]},"counts":{"drawn_objects":15}}</script>
+<label id="lightControl" hidden><input type="checkbox" id="light">Light distribution</label><div id="controls"><button id="all">All categories</button> <button id="reset">Reset</button></div><small id="summary"></small><div id="cats"></div>
+<details id="coverage"><summary>Coverage</summary><div id="counts"></div><small>Records can include types, views and annotations. A record without a mesh is not necessarily a missing solid.</small></details></aside>
+<section><canvas id="canvas" aria-label="Interactive 3D model"></canvas>
+<nav aria-label="Views">
+<button id="browserOpen" data-icon="left" title="Model browser"></button>
+<button id="iso" data-icon="iso">3D</button><button id="top" data-icon="top">Plan</button><button id="front" data-icon="front">Front</button>
+</nav>
+<div class="corner"><button hidden id="projectOpen" data-icon="info">Project information</button><button id="inspectorOpen" data-icon="right" title="Elements and properties"></button></div>
+<svg id="cube" viewBox="0 0 100 100" text-anchor="middle" aria-label="Click a face to change view"></svg>
+<svg id="axis" viewBox="0 0 100 100" text-anchor="middle" aria-hidden="true"></svg>
+<div class="tools" role="group" aria-label="Navigation">
+<button id="orbit" data-icon="orbit" title="Orbit"></button><button id="pan" data-icon="pan" title="Pan"></button><i class="sep"></i>
+<button id="minus" data-icon="minus" title="Zoom out"></button><button id="plus" data-icon="plus" title="Zoom in"></button>
+<button id="fit" data-icon="fit" title="Fit"></button><i class="sep"></i>
+<button id="cut" data-icon="cut" title="Cut height" aria-controls="cutPanel" aria-pressed="false"></button></div>
+<div id="cutPanel" hidden><label>Cut height <input id="clip" type="range" min="0" max="100" value="100" aria-label="Cut height"></label></div>
+<div id="notice" hidden></div></section>
+<aside id="inspector"><div class="paneTitle" data-icon="elements"><h2>Elements</h2><button id="inspectorClose" data-icon="right" title="Hide elements and properties"></button></div>
+<div id="list"></div><div class="paneTitle" data-icon="properties"><h2>Properties</h2></div>
+<div id="details"></div><div id="family"></div></aside></main>
+<footer><span id="status">Loading model…</span><span id="stats"></span><span>Drag to orbit · Shift + drag to pan · Wheel to zoom</span></footer>
+<script type="application/json" id="info">{"name":"Systems & reinforcement · Revit 2026","study":{"Area + MEP":{"ids":[1663963,1663965,1663971,1663980,1663931,1663932,1663933,1663934,1663936,1663968],"note":"Closed area boundary, two detail regions, wire control points and conduit routes. The area is calculated from the saved model.","records":false,"tilt":1.18},"Reinforcement":{"ids":[1664847,1664857,1664863,1664866,1664868],"note":"Revit returns boundary curves for these systems. Select a row to isolate a boundary and inspect its data.","records":false,"tilt":0.75},"Areas":{"ids":[1663931,1663932,1663933,1663934,1663936],"note":"The reader derives 16.32 m² from a single closed 5.1 × 3.2 m boundary.","records":false,"tilt":1.4},"Wires":{"ids":[1663963,1663965,1663968],"note":"Wire control polygon and two conduit types. Only the continuous conduit has an associated run.","records":false,"tilt":0.75},"Electrical":{"ids":[1663941,1663942,1663943,1663944,1663945,1663967,1664812],"note":"These are data records. Select an entry to inspect the saved properties.","records":true,"tilt":0.75},"HVAC":{"ids":[1663937,1663938,1663939,1663940,350682],"note":"System definitions and names read from the RVT. These entries have no separate solid.","records":true,"tilt":0.75},"Routing":{"ids":[784892,784894,784895,784896,784897,181474,784893,784898,784901,784902,785142,785143,785144,785145,785369],"note":"Select a pipe or duct type for ordered part IDs from its routing preferences.","records":true,"tilt":0.75},"Point cloud":{"ids":[1663901,1663904],"note":"External cloud placement and scale from the RVT. The linked scan is not included.","records":true,"tilt":0.75}},"reference":null,"inventory":[],"categories":{}}</script>
+<script type="application/json" id="scene">{"candidates":[{"id":1663963,"kind":"Conduit","category":"Conduits","category_id":-2008132,"length_mm":4800.0,"type_id":785192,"outside_diameter_mm":25.4},{"id":1663965,"kind":"Conduit","category":"Conduits","category_id":-2008132,"length_mm":5100.0,"type_id":785193,"run_id":1663967,"outside_diameter_mm":25.4},{"id":1663971,"kind":"FilledRegion","category":"Detail Items","category_id":-2002000,"geometry_source":"linked project faces","masking":true},{"id":1663980,"kind":"FilledRegion","category":"Detail Items","category_id":-2002000,"geometry_source":"linked project faces","masking":false},{"id":1663931,"kind":"AreaBoundary","category":"Area Boundaries","category_id":-2000079,"length_mm":5100.0,"scheme_id":32250},{"id":1663932,"kind":"AreaBoundary","category":"Area Boundaries","category_id":-2000079,"length_mm":3200.0,"scheme_id":32250},{"id":1663933,"kind":"AreaBoundary","category":"Area Boundaries","category_id":-2000079,"length_mm":5100.0,"scheme_id":32250},{"id":1663934,"kind":"AreaBoundary","category":"Area Boundaries","category_id":-2000079,"length_mm":3200.0,"scheme_id":32250},{"id":1663936,"kind":"Area","name":"Area","category":"Areas","category_id":-2003200,"area_m2":16.32,"geometry_source":"Closed area boundary","scheme_id":32250,"number":"1"},{"id":1663968,"kind":"Wire","category":"Wires","category_id":-2008039,"type_id":83912,"geometry_source":"Wire control polygon","vertex_count":3},{"id":1664847,"kind":"AreaReinforcement","category":"Structural Area Reinforcement","category_id":-2009003,"host":1664820,"type_id":1664816,"reinforcement_volume_m3":0.007343394287949794,"geometry_source":"Reinforcement boundary curves"},{"id":1664857,"kind":"PathReinforcement","category":"Structural Path Reinforcement","category_id":-2009009,"host":1664829,"type_id":1664817,"bar_spacing_mm":300.0,"primary_length_mm":2000.0,"reinforcement_volume_m3":0.0014176436849323928,"geometry_source":"Reinforcement boundary curves"},{"id":1664863,"kind":"FabricArea","category":"Structural Fabric Areas","category_id":-2009017,"host":1664838,"geometry_source":"Reinforcement boundary curves"},{"id":1664866,"kind":"FabricSheet","category":"Structural Fabric Reinforcement","category_id":-2009016,"host":1664863,"geometry_source":"Reinforcement boundary curves"},{"id":1664868,"kind":"FabricSheet","category":"Structural Fabric Reinforcement","category_id":-2009016,"host":1664863,"geometry_source":"Reinforcement boundary curves"},{"id":1663941,"kind":"ElectricalAnalyticalNode","name":"Probe PowerSource","category":"Electrical Analytical Power Source","category_id":-2001026},{"id":1663942,"kind":"ElectricalAnalyticalNode","name":"Probe Bus","category":"Electrical Analytical Bus","category_id":-2001021},{"id":1663943,"kind":"ElectricalAnalyticalNode","name":"Probe TransferSwitch","category":"Electrical Analytical Transfer Switch","category_id":-2001023},{"id":1663944,"kind":"ElectricalAnalyticalNode","name":"Probe Transformer","category":"Electrical Analytical Transformer","category_id":-2001077},{"id":1663945,"kind":"ElectricalAnalyticalLoadSet","name":"Probe load","category":"Electrical Analytical Load Set","category_id":-2001098},{"id":1663967,"kind":"ConduitRun","category":"Conduit Runs","category_id":-2008149,"length_mm":5100.0,"type_id":785193,"member_ids":[1663965]},{"id":1664812,"kind":"ElectricalSystem","category":"Electrical Circuits","category_id":-2008037,"load_name":"Receptacle"},{"id":1663937,"kind":"Zone","name":"1","category":"HVAC Zones","category_id":-2008107},{"id":1663938,"kind":"ZoneEquipment","name":"Probe AHU","category":"Zone Equipment","category_id":-2001010},{"id":1663939,"kind":"AirSystem","name":"Probe AirSystem","category":"Air Systems","category_id":-2001008},{"id":1663940,"kind":"WaterLoop","name":"Probe WaterLoop","category":"Water Loops","category_id":-2001009},{"id":350682,"kind":"MechanicalEquipmentSetType","name":"Default","category":"Mechanical Equipment Sets","category_id":-2000985},{"id":784892,"kind":"RoutingPreferences","name":"Mitered Elbows / Tees","category":"Ducts","category_id":-2008000,"routing_rules":[{"name":"Elbow","value":"1227744"},{"name":"Junction","value":"1227751, 1227750"},{"name":"Cross","value":"1227742"},{"name":"Transition","value":"1227757"},{"name":"Multi-shape Transition Rectangular to Round","value":"1227755"},{"name":"Multi-shape Transition Rectangular to Oval","value":"1227753"},{"name":"Union","value":"1227759"},{"name":"Cap","value":"1227748"}]},{"id":784894,"kind":"RoutingPreferences","name":"Mitered Elbows / Taps","category":"Ducts","category_id":-2008000,"routing_rules":[{"name":"Elbow","value":"1227744"},{"name":"Junction","value":"1227750, 1227751"},{"name":"Cross","value":"1227742"},{"name":"Transition","value":"1227757"},{"name":"Multi-shape Transition Rectangular to Round","value":"1227755"},{"name":"Multi-shape Transition Rectangular to Oval","value":"1227753"},{"name":"Union","value":"1227759"},{"name":"Cap","value":"1227748"}]},{"id":784895,"kind":"RoutingPreferences","name":"Tees","category":"Ducts","category_id":-2008000,"routing_rules":[{"name":"Elbow","value":"1227763"},{"name":"Junction","value":"1227770, 1227769"},{"name":"Cross","value":"1227761"},{"name":"Transition","value":"1227772"},{"name":"Multi-shape Transition Rectangular to Round","value":"1227755"},{"name":"Multi-shape Transition Oval to Round","value":"1227736"},{"name":"Union","value":"1227723"},{"name":"Cap","value":"1227767"}]},{"id":784896,"kind":"RoutingPreferences","name":"Taps / Short Radius","category":"Ducts","category_id":-2008000,"routing_rules":[{"name":"Elbow","value":"1227765"},{"name":"Junction","value":"1227769, 1227770"},{"name":"Cross","value":"1227761"},{"name":"Transition","value":"1227772"},{"name":"Multi-shape Transition Rectangular to Round","value":"1227755"},{"name":"Multi-shape Transition Oval to Round","value":"1227736"},{"name":"Union","value":"1227723"},{"name":"Cap","value":"1227767"}]},{"id":784897,"kind":"RoutingPreferences","name":"Taps","category":"Ducts","category_id":-2008000,"routing_rules":[{"name":"Elbow","value":"1227763"},{"name":"Junction","value":"1227769, 1227770"},{"name":"Cross","value":"1227761"},{"name":"Transition","value":"1227772"},{"name":"Multi-shape Transition Rectangular to Round","value":"1227755"},{"name":"Multi-shape Transition Oval to Round","value":"1227736"},{"name":"Union","value":"1227723"},{"name":"Cap","value":"1227767"}]},{"id":181474,"kind":"RoutingPreferences","name":"Default","category":"Pipes","category_id":-2008044,"routing_rules":[{"name":"Pipe Segment","value":"181465"}]},{"id":784893,"kind":"RoutingPreferences","name":"Radius Elbows / Taps","category":"Ducts","category_id":-2008000,"routing_rules":[{"name":"Elbow","value":"1227746"},{"name":"Junction","value":"1227750, 1227751"},{"name":"Cross","value":"1227742"},{"name":"Transition","value":"1227757"},{"name":"Multi-shape Transition Rectangular to Round","value":"1227755"},{"name":"Multi-shape Transition Rectangular to Oval","value":"1227753"},{"name":"Union","value":"1227759"},{"name":"Cap","value":"1227748"}]},{"id":784898,"kind":"RoutingPreferences","name":"Radius Elbows / Tees","category":"Ducts","category_id":-2008000,"routing_rules":[{"name":"Elbow","value":"1227746"},{"name":"Junction","value":"1227751, 1227750"},{"name":"Cross","value":"1227742"},{"name":"Transition","value":"1227757"},{"name":"Multi-shape Transition Rectangular to Round","value":"1227755"},{"name":"Multi-shape Transition Rectangular to Oval","value":"1227753"},{"name":"Union","value":"1227759"},{"name":"Cap","value":"1227748"}]},{"id":784901,"kind":"RoutingPreferences","name":"PVC - DWV","category":"Pipes","category_id":-2008044,"routing_rules":[{"name":"Elbows","value":"1227697"},{"name":"Junctions","value":"1227700"},{"name":"Transitions","value":"1227714"},{"name":"Unions","value":"1227698"},{"name":"Segments","value":"785409"},{"name":"Cap","value":"1227699"}]},{"id":784902,"kind":"RoutingPreferences","name":"Standard","category":"Pipes","category_id":-2008044,"routing_rules":[{"name":"Elbows","value":"1227695"},{"name":"Junctions","value":"1227693"},{"name":"Crosses","value":"1227694"},{"name":"Transitions","value":"1227713"},{"name":"Unions","value":"1227701"},{"name":"Segments","value":"1227710"},{"name":"Cap","value":"1227696"}]},{"id":785142,"kind":"RoutingPreferences","name":"Mitered Elbows / Taps","category":"Ducts","category_id":-2008000,"routing_rules":[{"name":"Elbow","value":"1227729"},{"name":"Junction","value":"1227732, 1227734"},{"name":"Cross","value":"1227725"},{"name":"Transition","value":"1227738"},{"name":"Multi-shape Transition Rectangular to Oval","value":"1227753"},{"name":"Multi-shape Transition Oval to Round","value":"1227736"},{"name":"Union","value":"1227740"},{"name":"Cap","value":"1227731"}]},{"id":785143,"kind":"RoutingPreferences","name":"Mitered Elbows / Tees","category":"Ducts","category_id":-2008000,"routing_rules":[{"name":"Elbow","value":"1227729"},{"name":"Junction","value":"1227734, 1227732"},{"name":"Cross","value":"1227725"},{"name":"Transition","value":"1227738"},{"name":"Multi-shape Transition Rectangular to Oval","value":"1227753"},{"name":"Multi-shape Transition Oval to Round","value":"1227736"},{"name":"Union","value":"1227740"},{"name":"Cap","value":"1227731"}]},{"id":785144,"kind":"RoutingPreferences","name":"Gored Elbows / Taps","category":"Ducts","category_id":-2008000,"routing_rules":[{"name":"Elbow","value":"1227727"},{"name":"Junction","value":"1227732, 1227734"},{"name":"Cross","value":"1227725"},{"name":"Transition","value":"1227738"},{"name":"Multi-shape Transition Rectangular to Oval","value":"1227753"},{"name":"Multi-shape Transition Oval to Round","value":"1227736"},{"name":"Union","value":"1227740"},{"name":"Cap","value":"1227731"}]},{"id":785145,"kind":"RoutingPreferences","name":"Gored Elbows / Tees","category":"Ducts","category_id":-2008000,"routing_rules":[{"name":"Elbow","value":"1227727"},{"name":"Junction","value":"1227734, 1227732"},{"name":"Cross","value":"1227725"},{"name":"Transition","value":"1227738"},{"name":"Multi-shape Transition Rectangular to Oval","value":"1227753"},{"name":"Multi-shape Transition Oval to Round","value":"1227736"},{"name":"Union","value":"1227740"},{"name":"Cap","value":"1227731"}]},{"id":785369,"kind":"RoutingPreferences","name":"Chilled Water","category":"Pipes","category_id":-2008044,"routing_rules":[{"name":"Elbows","value":"1227695, 1227809"},{"name":"Junctions","value":"1227693, 1227806"},{"name":"Crosses","value":"1227694, 1227808"},{"name":"Transitions","value":"1227713, 1227815"},{"name":"Unions","value":"1227701"},{"name":"Segments","value":"1227711, 181465"},{"name":"Cap","value":"1227696, 1227798"}]},{"id":1663901,"kind":"PointCloudType","name":"Cloud type","category":"Point Clouds","category_id":-2010001,"scale":3.280839895013124,"placement_mm":""},{"id":1663904,"kind":"PointCloudInstance","name":"Linked cloud","category":"Point Clouds","category_id":-2010001,"type_id":1663901,"geometry_source":"External point cloud - placement only","scale":3.280839895013124,"placement_mm":"1200.0, 3400.0, 500.0"}],"meshes":{"1663963":[[[6000.0,12.456,897.5224],[6000.0,11.7333,895.1399],[6000.0,10.5597,892.9443],[6000.0,8.9803,891.0197],[6000.0,7.0557,889.4403],[6000.0,4.8601,888.2667],[6000.0,2.4776,887.544],[6000.0,-0.0,887.3],[6000.0,-2.4776,887.544],[6000.0,-4.8601,888.2667],[6000.0,-7.0557,889.4403],[6000.0,-8.9803,891.0197],[6000.0,-10.5597,892.9443],[6000.0,-11.7333,895.1399],[6000.0,-12.456,897.5224],[6000.0,-12.7,900.0],[6000.0,-12.456,902.4776],[6000.0,-11.7333,904.8601],[6000.0,-10.5597,907.0557],[6000.0,-8.9803,908.9803],[6000.0,-7.0557,910.5597],[6000.0,-4.8601,911.7333],[6000.0,-2.4776,912.456],[6000.0,0.0,912.7],[6000.0,2.4776,912.456],[6000.0,4.8601,911.7333],[6000.0,7.0557,910.5597],[6000.0,8.9803,908.9803],[6000.0,10.5597,907.0557],[6000.0,11.7333,904.8601],[6000.0,12.456,902.4776],[6000.0,12.7,900.0],[10800.0,12.7,900.0],[10800.0,12.456,902.4776],[10800.0,11.7333,904.8601],[10800.0,10.5597,907.0557],[10800.0,8.9803,908.9803],[10800.0,7.0557,910.5597],[10800.0,4.8601,911.7333],[10800.0,2.4776,912.456],[10800.0,0.0,912.7],[10800.0,-2.4776,912.456],[10800.0,-4.8601,911.7333],[10800.0,-7.0557,910.5597],[10800.0,-8.9803,908.9803],[10800.0,-10.5597,907.0557],[10800.0,-11.7333,904.8601],[10800.0,-12.456,902.4776],[10800.0,-12.7,900.0],[10800.0,-12.456,897.5224],[10800.0,-11.7333,895.1399],[10800.0,-10.5597,892.9443],[10800.0,-8.9803,891.0197],[10800.0,-7.0557,889.4403],[10800.0,-4.8601,888.2667],[10800.0,-2.4776,887.544],[10800.0,-0.0,887.3],[10800.0,2.4776,887.544],[10800.0,4.8601,888.2667],[10800.0,7.0557,889.4403],[10800.0,8.9803,891.0197],[10800.0,10.5597,892.9443],[10800.0,11.7333,895.1399],[10800.0,12.456,897.5224]],[[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31],[32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63],[31,30,33,32],[30,29,34,33],[29,28,35,34],[28,27,36,35],[27,26,37,36],[26,25,38,37],[25,24,39,38],[24,23,40,39],[23,22,41,40],[22,21,42,41],[21,20,43,42],[20,19,44,43],[19,18,45,44],[18,17,46,45],[17,16,47,46],[16,15,48,47],[15,14,49,48],[14,13,50,49],[13,12,51,50],[12,11,52,51],[11,10,53,52],[10,9,54,53],[9,8,55,54],[8,7,56,55],[7,6,57,56],[6,5,58,57],[5,4,59,58],[4,3,60,59],[3,2,61,60],[2,1,62,61],[1,0,63,62],[0,31,32,63]]],"1663965":[[[6000.0,-487.544,897.5224],[6000.0,-488.2667,895.1399],[6000.0,-489.4403,892.9443],[6000.0,-491.0197,891.0197],[6000.0,-492.9443,889.4403],[6000.0,-495.1399,888.2667],[6000.0,-497.5224,887.544],[6000.0,-500.0,887.3],[6000.0,-502.4776,887.544],[6000.0,-504.8601,888.2667],[6000.0,-507.0557,889.4403],[6000.0,-508.9803,891.0197],[6000.0,-510.5597,892.9443],[6000.0,-511.7333,895.1399],[6000.0,-512.456,897.5224],[6000.0,-512.7,900.0],[6000.0,-512.456,902.4776],[6000.0,-511.7333,904.8601],[6000.0,-510.5597,907.0557],[6000.0,-508.9803,908.9803],[6000.0,-507.0557,910.5597],[6000.0,-504.8601,911.7333],[6000.0,-502.4776,912.456],[6000.0,-500.0,912.7],[6000.0,-497.5224,912.456],[6000.0,-495.1399,911.7333],[6000.0,-492.9443,910.5597],[6000.0,-491.0197,908.9803],[6000.0,-489.4403,907.0557],[6000.0,-488.2667,904.8601],[6000.0,-487.544,902.4776],[6000.0,-487.3,900.0],[11100.0,-487.3,900.0],[11100.0,-487.544,902.4776],[11100.0,-488.2667,904.8601],[11100.0,-489.4403,907.0557],[11100.0,-491.0197,908.9803],[11100.0,-492.9443,910.5597],[11100.0,-495.1399,911.7333],[11100.0,-497.5224,912.456],[11100.0,-500.0,912.7],[11100.0,-502.4776,912.456],[11100.0,-504.8601,911.7333],[11100.0,-507.0557,910.5597],[11100.0,-508.9803,908.9803],[11100.0,-510.5597,907.0557],[11100.0,-511.7333,904.8601],[11100.0,-512.456,902.4776],[11100.0,-512.7,900.0],[11100.0,-512.456,897.5224],[11100.0,-511.7333,895.1399],[11100.0,-510.5597,892.9443],[11100.0,-508.9803,891.0197],[11100.0,-507.0557,889.4403],[11100.0,-504.8601,888.2667],[11100.0,-502.4776,887.544],[11100.0,-500.0,887.3],[11100.0,-497.5224,887.544],[11100.0,-495.1399,888.2667],[11100.0,-492.9443,889.4403],[11100.0,-491.0197,891.0197],[11100.0,-489.4403,892.9443],[11100.0,-488.2667,895.1399],[11100.0,-487.544,897.5224]],[[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31],[32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63],[31,30,33,32],[30,29,34,33],[29,28,35,34],[28,27,36,35],[27,26,37,36],[26,25,38,37],[25,24,39,38],[24,23,40,39],[23,22,41,40],[22,21,42,41],[21,20,43,42],[20,19,44,43],[19,18,45,44],[18,17,46,45],[17,16,47,46],[16,15,48,47],[15,14,49,48],[14,13,50,49],[13,12,51,50],[12,11,52,51],[11,10,53,52],[10,9,54,53],[9,8,55,54],[8,7,56,55],[7,6,57,56],[6,5,58,57],[5,4,59,58],[4,3,60,59],[3,2,61,60],[2,1,62,61],[1,0,63,62],[0,31,32,63]]],"1663971":[[[6000.0,3500.0,0.0],[8000.0,3500.0,0.0],[8000.0,4600.0,0.0],[6000.0,4600.0,0.0]],[[0,1,2,3]]],"1663980":[[[8800.0,3500.0,0.0],[11000.0,3500.0,0.0],[11000.0,4900.0,0.0],[8800.0,4900.0,0.0]],[[0,1,2,3]]],"1663931":[[[0.0,0.0,0.0],[5100.0,0.0,0.0]],[[0,1]]],"1663932":[[[5100.0,0.0,0.0],[5100.0,3200.0,0.0]],[[0,1]]],"1663933":[[[5100.0,3200.0,0.0],[0.0,3200.0,0.0]],[[0,1]]],"1663934":[[[0.0,3200.0,0.0],[0.0,0.0,0.0]],[[0,1]]],"1663936":[[[0.0,0.0,0.0],[5100.0,0.0,0.0],[5100.0,3200.0,0.0],[0.0,3200.0,0.0]],[[0,1,2,3]]],"1663968":[[[6000.0,1000.0,0.0],[7500.0,2500.0,0.0],[10000.0,2500.0,0.0]],[[0,1],[1,2]]],"1664847":[[[0.0,12500.0,-100.0],[3000.0,12500.0,-100.0],[0.0,14900.0,-100.0],[3000.0,14900.0,-100.0],[0.0,12500.0,0.0],[3000.0,12500.0,0.0],[0.0,14900.0,0.0],[3000.0,14900.0,0.0]],[[0,1],[2,0],[3,2],[1,3],[4,5],[6,4],[7,6],[5,7]]],"1664857":[[[4250.0,13700.0,-100.0],[4250.0,15700.0,-100.0],[6700.0,13700.0,-100.0],[6700.0,15700.0,-100.0],[4250.0,13700.0,0.0],[4250.0,15700.0,0.0],[6700.0,13700.0,0.0],[6700.0,15700.0,0.0]],[[0,1],[2,3],[4,5],[6,7],[3,1],[7,5],[2,0],[6,4]]],"1664863":[[[8000.0,12500.0,-100.0],[11000.0,12500.0,-100.0],[8000.0,14900.0,-100.0],[11000.0,14900.0,-100.0],[8000.0,12500.0,0.0],[11000.0,12500.0,0.0],[8000.0,14900.0,0.0],[11000.0,14900.0,0.0]],[[0,1],[2,0],[3,2],[1,3],[4,5],[6,4],[7,6],[5,7]]],"1664866":[[[10960.0,14369.0,-100.0],[8040.0,14369.0,-100.0],[10960.0,12540.0,-100.0],[8040.0,12540.0,-100.0],[10960.0,14369.0,0.0],[8040.0,14369.0,0.0],[10960.0,12540.0,0.0],[8040.0,12540.0,0.0]],[[0,1],[2,0],[3,2],[1,3],[4,5],[6,4],[7,6],[5,7]]],"1664868":[[[10960.0,14165.8,-100.0],[10960.0,14860.0,-100.0],[8040.0,14165.8,-100.0],[8040.0,14860.0,-100.0],[10960.0,14165.8,0.0],[10960.0,14860.0,0.0],[8040.0,14165.8,0.0],[8040.0,14860.0,0.0]],[[0,1],[2,0],[3,2],[1,3],[4,5],[6,4],[7,6],[5,7]]]},"counts":{"drawn_objects":15}}</script>
 <script>
 "use strict";
 const $=id=>document.getElementById(id),info=JSON.parse($("info").textContent),scene=JSON.parse($("scene").textContent);
 $("title").textContent=info.name;document.title=info.name+" · Revit Records";
 const fmt=n=>n.toLocaleString("en-US"),el=(tag,text,parent)=>{const a=document.createElement(tag);a.textContent=text;parent.append(a);return a},
 button=(label,parent,fn)=>{const a=el("button",label,parent);a.onclick=fn;return a};
+const paths={
+ browser:"M3 4h7v6H3zM14 4h7v6h-7zM3 14h7v6H3zM14 14h7v6h-7z",
+ elements:"m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5",
+ left:"M3 4h18v16H3zM9 4v16",right:"M3 4h18v16H3zM15 4v16",
+ search:"M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0m-2 5 6 6",
+ iso:"m3 7 9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5m-9 5v10",
+ top:"M3 3h18v18H3zM3 12h10V3m0 9v4",
+ front:"M3 21V8l9-6 9 6v13zM9 21v-8h6v8",
+ fit:"M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6",
+ pan:"M8 11V5a1.5 1.5 0 0 1 3 0v5-7a1.5 1.5 0 0 1 3 0v7-5a1.5 1.5 0 0 1 3 0v6-3a1.5 1.5 0 0 1 3 0v7q0 7-7 7-4 0-6-3l-5-7q1-3 4 0l2 2z",
+ orbit:"M8 6c-9 1-8 9 4 10 13 0 13-9 3-10m3-3-4 3 4 3M8 10c1-10 7-10 8 0m0 3c-1 12-8 12-8 0",
+ plus:"M12 5v14M5 12h14",minus:"M5 12h14",
+ cut:"M5 9V4h14v5M5 15v5h14v-5M2 12h20m-16 8 5-5m1 5 5-5",
+ info:"M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v6m0-10v.5",
+ cursor:"m4 3 5 17 3-7 7-3zM14 14l6 6",
+ properties:"M4 6h5m4 0h7M4 17h10m4 0h2M9 4h4v4H9zM14 15h4v4h-4z"
+};
+const icon=name=>'<svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[name]+'"/></svg>';
+for(const node of document.querySelectorAll("[data-icon]")){
+ node.insertAdjacentHTML("afterbegin",icon(node.dataset.icon));
+ if(node.tagName==="BUTTON"){
+  node.classList.add("iconBtn");
+  node.setAttribute("aria-label",node.title||node.textContent);
+ }
+}
+if(location.href==="about:srcdoc"&&window.parent!==window){
+ document.querySelector("header").hidden=true;
+ window.ondragover=e=>{e.preventDefault();parent.postMessage("drag-files","*")};
+ window.ondrop=e=>{e.preventDefault();parent.postMessage({files:e.dataTransfer.files},"*")};
+}
+const compact=matchMedia("(max-width:890px)");
+function panel(side,open){
+ $(side).hidden=!open;
+ $(side+"Open").hidden=open;
+ if(open&&compact.matches)panel(side==="browser"?"inspector":"browser",false);
+}
+for(const side of ["browser","inspector"]){
+ $(side+"Open").onclick=()=>panel(side,true);
+ $(side+"Close").onclick=()=>panel(side,false);
+}
+function layout(){for(const side of ["browser","inspector"])panel(side,!compact.matches)}
+compact.onchange=layout;layout();
+document.addEventListener("keydown",event=>{
+ if(event.key==="Escape"){
+  $("cutPanel").hidden=true;$("cut").setAttribute("aria-pressed","false");
+  if(compact.matches)layout();
+ }
+});
+
 const rgb={Walls:"#bac9d0",Doors:"#d57c43",Windows:"#5aa7c7",Floors:"#76a89d",Roofs:"#a26f5f",Rooms:"#dbac65","Stair Runs":"#987bb5","Stair Landings":"#7859a2","Curtain Wall Mullions":"#546574","Curtain Panels":"#7bbac6","Generic Models":"#759bb1"};
 
 function color(cat){let hash=0;for(let ch of cat)hash=(hash*31+ch.charCodeAt(0))>>>0;return rgb[cat]||["#99b6be","#738b95","#b7aa91","#8da48b","#9a94be","#c88975","#76aba5"][hash%7]}
@@ -67,7 +180,7 @@ for(let [id,category_id,tag,box] of info.inventory){
  let r=rows.get(id);if(!r){r={id,category_id,kind:"Record"};rows.set(id,r)}
  if(tag)r.record_tag=tag;if(box&&!r.bounds_3d_mm)r.bounds_3d_mm=box;
 }
-if(!info.study&&!info.atlas&&location.protocol==="http:"){
+if(location.pathname.endsWith("/webgl.html")&&location.protocol==="http:"){
  let a=el("a","Open file",$("classic").parentNode);a.href="../";
  let save=el("a","Save 3D page",a.parentNode);save.href="webgl.html";save.download=info.name+".html";
 }else if(!location.pathname.endsWith("/webgl.html"))$("classic").hidden=true;
@@ -82,6 +195,7 @@ if(info.family){
  }
  if(traces.size)$("scope").add(new Option("Reference traces","references"));
 }
+if([...rows.values()].some(r=>r.annotation_local))$("scope").add(new Option("Local annotations","annotations"));
 if([...rows.values()].some(r=>r.construction_operand))$("scope").add(new Option("Construction operands","operands"));
 const atlas=info.study||info.atlas||(info.name==="Atlas.rvt"&&[...rows.values()].some(r=>r.mark==="F14 - folded slab"));
 Object.assign(rgb,{"Structural Framing":"#588c9a",Plates:"#519d9a",Bolts:"#ec9950","Structural Connections":"#d78b52",Areas:"#44b2a1","Detail Items":"#ddb168"});
@@ -135,7 +249,7 @@ for(let r of rows.values()){
  r.category=r.category||info.categories[r.category_id]||(r.category_id?"Category "+r.category_id:r.kind==="Record"?"Unclassified":r.kind);
  if(r.kind==="Level")levels.set(r.id,r.name||String(r.id));
  let mesh=scene.meshes[r.id];
- r._group=r.construction_operand?"operands":traces.has(r.id)?"references":mesh?(/Analytical/.test(r.category)?"analysis":["Rooms","Spaces"].includes(r.category)?"volumes":"physical"):r.bounds_3d_mm?"bounds":"records";
+ r._group=r.annotation_local?"annotations":r.construction_operand?"operands":traces.has(r.id)?"references":mesh?(/Analytical/.test(r.category)?"analysis":["Rooms","Spaces"].includes(r.category)?"volumes":"physical"):r.bounds_3d_mm?"bounds":"records";
  r._i=byIndex.length;byIndex.push(r);r._search=[r.id,r.category,r.name,r.family,r.type_name,r.mark,r.kind,r.comments,r.geometry_source].join(" ").toLowerCase();
  groups.set(r._group,(groups.get(r._group)||0)+1);
 }
@@ -336,7 +450,7 @@ if(info.project){
  if(scene.counts.drawn_objects===0)dialog.showModal();
 }
 function notice(text){$("notice").hidden=!text;$("notice").textContent=text||""}
-if(!gl){notice("WebGL 2 is unavailable. Open Classic view for the software renderer.");$("status").textContent="WebGL unavailable";throw Error("WebGL 2 unavailable")}
+if(!gl){notice("WebGL 2 is unavailable. Enable graphics acceleration or use the desktop viewer.");$("status").textContent="WebGL unavailable";throw Error("WebGL 2 unavailable")}
 const program=gl.createProgram();
 function shader(kind,source){const s=gl.createShader(kind);gl.shaderSource(s,"#version 300 es\n"+source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));gl.attachShader(program,s)}
 shader(gl.VERTEX_SHADER,`
@@ -420,9 +534,57 @@ function fit(items=visible){
  let [a,b]=box;center=a.map((x,k)=>(x+b[k])/2);
  radius=Math.max(1,Math.hypot(...a.map((x,k)=>x-b[k]))/2);pan=[0,0];zoom=1;draw()
 }
+let hand=false;
+function tool(panMode){
+ hand=panMode;
+ $("orbit").setAttribute("aria-pressed",String(!hand));
+ $("pan").setAttribute("aria-pressed",String(hand));
+ cv.style.cursor=hand?"move":"";
+}
+$("pan").onclick=()=>tool(true);
+$("orbit").onclick=()=>tool(false);
+tool(false);
+for(const [id,k] of [["plus",1.25],["minus",.8]])$(id).onclick=()=>{
+ const next=Math.max(.02,Math.min(500,zoom*k));
+ pan=pan.map(x=>x*next/zoom);zoom=next;paint()
+};
+$("cut").onclick=()=>{
+ const open=$("cutPanel").hidden;
+ $("cutPanel").hidden=!open;
+ $("cut").setAttribute("aria-pressed",String(open))
+};
+const sides=[["RIGHT","LEFT"],["BACK","FRONT"],["TOP","BASE"]];
+let lastAngle="";
+function orient(c,s,t,u){
+ const key=az+","+tilt;
+ if(key===lastAngle)return;
+ lastAngle=key;
+ for(const [id,a,b] of [["iso",-.63,.52],["top",0,Math.PI/2],["front",0,0]])
+  $(id).setAttribute("aria-pressed",String(Math.abs(az-a)+Math.abs(tilt-b)<.001));
+ const axes=[[c,s*u,s*t],[s,-c*u,-c*t],[0,-t,u]];
+ let faces="",axis="";
+ for(const [i,[x,y,z]] of axes.entries()){
+  const color=["#d45058","#269368","#286be1"][i];
+  axis+='<g fill="'+color+'"><path stroke="'+color+'" stroke-width="2" d="M50 50l'+x*32+' '+y*32+'"/><text x="'+(50+x*42)+'" y="'+(54+y*42)+'">'+"XYZ"[i]+'</text></g>';
+  if(Math.abs(z)<.001)continue;
+  const dir=Math.sign(z),cx=50+x*25*dir,cy=50+y*25*dir;
+  const [a,b]=axes.filter((v,j)=>j!==i);
+  const corners=[[-1,-1],[-1,1],[1,1],[1,-1]].map(([j,k])=>[cx+25*(j*a[0]+k*b[0]),cy+25*(j*a[1]+k*b[1])].join(",")).join(" ");
+  const name=sides[i][z>0?0:1];
+  faces+='<polygon data-face="'+name+'" points="'+corners+'" fill="'+["#d3ddeb","#e8edf5","#fff"][i]+'"><title>'+name+'</title></polygon>';
+  if(Math.abs(z)>.46)faces+='<text x="'+cx+'" y="'+(cy+3)+'">'+name+'</text>';
+ }
+ $("axis").innerHTML=axis;$("cube").innerHTML=faces;
+}
+$("cube").onclick=e=>{
+ const angle={RIGHT:[Math.PI/2,0],LEFT:[-Math.PI/2,0],FRONT:[0,0],BACK:[Math.PI,0],TOP:[0,Math.PI/2],BASE:[0,-Math.PI/2]}[e.target.dataset.face];
+ if(angle){[az,tilt]=angle;fit();paint()}
+};
+
 function draw(pick=false){
- const w=cv.width,h=cv.height,s=Math.min(w,h)*zoom*.96/radius;
+ const w=cv.width,h=cv.height,s=Math.min(w,h)*zoom*.81/radius;
  let ca=Math.cos(az),sa=Math.sin(az),ct=Math.cos(tilt),st=Math.sin(tilt);
+ if(!pick)orient(ca,sa,ct,st);
  gl.viewport(0,0,w,h);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
  gl.uniform3fv(loc.center,center);gl.uniform3f(loc.right,ca,sa,0);gl.uniform3f(loc.up,-sa*st,ca*st,ct);gl.uniform3f(loc.eye,sa*ct,-ca*ct,st);
  gl.uniform2fv(loc.pan,pan);gl.uniform3f(loc.scale,s/w,s/h,-.45/depth);
@@ -466,7 +628,10 @@ function updateGeometry(){
 }
 function select(r){
  selected=r;paint();let d=$("details");d.replaceChildren();
- if(!r){el("p","Select geometry or a row to inspect parameters and family links.",d);return}
+ $("list").querySelector(".on")?.classList.remove("on");
+ if(!r){el("p","Select an element in the model or list to inspect its properties.",d).insertAdjacentHTML("afterbegin",icon("cursor"));return}
+ $("list").querySelector('[data-index="'+r._i+'"]')?.classList.add("on");
+ panel("inspector",true);$("inspector").scrollTop=0;
  el("h3",r.category+" · #"+r.id,d);el("strong",r.type_name||r.name||r.kind,d);
  if(r._style&&Object.keys(r._style).length){
   const style=section(d,"View graphics");style.open=true;
@@ -480,8 +645,8 @@ function select(r){
   ...(r.opening_ids||[]).map(i=>["Opening",i])]){
   if(rows.has(id))button(key+" "+id,acts,()=>{let x=rows.get(id);select(x);if(atlas&&isolate&&x._box){isolate=x;filter();select(x)}else if(x._box&&!isolate)fit([x])})
  }
- for(let [key,title] of [["reference_parameters","C# reference parameters"],["builtin_parameters","Built-in parameters"],["instance_parameters","Instance parameters"],["type_parameters","Type parameters"]]){
-  if(r[key]?.length){let h=section(d,title+" · "+r[key].length);h.open=key==="instance_parameters"||key==="reference_parameters";properties(h,r[key].map(p=>[p.name,p.value_mm!=null?p.value_mm+" mm":p.value]))}
+ for(let [key,title] of [["routing_rules","Routing preferences · part IDs"],["steel_parameters","Steel components"],["reference_parameters","C# reference parameters"],["builtin_parameters","Built-in parameters"],["instance_parameters","Instance parameters"],["type_parameters","Type parameters"]]){
+  if(r[key]?.length){let h=section(d,title+" · "+r[key].length);h.open=key==="steel_parameters"||key==="routing_rules"||key==="instance_parameters"||key==="reference_parameters"||r.kind.startsWith("Steel");properties(h,r[key].map(p=>[p.name,p.value_mm!=null?p.value_mm+" mm":p.value]))}
  }
  properties(d,Object.entries(r).filter(([k,v])=>!k.startsWith("_")&&typeof v!=="object"));
  if(r._box)properties(d,[["Bounds in mm",r._box.map(p=>p.map(x=>+x.toFixed(2)).join(", ")).join(" → ")]])
@@ -489,11 +654,12 @@ function select(r){
 function list(){
  const node=$("list");node.replaceChildren();let j=0;
  function more(){let stop=Math.min(j+120,visible.length);
- for(;j<stop;j++){const r=visible[j],b=button("",node,()=>{if(atlas&&r._box){isolate=r;filter()}select(r)});b.className="row";el("span",(atlas&&/^(Tile|Study) /.test(r.mark)?r.category+" · ":"")+(r.mark||r.name||r.type_name||r.category),b);el("small","#"+r.id,b)}
+ for(;j<stop;j++){const r=visible[j],b=button("",node,()=>{if(atlas&&r._box){isolate=r;filter()}select(r)});b.className="row";b.dataset.index=r._i;el("i","",b).style.background=color(r.category);el("span",(atlas&&/^(Tile|Study) /.test(r.mark)?r.category+" · ":"")+(r.mark||r.name||r.type_name||r.category),b);b.title=b.textContent;el("small","#"+r.id,b)}
  if(j<visible.length){let b=button("Load more",node,()=>{b.remove();more()})}}
  more()
 }
 function filter(){
+ $("cut").classList.toggle("on",Number($("clip").value)<100);
  let scope=$("scope").value,level=$("level").value,q=$("query").value.trim().toLowerCase(),counts=new Map();
  visible=[];
  for(let r of rows.values()){
@@ -508,7 +674,7 @@ function filter(){
  }
  $("cats").replaceChildren();
  for(let [name,n] of [...counts].sort((a,b)=>b[1]-a[1])){
-  let b=button("",$("cats"),()=>{cat=cat===name?"":name;filter()});b.className="cat"+(cat===name?" on":"");el("i","",b).style.background=color(name);el("span",name,b);el("small",fmt(n),b)
+  let b=button("",$("cats"),()=>{cat=cat===name?"":name;filter()});b.className="cat"+(cat===name?" on":"");el("i","",b).style.background=color(name);b.title=name;el("span",name,b);el("small",fmt(n),b)
  }
  $("summary").textContent=fmt(visible.length)+" shown · "+counts.size+" categories";list();select(null);updateGeometry()
 }
@@ -516,13 +682,13 @@ function refresh(){isolate=null;cat="";filter()}
 $("scope").onchange=$("level").onchange=$("all").onclick=refresh;
 let timer;$("query").oninput=()=>{clearTimeout(timer);timer=setTimeout(refresh,160)};
 $("reset").onclick=()=>{if(atlas)return $("atlas").firstChild.click();$("query").value="";$("scope").value=initial;$("level").value="";$("clip").value=100;az=-.63;tilt=.52;viewPicker.value="";applyView()};
-$("clip").oninput=paint;
+$("clip").oninput=()=>{$("cut").classList.toggle("on",Number($("clip").value)<100);paint()};
 $("light").onchange=updateGeometry;
 for(let [id,a,b] of [["iso",-.63,.52],["top",0,Math.PI/2],["front",0,0]])$(id).onclick=()=>{az=a;tilt=b;fit()};
 $("fit").onclick=()=>{if(atlas&&isolate){isolate=null;filter()}else fit()};
 let drag;
 cv.oncontextmenu=e=>e.preventDefault();
-cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,a:az,t:tilt,p:pan,pan:e.shiftKey||e.button!==0,moved:false}};
+cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,a:az,t:tilt,p:pan,pan:hand||e.shiftKey||e.button!==0,moved:false}};
 cv.onpointermove=e=>{if(!drag)return;let dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)<3&&!drag.moved)return;drag.moved=true;
  if(drag.pan)pan=[drag.p[0]+2*dx/cv.clientWidth,drag.p[1]-2*dy/cv.clientHeight];else{az=drag.a-dx*.008;tilt=Math.max(-1.57,Math.min(1.57,drag.t+dy*.008))}paint()};
 cv.onpointercancel=()=>drag=null;

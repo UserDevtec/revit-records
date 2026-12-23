@@ -48,7 +48,10 @@ def triangles(groups):
 
 def steel(path, count):
     totals = compare(path / "final", path / "JointFine.jsonl")
-    assert totals["matched"] == 2 and totals["missing"] == 1
+    assert totals["matched"] == 3 and not totals.get("missing")
+    loose = compare(path / "loose", path / "Fine.jsonl")
+    assert loose["matched"] == 5 and not loose.get("missing")
+    components, part_meshes = report(path / "loose")
     ref = rows(path / "JointFine.jsonl")
     parts = rows(path / "Fine.jsonl")
     items, meshes = report(path / "final")
@@ -56,7 +59,7 @@ def steel(path, count):
         r for r in ref.values() if r["api_class"] == "StructuralConnectionHandler"
     ]
     i = joint["id"]
-    assert i not in meshes and items[i]["name"] == joint["name"]
+    assert i in meshes and items[i]["name"] == joint["name"]
     assert items[i]["type_id"] == joint["type_id"] and items[i].get(
         "mark"
     ) == param_or_none(joint, "Mark")
@@ -78,6 +81,37 @@ def steel(path, count):
             assert (
                 abs(ext[2 * j + 1] - ext[2 * j] - 304.8 * param(plate, field)) < 0.001
             )
+    values = []
+    for part in plates + [bolts]:
+        rid = part["id"]
+        row = components[rid]
+        assert row["geometry_source"].startswith("RVT")
+        fields = row["builtin_parameters"]
+        assert len(fields) == (13 if part is bolts else 5)
+        reference = {p["id"]: p["value"] for p in part["parameters"]}
+        for field in fields:
+            value = field["value"]
+            target = reference[field["id"]]
+            assert value == target or (
+                isinstance(value, (int, float)) and abs(value - target) < 1e-7
+            ), (field, target)
+            values.append((field["id"], value))
+        # Verify every C# ring and corner against native vertices. Strips
+        # on planar plate caps introduce additional vertices.
+        pts = part_meshes[rid][0]
+
+        max_error = max(
+            min(math.dist(v, w) for w in pts)
+            for v in set(map(tuple, geometry(part)[0]))
+        )
+        print(
+            part["category"], rid, "maximum reference vertex distance (mm)", max_error
+        )
+        assert max_error < (0.0001 if part is bolts else 0.002)
+    assert Counter(values) == Counter(
+        (p["id"], p["value"]) for p in items[i]["steel_parameters"]
+    )
+    print("RVT steel fields", len(values), "and C# vertex positions verified")
     a, b = triangles([geometry(joint)]), triangles(
         [geometry(x) for x in plates + [bolts]]
     )
@@ -100,7 +134,134 @@ def edges(paths):
     return sorted(sorted(tuple(round(x, 3) for x in p) for p in pair) for pair in paths)
 
 
-def systems(path):
+def additional(path):
+    ref = rows(path / "Additional.jsonl")
+    data = json.loads((path / "AdditionalData.json").read_text())
+    items, _ = report(path / "final")
+    for cloud in data["clouds"]:
+        item = items[cloud["id"]]
+        typ = items[cloud["type"]]
+        assert item["type_id"] == typ["id"]
+        assert item["name"] == typ["name"] == ref[item["id"]]["name"]
+        assert math.dist(item["origin_mm"], cloud["origin"]) < 0.001
+        assert abs(typ["scale"] - cloud["scale"]) < 1e-8
+        assert typ["scale"] == param(ref[typ["id"]], "Scale")
+    found = []
+    names = {
+        "Cap": "Caps",
+        "Elbow": "Elbows",
+        "Cross": "Crosses",
+        "Junction": "Junctions",
+        "Union": "Unions",
+        "Transition": "Transitions",
+        "Pipe Segment": "Segments",
+    }
+    for i, r in items.items():
+        if "routing_rules" not in r:
+            continue
+        assert r["name"] == ref[i]["name"]
+        for rule in r["routing_rules"]:
+            label = rule["name"]
+            group = names.get(
+                label,
+                label.replace("Multi-shape Transition ", "Transitions").replace(
+                    " to ", "To"
+                ),
+            )
+            for k, part in enumerate(rule["value"].split(", ")):
+                found.append((i, group, k, int(part)))
+    expected = [(r["owner"], r["group"], r["index"], r["part"]) for r in data["rules"]]
+    assert found and Counter(found) == Counter(expected), (
+        set(found) - set(expected),
+        set(expected) - set(found),
+    )
+    print("Routing rules", len(found), "cloud placements", len(data["clouds"]))
+    return ref
+
+
+def installed_samples(folder):
+    """Check selected API records from local copies, keeping all sample content local."""
+    from revit_records.geometry.measure import area
+
+    refs = {}
+    links = 0
+    for name in ("switch", "fill"):
+        model = folder / (name + "-native")
+        items = {
+            r["id"]: r
+            for r in json.loads((model / "model.json").read_text(encoding="utf8"))[
+                "candidates"
+            ]
+        }
+        if name == "fill":
+            # Stream OBJ to avoid loading all Snowdon meshes in the test.
+            shapes = {}
+            n = 0
+            active = None
+            with (model / "geometry.obj").open() as obj:
+                for line in obj:
+                    if line.startswith("o "):
+                        active = (
+                            int(line.split("_")[-1])
+                            if line.startswith("o FilledRegion_")
+                            else None
+                        )
+                        if active:
+                            shapes[active] = [[], 0]
+                        offset = n + 1
+                    if line.startswith("v "):
+                        n += 1
+                        if active:
+                            shapes[active][0].append(list(map(float, line.split()[1:])))
+                    if active and line.startswith("f "):
+                        points = shapes[active][0]
+                        shapes[active][1] += area(
+                            [points[int(j) - offset] for j in line.split()[1:]]
+                        )
+        with (folder / (name + "2.jsonl")).open(encoding="utf-8-sig") as file:
+            records = list(map(json.loads, file))
+        assert len(records) == (52 if name == "switch" else 3)
+        for record in records:
+            r = record["data"]
+            i = r["id"]
+            item = items[i]
+            assert item["category_id"] == r["category_id"]
+            if name == "switch":
+                assert item.get("switch_id") == param(r, "Switch ID"), (
+                    i,
+                    item.get("switch_id"),
+                    param(r, "Switch ID"),
+                )
+                assert item["name"] == r["name"]
+                assert sorted(item["member_ids"]) == sorted(record["members"])
+                assert item["equipment_id"] == record["equipment"]
+                links += len(record["members"])
+            else:
+                assert item["type_id"] == r["type_id"]
+                points, faces = geometry(r)
+                assert (
+                    max(
+                        abs(u - v) for u, v in zip(limits(points), limits(shapes[i][0]))
+                    )
+                    < 0.001
+                )
+                assert (
+                    abs(
+                        sum(area([points[j] for j in face]) for face in faces)
+                        - shapes[i][1]
+                    )
+                    < 0.001
+                )
+            refs[name, i] = r
+    print(
+        "Verified 52 switch systems with",
+        links,
+        "member links and three annotation regions",
+    )
+    return refs
+
+
+def systems(path, extra=None):
     totals = compare(path / "final", path / "Systems.jsonl")
     assert totals["matched"] == 10 and not totals.get("missing")
     ref = rows(path / "Systems.jsonl")
@@ -188,7 +349,9 @@ def systems(path):
         k: sorted(
             {
                 r["api_class"]
-                for r in list(ref.values()) + list(family.values())
+                for r in list(ref.values())
+                + list(family.values())
+                + list((extra or {}).values())
                 if r.get("category_id") == k
             }
         )
@@ -216,7 +379,11 @@ def systems(path):
 if __name__ == "__main__":
     if not __debug__:
         raise SystemExit("Run without -O")
-    a, b, c = map(Path, sys.argv[1:])
-    systems(c)
+    a, b, c, d, e = map(Path, sys.argv[1:6])
+    extra = additional(e)
+    if len(sys.argv) > 6:
+        extra.update(installed_samples(Path(sys.argv[6])))
+    systems(c, extra)
+    steel(d, 12)
     steel(a, 6)
     steel(b, 4)

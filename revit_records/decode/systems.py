@@ -1,7 +1,6 @@
 """Project-only system records. Require matching category and record class."""
 
 import math
-import math
 import re
 import struct
 from revit_records.decode.semantics import read_text, typed_text
@@ -78,8 +77,124 @@ def reinforcement(v, cache, info, headers):
     return obj
 
 
+def routing(v):
+    # A sequence of local group keys precedes the named groups and ordered rules.
+    block = re.search(rb"(?:.{4}\xd7\x0e){1,32}", v, re.S)
+    if not block or block.start() < 4:
+        return
+    keys = [key for key, in struct.iter_unpack("<i2x", block[0])]
+    if struct.unpack_from("<I", v, block.start() - 4)[0] != len(keys):
+        return
+    pos = block.end()
+    groups = {}
+    try:
+        for key in keys:
+            label = read_text(v, pos + 4)
+            if not label or not label.isprintable():
+                return
+            pos += 8 + len(label.encode("utf-16le"))
+            count = struct.unpack_from("<I", v, pos + 4)[0]
+            pos += 8
+            if count > 500 or pos + 6 * count > len(v):
+                return
+            if any(
+                v[pos + 6 * i + 4 : pos + 6 * i + 6] != b"\xd6\x0e"
+                for i in range(count)
+            ):
+                return
+            groups[key] = (label, count, [])
+            pos += 6 * count
+        for match in re.finditer(rb"\xff{4}\x01\x0d\x00{4}", v[pos:]):
+            key, part = struct.unpack_from("<iq", v, pos + match.end())
+            if key not in groups or part <= 0:
+                return
+            groups[key][2].append(part)
+    except (IndexError, struct.error, UnicodeError):
+        return
+    if not all(n == len(ids) for label, n, ids in groups.values()):
+        return
+    return [
+        dict(name=label, value=", ".join(map(str, ids)))
+        for label, n, ids in groups.values()
+        if ids
+    ]
+
+
 def decode(v, cat, cache, headers):
     key = (cat, v[:2].hex())
+    if key in [(-2008000, "7400"), (-2008044, "c00d")]:
+        rules = routing(v)
+        if rules:
+            return dict(
+                kind="RoutingPreferences",
+                name=read_text(v, 290 if key[1] == "7400" else 302)
+                or read_text(v, 290),
+                routing_rules=rules,
+            )
+    if key == (-2010001, "d40c") and len(v) > 260:
+        base = read_text(v, 185)
+        if base:
+            pos = 189 + len(base.encode("utf-16le"))
+            if pos + 47 < len(v):
+                scale = struct.unpack_from("<d", v, pos + 16)[0]
+                name = read_text(v, pos + 43)
+                if (
+                    name
+                    and name.lower().endswith((".rcs", ".rcp"))
+                    and 0 < scale < 100000
+                ):
+                    return dict(kind="PointCloudType", name=name, scale=scale)
+    if key == (-2010001, "ce0c") and len(v) == 250:
+        typ = at(v, 234)
+        tr = struct.unpack_from("<12d", v, 138)
+        if headers.get(typ, {}).get("category_id") == cat and all(
+            math.isfinite(x) and abs(x) < 1e8 for x in tr
+        ):
+            return dict(
+                kind="PointCloudInstance",
+                type_id=typ,
+                origin_mm=[round(x * 304.8, 5) for x in tr[9:]],
+                basis_rows=[tr[i : i + 3] for i in (0, 3, 6)],
+            )
+    if key == (-2008101, "ce0d"):
+        links = [
+            at(v, m.end())
+            for m in re.finditer(
+                rb"\xff{4}(?:\xc1\x06|\xd1\x0d)\x01\x00{3}(?=.{8})", v, re.S
+            )
+        ]
+        members = [
+            i for i in links if headers.get(i, {}).get("category_id") == -2001120
+        ]
+        equipment = [
+            i for i in links if headers.get(i, {}).get("category_id") == -2008087
+        ]
+        if (
+            members
+            and len(equipment) <= 1
+            and len(links) == len(members) + len(equipment)
+        ):
+            return dict(
+                kind="SwitchSystem",
+                member_ids=members,
+                equipment_id=equipment[0] if equipment else None,
+            )
+    if (
+        key in [(-2000190, "0808"), (-2000194, "0808")]
+        and len(v) > 135
+        and v[129:131] == b"\x3e\xe0"
+    ):
+        from revit_records.geometry.surface import filled_region
+
+        faces = filled_region(cache)
+        if faces:
+            return dict(
+                kind="FilledRegion",
+                type_id=at(v, 121),
+                _faces=faces,
+                geometry_source="Annotation sketch coordinates",
+                annotation_local=True,
+            )
     if key in NAMES:
         kind, pos = NAMES[key]
         name = read_text(v, pos)
@@ -232,6 +347,23 @@ def extend(document, records, items):
         if r["kind"] == "AreaBoundary":
             boundaries.setdefault((r["scheme_id"], r["level"]), []).append(r)
     for row in items:
+        if row["kind"] == "SwitchSystem":
+            key = row["equipment_id"]
+            value = tagged(document.instances.get(key, b""), -1140110) if key else ""
+            if value is not None:
+                row["switch_id"] = value
+                row["name"] = "Switch System" + (" (" + value + ")" if value else "")
+                row["builtin_parameters"] = [
+                    dict(id=-1140110, name="Switch ID", value=value)
+                ]
+        if row["kind"] == "PointCloudInstance":
+            typ = index.get(row["type_id"], {})
+            if typ.get("kind") == "PointCloudType":
+                row.update(
+                    name=typ["name"],
+                    scale=typ["scale"],
+                    geometry_source="External point cloud - placement only",
+                )
         if row["kind"] == "StructuralConnectionHandler":
             v = records.get(row["type_id"], b"")
             if v[:2] == b"\x29\x10":
@@ -300,7 +432,7 @@ def area_surface(row, edges, v):
     )
 
 
-def rolled_beam(row, v):
+def rolled_beam(row, v, check_box=False):
     """Prismatic, uncut W sections only. Fine detail uses six chords per fillet."""
     from revit_records.geometry.mesh import extrude
 
@@ -319,7 +451,7 @@ def rolled_beam(row, v):
     axis = line(v, marks[-1])
     if (
         not axis
-        or row.get("bounds_3d_mm")
+        or (row.get("bounds_3d_mm") and not check_box)
         or [list(a) for a in row.get("basis_rows", [])]
         != [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
     ):
@@ -333,6 +465,18 @@ def rolled_beam(row, v):
         )
     ):
         return
+    if check_box:
+        expected = [
+            start[0],
+            start[1] - w,
+            start[2] - h,
+            end[0],
+            end[1] + w,
+            end[2] + h,
+        ]
+        a, b = row["bounds_3d_mm"]
+        if any(abs(u - v) > 0.01 for u, v in zip(expected, a + b)):
+            return
     fillet = [
         (
             web / 2 + r - r * math.cos(j * math.pi / 12),
@@ -344,12 +488,27 @@ def rolled_beam(row, v):
     right = [(y, -z) for y, z in reversed(quarter)] + quarter
     loop = right + [(-y, z) for y, z in reversed(right)]
     half = axis["length_mm"] / 2
-    faces = extrude([loop], -half, half)
+    left, right = -half, half
+    if check_box:
+        # Loose members can have an automatic end setback. Preserve their
+        # cached end planes when refining only the rolled profile radii.
+        from revit_records.geometry.mesh import family_mesh
+
+        pts = [pt for face in family_mesh(dict(row)) for pt in face]
+        if not pts:
+            return
+        xs = {round(pt[0] - row["origin_mm"][0], 4) for pt in pts}
+        if len(xs) != 2:
+            return
+        left, right = sorted(xs)
+        if left < -half - 0.01 or right > half + 0.01:
+            return
+    faces = extrude([loop], left, right)
     if faces:
         row.update(
             _faces=[[[[x, y, z] for y, z, x in f] for f in faces]],
             geometry_source="Rolled W profile and member axis",
-            cut_length_mm=2 * half,
+            cut_length_mm=right - left,
         )
 
 

@@ -1190,12 +1190,15 @@ def filled_region(v):
             other
             or key not in planes
             or planes[key][3]
-            or n
+            or n > 2048
+            or j + 96 + 32 * n > len(v)
             or frame not in (None, key)
         ):
             return []
         frame = key
-        points = [struct.unpack_from("<2d", v, j + d) for d in (32, 64)]
+        # The n tessellation points precede the two edge endpoints.
+        offsets = [32 + 32 * n] + [32 + 32 * i for i in range(n)] + [64 + 32 * n]
+        points = [struct.unpack_from("<2d", v, j + d) for d in offsets]
         if not all(abs(a) < 1e5 for pt in points for a in pt):
             return []
         paths.append(points)

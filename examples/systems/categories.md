@@ -17,7 +17,7 @@ The table records observed Revit API classes. Type entries and system records do
 | Electrical Analytical Transfer Switch | -2001023 | ElectricalAnalyticalNode |
 | Electrical Analytical Transformer | -2001077 | ElectricalAnalyticalNode |
 | Electrical Circuits | -2008037 | ElectricalSystem |
-| Filled region | -2000190 | – |
+| Filled region | -2000190 | FilledRegion |
 | HVAC Zones | -2008107 | Zone |
 | Imports in Families | -2000196 | CADLinkType, ImportInstance |
 | MEP Fabrication Containment | -2008212 | – |
@@ -27,7 +27,7 @@ The table records observed Revit API classes. Type entries and system records do
 | Masking Region | -2000194 | – |
 | Materials | -2000700 | Material |
 | Mechanical Equipment Sets | -2000985 | MechanicalEquipmentSetType |
-| Point Clouds | -2010001 | – |
+| Point Clouds | -2010001 | PointCloudInstance, PointCloudType |
 | Project Information | -2003101 | ProjectInfo |
 | RVT Links | -2001352 | RevitLinkInstance, RevitLinkType |
 | Raster Images | -2000560 | ImageInstance, ImageType |
@@ -38,7 +38,7 @@ The table records observed Revit API classes. Type entries and system records do
 | Structural Area Reinforcement | -2009003 | AreaReinforcement, AreaReinforcementType |
 | Structural Fabric Reinforcement | -2009016 | ElementType, FabricSheet, FabricSheetType, FabricWireType |
 | Structural Path Reinforcement | -2009009 | PathReinforcement, PathReinforcementType |
-| Switch System | -2008101 | – |
+| Switch System | -2008101 | MEPSystem |
 | Water Loops | -2001009 | MEPAnalyticalSystem |
 | Wires | -2008039 | Wire, WireType |
 | Zone Equipment | -2001010 | ZoneEquipment |

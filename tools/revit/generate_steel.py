@@ -32,7 +32,9 @@ def save(doc, name):
     log("saved " + name)
 
 
-alternate = os.environ.get("STEEL_VARIANT", "six") == "four"
+variant = os.environ.get("STEEL_VARIANT", "six")
+alternate = variant == "four"
+large = variant == "twelve"
 
 
 def steel(doc):
@@ -76,14 +78,18 @@ def steel(doc):
     y = V(0, 1, 0)
     handles = []
     ids = []
-    for z, t in ([(-12, 12), (0, 10)] if alternate else [(-16, 16), (0, 12)]):
+    for z, t in (
+        [(-18, 18), (0, 14)]
+        if large
+        else [(-12, 12), (0, 10)] if alternate else [(-16, 16), (0, 12)]
+    ):
         tx = FabricationTransaction(doc, False, "Splice plate")
         try:
             plate = Plate(
                 Plane(P(0, 0, z), V(0, 0, 1)),
                 P(0, 0, z),
-                420.0 if alternate else 500.0,
-                280.0 if alternate else 320.0,
+                620.0 if large else 420.0 if alternate else 500.0,
+                410.0 if large else 280.0 if alternate else 320.0,
             )
             plate.Thickness = float(t)
             plate.WriteToDb()
@@ -105,10 +111,10 @@ def steel(doc):
         parts = [DatabaseManager.Open(h) for h in handles]
         bolts = Pattern(P(0, 0, 0), x, y)
         bolts.WriteToDb()
-        bolts.Nx = 2 if alternate else 3
-        bolts.Ny = 2
-        bolts.Dx = 240 if alternate else 160
-        bolts.Dy = 150 if alternate else 180
+        bolts.Nx = 4 if large else 2 if alternate else 3
+        bolts.Ny = 3 if large else 2
+        bolts.Dx = 155 if large else 240 if alternate else 160
+        bolts.Dy = 135 if large else 150 if alternate else 180
         bolts.Connect(
             System.Array[FilerObject](parts), System.Enum.Parse(loc, "kOnSite")
         )
@@ -190,7 +196,7 @@ def assembly(ids):
         log("creating " + str(ids.Count))
         handler = S.StructuralConnectionHandler.Create(doc, ids, "Bolted plate splice")
         handler.get_Parameter(D.BuiltInParameter.ALL_MODEL_MARK).Set(
-            "SC-04" if alternate else "SC-06"
+            "SC-12" if large else "SC-04" if alternate else "SC-06"
         )
         log(handler.Id)
         if tx.Commit() != D.TransactionStatus.Committed:

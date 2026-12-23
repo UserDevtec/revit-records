@@ -124,7 +124,8 @@ def _decode(source, out, display_name=None):
                         rows = list(
                             struct.iter_unpack("<qiiiq qi", data[6 : 6 + 40 * count])
                         )
-                        index = {r[0]: r for r in rows}
+                        # The fifth field is the current element ID. Original IDs may repeat after a merge.
+                        index = {r[4]: r for r in rows}
                         check(len(index) == count, "duplicate ID")
                         table("elements", "id a b c id2 ref flags", rows)
                         layout.extend(data)
@@ -286,8 +287,10 @@ def _decode(source, out, display_name=None):
         import json
 
         from revit_records.decode.systems import extend
+        from revit_records.decode.fabrication import attach
 
         extend(document, project_records, items)
+        attach(out, items, document)
         details = project_info.decode(
             project, project_records, items, document.builtins
         )
