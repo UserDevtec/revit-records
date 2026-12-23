@@ -30,7 +30,8 @@ run(Path("input"+suffix), Path("report"), filename)
     }
     status("Preparing the 3D view…");
     const page = py.FS.readFile("report/webgl.html");
-    postMessage({page},[page.buffer]);
+    const details=py.FS.analyzePath("report/drafting.html").exists ? py.FS.readFile("report/drafting.html") : null;
+    postMessage({page,details},details?[page.buffer,details.buffer]:[page.buffer]);
   } catch(e) {
     console.error(e);
     postMessage({error:"Could not read the file. Check its version or try the desktop reader for larger models."});
