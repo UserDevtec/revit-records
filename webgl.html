@@ -57,12 +57,13 @@ if(info.family){
  }
  if(traces.size)$("scope").add(new Option("Reference traces","references"));
 }
+if([...rows.values()].some(r=>r.construction_operand))$("scope").add(new Option("Construction operands","operands"));
 const byIndex=[null],groups=new Map(),levels=new Map();
 for(let r of rows.values()){
  r.category=r.category||info.categories[r.category_id]||(r.category_id?"Category "+r.category_id:r.kind==="Record"?"Unclassified":r.kind);
  if(r.kind==="Level")levels.set(r.id,r.name||String(r.id));
  let mesh=scene.meshes[r.id];
- r._group=traces.has(r.id)?"references":mesh?(/Analytical/.test(r.category)?"analysis":["Rooms","Spaces"].includes(r.category)?"volumes":"physical"):r.bounds_3d_mm?"bounds":"records";
+ r._group=r.construction_operand?"operands":traces.has(r.id)?"references":mesh?(/Analytical/.test(r.category)?"analysis":["Rooms","Spaces"].includes(r.category)?"volumes":"physical"):r.bounds_3d_mm?"bounds":"records";
  r._i=byIndex.length;byIndex.push(r);r._search=[r.id,r.category,r.name,r.family,r.type_name,r.mark,r.kind,r.comments].join(" ").toLowerCase();
  groups.set(r._group,(groups.get(r._group)||0)+1);
 }

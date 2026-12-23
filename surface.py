@@ -5,7 +5,7 @@ from collections import defaultdict
 from mesh import extrude
 
 
-def frames(v):
+def frames(v, tapered=None):
     found = {}
     for m in re.finditer(rb"\x04\x00\x08\x00", v):
         j = m.start()
@@ -44,6 +44,14 @@ def frames(v):
                 cylinder = (*extra[:3], 0.0, 0.0)
             elif unit(extra[:3]) and 0 < extra[3] < 1000:
                 cylinder = extra
+        if (
+            tapered is not None
+            and cylinder is None
+            and offset + 104 <= len(v)
+            and v[offset + 100 : offset + 102] == bytes.fromhex("8b07")
+            and unit(extra[:3])
+        ):
+            tapered[key] = extra[:3]
         found[key] = (o, u, w, cylinder)
     return found
 
@@ -56,6 +64,13 @@ def project(frame, uv, cone=False):
     origin, u, w, cyl = frame
     x, y = uv
     if cyl:
+        if len(cyl) == 7:
+            radius = cyl[3] + y * cyl[4]
+            axial = cyl[5] + y * cyl[6]
+            return [
+                (o + radius * (a * math.cos(x) + b * math.sin(x)) + c * axial) * 304.8
+                for o, a, b, c in zip(origin, u, w, cyl)
+            ]
         if len(cyl) == 5:
             radius = cyl[3] + cyl[4] * math.cos(y)
             axial = cyl[4] * math.sin(y)
@@ -94,9 +109,9 @@ def rings(paths):
     return result
 
 
-def wall_frames(v):
+def wall_frames(v, tapered=None):
     """Wall endpoints may share a record with adjacent planar frames."""
-    p = frames(v)
+    p = frames(v, tapered)
     for m in re.finditer(rb"\x04\x00\x08\x00", v):
         j = m.start()
         pos = j + 8 + 2 * (v[j + 8 : j + 10] == b"\x7f\x05")
@@ -197,9 +212,16 @@ def repair_frames(v, planes, pattern):
 
 
 def surface_mesh(
-    v, wall=False, embedded=False, repair=False, mullion=False, plumbing=False
+    v,
+    wall=False,
+    embedded=False,
+    repair=False,
+    mullion=False,
+    plumbing=False,
+    recover_tapers=False,
 ):
-    planes = wall_frames(v) if wall else frames(v)
+    tapered = {} if recover_tapers and wall else None
+    planes = wall_frames(v, tapered) if wall else frames(v)
     if not planes:
         return []
     hidden_edges = defaultdict(int)
@@ -272,6 +294,10 @@ def surface_mesh(
                 ):
                     planes[first] = trial
                     break
+    if recover_tapers:
+        fit_bends(planes, seams)
+    if tapered:
+        fit_tapers(planes, seams, tapered)
     fitted = fit_rims(planes, seams) if plumbing else set()
     for a, b, points, j in seams:
         if any(
@@ -363,6 +389,35 @@ def component_mesh(planes, paths, modes):
     for key, edges in paths.items():
         frame = planes[key]
         faces = None
+        if frame[-1] and len(frame[-1]) == 7:
+            # Join the two sampled rails directly. Interpolating a trim
+            # in UV would bulge past a planar wrench flat.
+            rails = [
+                sorted(edge) for edge in edges if abs(edge[0][0] - edge[-1][0]) > 1e-7
+            ]
+            if len(rails) < 2:
+                return []
+            rail = max(rails, key=lambda r: r[-1][0] - r[0][0])
+            rails.remove(rail)
+            other = sorted(rails, key=lambda r: r[0][0])
+            if any(math.dist(a[-1], b[0]) > 1e-6 for a, b in zip(other, other[1:])):
+                return []
+            opposite = other[0] + [q for edge in other[1:] for q in edge[1:]]
+            if any(abs(rail[i][0] - opposite[i][0]) > 1e-6 for i in [0, -1]):
+                return []
+            a = b = 0
+            while a + 1 < len(rail) or b + 1 < len(opposite):
+                tri = [rail[a], opposite[b]]
+                if b + 1 == len(opposite) or (
+                    a + 1 < len(rail) and rail[a + 1][0] < opposite[b + 1][0]
+                ):
+                    a += 1
+                    tri.append(rail[a])
+                else:
+                    b += 1
+                    tri.append(opposite[b])
+                result.append([project(frame, point) for point in tri])
+            continue
         if frame[-1] and len(frame[-1]) == 5:
             loops = rings(edges)
             if len(loops) != 1:
@@ -551,3 +606,77 @@ def fit_rims(planes, seams):
             planes[key] = trial
             fitted.add(key)
     return fitted
+
+
+def fit_tapers(planes, seams, tapered):
+    # Meridian distance is affine in both radius and height. Project
+    # adjacent planar edges onto the local radial and axial directions.
+    samples = defaultdict(list)
+    for a, b, points, _ in seams:
+        for k, neighbor, j in ((a, b, 0), (b, a, 2)):
+            if k not in tapered or neighbor in tapered or planes[neighbor][-1]:
+                continue
+            o, u, w, _ = planes[k]
+            for q in points:
+                x, y = q[j : j + 2]
+                pt = project(planes[neighbor], q[2 - j : 4 - j])
+                delta = [val / 304.8 - origin for val, origin in zip(pt, o)]
+                r = sum(
+                    d * (ax * math.cos(x) + bx * math.sin(x))
+                    for d, ax, bx in zip(delta, u, w)
+                )
+                z = sum(d * c for d, c in zip(delta, tapered[k]))
+                samples[k].append((y, r, z, x, pt))
+    for k, row in samples.items():
+        if len(row) < 6:
+            continue
+        y, r, z, _, _ = min(row)
+        t, s, h, _, _ = max(row)
+        if t - y < 1e-6:
+            continue
+        dr, dz = (s - r) / (t - y), (h - z) / (t - y)
+        if not unit((dr, dz)):
+            continue
+        trial = (*planes[k][:3], (*tapered[k], r - y * dr, dr, z - y * dz, dz))
+        if all(math.dist(project(trial, (x, b)), pt) < 0.05 for b, _, _, x, pt in row):
+            planes[k] = trial
+
+
+def fit_bends(planes, seams):
+    # A bent round bar can terminate in two planar caps. Recover both
+    # radii from a complete sampled semicircle and verify its opposite end.
+    rims = defaultdict(list)
+    for a, b, points, _ in seams:
+        for k, neighbor, j in ((a, b, 0), (b, a, 2)):
+            o, u, w, c = planes[k]
+            if not c or len(c) != 5 or c[3] or planes[neighbor][-1] or len(points) < 5:
+                continue
+            if abs(abs(points[0][j + 1] - points[-1][j + 1]) - math.pi) > 1e-5:
+                continue
+            samples = []
+            for q in points:
+                x, y = q[j : j + 2]
+                pt = project(planes[neighbor], q[2 - j : 4 - j])
+                radial = sum(
+                    (val / 304.8 - origin) * (a1 * math.cos(x) + a2 * math.sin(x))
+                    for val, origin, a1, a2 in zip(pt, o, u, w)
+                )
+                samples.append((x, y, radial, pt))
+            rims[k].append(samples)
+    for k, rows in rims.items():
+        if len(rows) != 2:
+            continue
+        o, u, w, c = planes[k]
+        _, a, r, _ = rows[0][0]
+        _, b, s, _ = rows[0][-1]
+        if abs(math.cos(a) - math.cos(b)) < 1e-6:
+            continue
+        minor = (r - s) / (math.cos(a) - math.cos(b))
+        major = r - minor * math.cos(a)
+        trial = o, u, w, (*c[:3], major, minor)
+        if major > abs(minor) > 1e-6 and all(
+            math.dist(project(trial, (x, y)), pt) < 0.05
+            for row in rows
+            for x, y, _, pt in row
+        ):
+            planes[k] = trial

@@ -144,3 +144,11 @@ Extrusions can be intermediate operands. An owner reference 24 bytes after the e
 Formula roots include numeric literals (0C 0B), text literals (01 10) and the unary function opcode 13 for logical negation. Repeated numeric literal queues end in double and counted specification pairs. The reader checks the copies and retains raw values. Display precision may differ from Revit.
 
 Older RFA layouts with an unsupported table or no decoded records can still offer an embedded PartAtom catalog. The catalog view is labeled explicitly and does not reconstruct 3D geometry.
+
+## Tapered faces, combination operands and formula trees
+
+Some RFA frames carry an axis followed by a reference ending in 8B 07. For a straight taper, both radius and axial displacement are affine in meridian distance. Derive their slopes from the adjacent planar faces, check the unit tangent and validate each shared sample within 0.05 mm. Join the sampled boundaries directly to avoid interpolating past a flat edge. Bent round sections can also be fitted from opposing semicircular ends.
+
+In the observed BC 07 combination layout, three counted arrays of 64-bit IDs begin at offset 111. Members of the third list that also occur in the second can have separately exported meshes. Check the reciprocal reference and expose these under **Construction operands**. The C# comparison includes them even when the physical view hides them. This is a layout hypothesis and can include extra construction forms.
+
+Formula queues can start with parameter references (61 0C), grouping nodes (6A 0C) or unary negation (1A 11). The reader renders nested arithmetic, comparisons, logical operations, angles and selected functions. It checks repeated copies before emitting an expression. It does not evaluate formulas or solve constraints.

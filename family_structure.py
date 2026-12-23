@@ -57,6 +57,32 @@ def records(folder):
             yield int(r["id"]), cache[f][j : j + int(r["size"])]
 
 
+def after_constraints(data, pos, defs):
+    original = pos
+    for _ in range(256):
+        if pos + 8 > len(data):
+            break
+        if struct.unpack_from("<q", data, pos)[0] in defs:
+            return pos
+        count = struct.unpack_from("<I", data, pos)[0]
+        if not 2 <= count <= 64 or pos + 12 + 21 * count > len(data):
+            break
+        for j in range(count):
+            coeff, key, flags, mode = struct.unpack_from(
+                "<dqib", data, pos + 4 + 21 * j
+            )
+            if (
+                not math.isfinite(coeff)
+                or not 0 < abs(coeff) < 1e6
+                or key <= 0
+                or flags not in (-1, -2, 0)
+                or mode not in (0, 1)
+            ):
+                return original
+        pos += 12 + 21 * count
+    return original
+
+
 def formulas(data, params, defs):
     """Read breadth-first formula nodes when every type uses the same expression."""
     roots = []
@@ -66,6 +92,9 @@ def formulas(data, params, defs):
             continue
         tag = data[pos - 22 : pos - 16]
         if tag.hex() in (
+            "ffffffff610c",
+            "ffffffff6a0c",
+            "ffffffff1a11",
             "ffffffff7002",
             "ffffffff7708",
             "ffffffff0c0b",
@@ -82,16 +111,24 @@ def formulas(data, params, defs):
 
     def parse(pos):
         queue = [[tag] for _ in range(copies) for _, _, tag in roots]
-        for node in queue:
+        for node_index, node in enumerate(queue):
+            if node_index == copies * len(roots) and node[0].hex() == "610c":
+                # Some families serialize constraint rows between root
+                # descriptors and child references. A row is a count,
+                # 21-byte terms (coefficient, ID, flags), and a double.
+                pos = after_constraints(data, pos, defs)
             if len(queue) > 32768 or pos + 8 > len(data):
                 return
             tag = node[0].hex()
             if tag == "610c":
                 key = struct.unpack_from("<q", data, pos)[0]
                 pos += 8
-                if key not in defs:
+                if key == -1001306:
+                    node.append("Length")
+                elif key in defs:
+                    node.append(defs[key]["name"])
+                else:
                     return
-                node.append(defs[key]["name"])
             elif tag == "0110":
                 value = read_text(data, pos)
                 if value is None:
@@ -106,19 +143,50 @@ def formulas(data, params, defs):
                 pos += 12 + len(spec.encode("utf-16le"))
                 if spec.startswith("autodesk.spec.aec:length-"):
                     text = format(val * 304.8, ".12g") + " mm"
+                elif spec.startswith("autodesk.spec.aec:angle-"):
+                    text = format(math.degrees(val), ".12g") + "\u00b0"
                 elif spec.startswith("autodesk.spec.aec:number-"):
                     text = format(val, ".15g")
                 else:
                     return
                 node.append(text)
+            elif tag in ("6a0c", "1a11"):
+                if tag == "1a11":
+                    if data[pos : pos + 4] != bytes.fromhex("01000000"):
+                        return
+                    pos += 4
+                if data[pos : pos + 4] != b"\xff" * 4:
+                    return
+                node.extend(["()" if tag == "6a0c" else "-", [data[pos + 4 : pos + 6]]])
+                queue.append(node[-1])
+                pos += 6
             elif tag in ("7002", "7708"):
                 op = struct.unpack_from("<I", data, pos)[0]
                 pos += 4
                 if tag == "7002":
-                    name = {1: "+", 2: "-", 3: "*", 4: "/", 7: ">", 8: "<"}.get(op)
+                    name = {
+                        1: "+",
+                        2: "-",
+                        3: "*",
+                        4: "/",
+                        5: "^",
+                        6: "=",
+                        7: ">",
+                        8: "<",
+                    }.get(op)
                     count = 2
                 else:
-                    name = {10: "if", 11: "or", 13: "not"}.get(op)
+                    name = {
+                        1: "sin",
+                        2: "cos",
+                        3: "tan",
+                        9: "sqrt",
+                        19: "roundup",
+                        10: "if",
+                        11: "or",
+                        12: "and",
+                        13: "not",
+                    }.get(op)
                     count = struct.unpack_from("<I", data, pos)[0]
                     pos += 4
                 if not name or not 1 <= count <= 32:
@@ -138,9 +206,11 @@ def formulas(data, params, defs):
             if len(node) == 2:
                 continue
             children = [x[1] for x in node[2:]]
-            if node[0].hex() == "7002":
-                if any(x[0].hex() == "7002" for x in node[2:]):
-                    return
+            if node[0].hex() == "6a0c":
+                node[1] = "(" + children[0] + ")"
+            elif node[0].hex() == "1a11":
+                node[1] = "-" + children[0]
+            elif node[0].hex() == "7002":
                 node[1] = (" " + node[1] + " ").join(children)
             else:
                 node[1] = node[1] + "(" + ", ".join(children) + ")"
@@ -175,10 +245,28 @@ def formulas(data, params, defs):
                 params[key]["formula"] = value
         return
     # Match the leading operator and the first child descriptor.
-    skip = 4 if roots[0][2].hex() == "7002" else 8
-    for hit in re.compile(rb"\xff{4}(?:\x61\x0c|\x0c\x0b|\x70\x02|\x77\x08)").finditer(
-        data, max(0, len(data) - 200000)
-    ):
+    skip = 0
+    for _, _, tag in roots:
+        kind = tag.hex()
+        if kind == "610c":
+            skip += 8
+        elif kind == "0c0b":
+            skip += 72
+        else:
+            skip += {"7708": 8, "7002": 4, "1a11": 4, "6a0c": 0}.get(kind, 0)
+            break
+    pattern = re.compile(
+        rb"\xff{4}(?:\x61\x0c|\x0c\x0b|\x70\x02|\x77\x08|\x6a\x0c|\x1a\x11)"
+    )
+    attempt = 0
+    for hit in pattern.finditer(data, roots[-1][0] + 8):
+        if kind in ("7002", "7708", "1a11"):
+            n = 8 if kind == "7708" else 4
+            if not 1 <= struct.unpack_from("<I", data, hit.start() - n)[0] <= 64:
+                continue
+        attempt += 1
+        if attempt > 128:
+            break
         if hit.start() < skip:
             continue
         values = parse(hit.start() - skip)

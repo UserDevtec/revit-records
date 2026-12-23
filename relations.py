@@ -93,6 +93,22 @@ def reference(v, valid, begin, end):
     return hits[0] if len(hits) == 1 else (None, None)
 
 
+def independent_operands(v):
+    """Third list in a family combination identifies separately drawn cutters."""
+    offset = 111
+    groups = []
+    for _ in range(3):
+        if offset + 4 > len(v):
+            return set()
+        count = struct.unpack_from("<I", v, offset)[0]
+        offset += 4
+        if count > 4096 or offset + 8 * count > len(v):
+            return set()
+        groups.append(set(struct.unpack_from(f"<{count}q", v, offset)))
+        offset += 8 * count
+    return groups[2] if groups[2] <= groups[1] else set()
+
+
 class Document:
     def __init__(self):
         self.items = {}
@@ -408,12 +424,14 @@ class Document:
         # Construction forms belong to a definition or a combined result.
         # Keep their records but avoid drawing a second, uncut solid.
         excluded = set()
+        cutters = set()
         if family_document:
             combinations = {
                 k: v
                 for k, v in self.form_records.items()
                 if self.record_tags[k] == "bc07" and k in self.cached
             }
+            separate = {k: independent_operands(v) for k, v in combinations.items()}
             for k, v in self.form_records.items():
                 if self.record_tags[k] != "9006":
                     continue
@@ -428,6 +446,11 @@ class Document:
                     == "de05"
                 ):
                     excluded.add(k)
+                elif any(
+                    k in separate[parent] and struct.pack("<q", parent) in v
+                    for parent in combinations
+                ):
+                    cutters.add(k)
                 elif any(
                     key in other and struct.pack("<q", parent) in v
                     for parent, other in combinations.items()
@@ -456,7 +479,7 @@ class Document:
             if ident in self.items and not native:
                 continue
             groups = surface_mesh(cache, wall=True) or surface_mesh(
-                cache, wall=True, repair=True
+                cache, wall=True, repair=True, recover_tapers=native
             )
             faces = [face for group in groups for face in group]
             if faces and all(
@@ -472,6 +495,8 @@ class Document:
                     ),
                     _faces=faces,
                 )
+                if ident in cutters:
+                    item["construction_operand"] = True
                 if native and cat in self.names:
                     item["category"] = self.names[cat]
         for ident, obj in self.items.items():
