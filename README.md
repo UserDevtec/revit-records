@@ -10,6 +10,16 @@ Read selected geometry and parameters from trusted Revit 2026 RVT and RFA files 
 
 ![Curved wall, rectangular wall opening, slab voids and a rotated nested family](examples/advanced/preview.png)
 
+## Local WebGL viewer
+
+[Download one of 15 standalone WebGL examples](examples/webgl/README.md), or install the dependencies below and run `python explorer.py --web`. On Windows, `./package.ps1` also builds a ZIP. Extract it and double-click `Start-WebGL.cmd`.
+
+Drop a trusted Revit 2026 project or family onto the page. A temporary Python service on this computer reads files up to 2 GiB. Large files may require substantially more memory and temporary disk space. Choose **Save 3D page** to keep an offline HTML copy containing model data. Use **Open file** to return to the start screen and **Stop viewer** to remove temporary reports. The service also closes after an hour without requests.
+
+Filter by category and level, cut the model by height, or select an element to inspect its decoded values and family links. Room volumes and analytical geometry have separate filters. **Bounds only** draws boxes. **Records without geometry** includes metadata for types, views and other elements. Some categories still have only numeric IDs.
+
+The reader is experimental. It does not yet reproduce every mesh, built-in parameter, family constraint or Revit view. The C# reference is used for testing only.
+
 ## Try it in a minute
 
 1. Download the [combined example HTML](examples/advanced/combined2/index.html) with the GitHub download button. Open it locally in a browser.

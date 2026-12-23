@@ -5,7 +5,7 @@ import json
 from mesh import export
 
 
-def report(out, items, counts):
+def report(out, items, counts, source_name="Local model"):
     meshes = export(out, items)
     for r in items:
         r.pop("_faces", None)
@@ -25,4 +25,7 @@ def report(out, items, counts):
     data = json.dumps(
         dict(**model, meshes=meshes), separators=(",", ":"), allow_nan=False
     ).replace("<", "\\u003c")
+    from webgl import render
+
+    render(out, source_name, data)
     (out / "index.html").write_text(page.replace("__MODEL__", data), encoding="utf-8")

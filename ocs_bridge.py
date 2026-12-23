@@ -103,7 +103,7 @@ def geometry(folder):
             offset = count + 1
             verts = []
             faces = []
-            if cat == "Analytical Surfaces":
+            if cat in ("Analytical Surfaces", "Analytical Spaces", "Rooms", "Spaces"):
                 continue
             layer = "RVT_" + re.sub("[^A-Za-z0-9_-]", "_", cat)
             color = {

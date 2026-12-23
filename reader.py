@@ -20,7 +20,7 @@ def inflate(data):
     return result, len(data) - len(d.unused_data)
 
 
-def run(source, out):
+def run(source, out, display_name=None):
     out.mkdir(exist_ok=False, parents=True)
 
     def table(name, fields, rows):
@@ -342,9 +342,10 @@ def run(source, out):
             table_ids=len(index),
             matched_ids=len(found.intersection(index)),
         ),
+        source_name=display_name or source.name,
     )
     print(
-        f"{len(found.intersection(index))}/{len(index)} table IDs matched. {len(items)} candidates. Open {out/'index.html'}"
+        f"{len(found.intersection(index))}/{len(index)} table IDs matched. {len(items)} candidates. Open {out/'webgl.html'}"
     )
 
 

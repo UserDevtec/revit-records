@@ -16,11 +16,15 @@ def decode(source):
         n += 1
         folder = source.with_name(source.name + ".report-" + str(n))
     run(source, folder)
-    return folder / "index.html"
+    return folder / "webgl.html"
 
 
 if __name__ == "__main__":
-    if len(sys.argv) == 4 and sys.argv[1] == "--cad":
+    if sys.argv[1:] == ["--web"]:
+        from webapp import serve
+
+        serve()
+    elif len(sys.argv) == 4 and sys.argv[1] == "--cad":
         from ocs_bridge import export_dwg
 
         export_dwg(Path(sys.argv[2]), Path(sys.argv[3]))

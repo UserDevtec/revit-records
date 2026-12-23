@@ -14,6 +14,23 @@ from parameters import (
 from surface import surface_mesh
 
 CATEGORIES = {
+    -2000181: "Wall Sweeps",
+    -2001392: "Slab Edges",
+    -2000160: "Rooms",
+    -2003600: "Spaces",
+    -2008185: "Analytical Spaces",
+    -2000269: "Parts",
+    -2000947: "Handrails",
+    -2000946: "Top Rails",
+    -2001260: "Site",
+    -2002000: "Detail Items",
+    -2001370: "Entourage",
+    -2000575: "Legend Components",
+    -2000180: "Ramps",
+    -2000107: "Guide Grid",
+    -2001043: "Food Service Equipment",
+    -2000530: "Reference Planes",
+    -2000083: "Reference Lines",
     -2000014: "Windows",
     -2000023: "Doors",
     -2000120: "Stairs",
@@ -84,6 +101,7 @@ class Document:
         self.symbol_rows = {}
         self.headers = {}
         self.cached = {}
+        self.record_tags = {}
         self.symbols = {}
         self.instances = {}
         self.families = {}
@@ -111,6 +129,7 @@ class Document:
             self.cached[ident] = v
         if kind != 102:
             return
+        self.record_tags[ident] = tag
         if tag == "1507" and self.headers.get(ident, {}).get("category_id") == -2000011:
             self.items[ident] = dict(id=ident, partition=part, kind="WallByFace")
             return
@@ -335,6 +354,48 @@ class Document:
         from stair_profiles import resolve_profiles
 
         resolve_profiles(self.stair_records, self.items, self.headers)
+        # Native host and spatial caches already use project coordinates.
+        # Check both category and record class to avoid drawing symbol definitions.
+        hosts = {
+            "a811": (-2000181, "WallSweep"),
+            "8310": (-2001392, "SlabEdge"),
+            "da0f": (-2000123, "StairSupport"),
+            "2306": (-2008185, "AnalyticalSpace"),
+            "8b04": (-2000269, "Part"),
+            "eb02": (-2000038, "Ceiling"),
+            "0c0d": (-2000035, "FootPrintRoof"),
+        }
+        for ident, cache in self.cached.items():
+            tag = self.record_tags.get(ident)
+            meta = self.headers.get(ident, {})
+            cat = meta.get("category_id")
+            box = meta.get("bounds_3d_mm")
+            if not box:
+                continue
+            if tag == "c80e" and cat in (-2000160, -2003600):
+                kind = "Room" if cat == -2000160 else "Space"
+            elif tag in hosts and hosts[tag][0] == cat:
+                kind = hosts[tag][1]
+            else:
+                continue
+            if ident in self.items:
+                continue
+            groups = surface_mesh(cache, wall=True) or surface_mesh(
+                cache, wall=True, repair=True
+            )
+            faces = [face for group in groups for face in group]
+            if faces and all(
+                lo - 0.1 <= x <= hi + 0.1
+                for f in faces
+                for p in f
+                for x, lo, hi in zip(p, *box)
+            ):
+                self.items[ident] = dict(
+                    id=ident,
+                    kind=kind,
+                    geometry_source="linked project faces",
+                    _faces=faces,
+                )
         for ident, obj in self.items.items():
             obj.update(self.headers.get(ident, {}))
             if obj.get("category_id") in CATEGORIES:

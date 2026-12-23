@@ -84,3 +84,22 @@ The offline RFA report includes family_structure.json. The HTML embeds these rec
 * The owning af07 record contains typed parameter arrays. Resolve each key against the corresponding family definition. Template types whose names contain only spaces can be absent from PartAtom.
 * In the tested 9006 and c507 layouts, a family parameter ID and a target parameter ID are adjacent. The containing element is the owner. The association reader checks both IDs and a trailing marker. Validate unfamiliar families before relying on the result.
 * Formula roots use the 7002 and 7708 tags. Repeated breadth-first node sequences encode operators, functions, parameter references and typed literals. The decoder requires a consistent expression across the active and named types. It supports a subset of arithmetic, comparisons, if and or. Unknown expressions may be flagged without a decoded formula. Values in the Revit UI can be rounded relative to internal length literals. The reader does not evaluate arbitrary expressions or rebuild a live constraint solver.
+
+## Project surface caches and reference traces
+
+For the tested Revit 2026 project, join the class prefix from group 0 kind 102 to the category and bounding box in kind 101 by element ID. The following pairs identify candidates for the project-coordinate surface decoder.
+
+| Prefix | Category ID | Candidate |
+|---|---:|---|
+| a811 | -2000181 | Wall sweep |
+| 8310 | -2001392 | Slab edge |
+| da0f | -2000123 | Stair support |
+| 2306 | -2008185 | Analytical space |
+| 8b04 | -2000269 | Part |
+| eb02 | -2000038 | Ceiling |
+| 0c0d | -2000035 | Footprint roof |
+| c80e | -2000160 or -2003600 | Room or space |
+
+Preserve existing geometry when present. Reject a cache if any recovered vertex falls outside the recorded box by more than 0.1 mm. This containment check can still admit partial surfaces. Comparing all six extrema and total triangle area against the C# export provides additional checks, but does not establish identical topology.
+
+In RFA reports, the WebGL reference layer draws the segment joining each decoded pair of endpoints. Plane traces indicate position and direction only. They are excluded from physical geometry counts.
