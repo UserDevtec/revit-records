@@ -76,3 +76,41 @@ def faces(loop, holes=()):
             return faces(loop)
         rings.append([(p[u], p[w]) for p in hole])
     return [[lift(x, y) for x, y, z in face] for face in extrude(rings, 0, 0)]
+
+
+def structural(v, category):
+    """Straight structural members and closed straight-edge analytical boundaries."""
+    from revit_records.geometry.primitives import line
+    import re
+
+    kind = {
+        ("3101", -2009662): "AnalyticalMember",
+        ("0901", -2009664): "AnalyticalPanel",
+        ("5b01", -2009665): "AnalyticalOpening",
+    }.get((v[:2].hex(), category))
+    if not kind:
+        return
+    positions = [m.start() for m in re.finditer(rb"\x04\x02\x08\x01", v)]
+    if not positions or len(positions) > 1200 or positions[-1] + 68 > len(v):
+        return
+    edges = [line(v, j) for j in positions]
+    if not all(edges):
+        return
+    if kind == "AnalyticalMember":
+        if len(edges) == 1:
+            return dict(kind=kind, **edges[0])
+        return
+    if len(edges) < 3 or any(
+        math.dist(a["end_mm"], b["start_mm"]) > 0.01
+        for a, b in zip(edges, edges[1:] + edges[:1])
+    ):
+        return
+    obj = dict(kind=kind, boundary_mm=[e["start_mm"] for e in edges])
+    if kind == "AnalyticalPanel":
+        if len(v) < 261:
+            return
+        n = struct.unpack_from("<I", v, 257)[0]
+        if n > 1000 or 261 + 8 * n > len(v):
+            return
+        obj["opening_ids"] = list(struct.unpack_from(f"<{n}q", v, 261))
+    return obj

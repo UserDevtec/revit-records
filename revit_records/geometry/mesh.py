@@ -257,7 +257,9 @@ def make(r, cuts):
         from revit_records.geometry.flights import stair_mesh
 
         return stair_mesh(r)
-    if kind in ("EnergyAnalysisSurface", "EnergyAnalysisOpening"):
+    if kind == "AnalyticalOpening":
+        return list(pairs(r["boundary_mm"]))
+    if kind in ("EnergyAnalysisSurface", "EnergyAnalysisOpening", "AnalyticalPanel"):
         from revit_records.geometry.analytical import faces
 
         return faces(r["boundary_mm"], r.get("opening_boundaries_mm", ()))
@@ -275,7 +277,7 @@ def make(r, cuts):
         return family_mesh(r)
     if kind in ("Pipe", "Duct", "CableTray", "Conduit") and r["length_mm"] > 0:
         return run_mesh(r)
-    if kind in ("Grid", "ModelLine"):
+    if kind in ("Grid", "ModelLine", "AnalyticalMember"):
         return [[r["start_mm"], r["end_mm"]]]
     return []
 

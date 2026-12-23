@@ -35,10 +35,13 @@ summary{cursor:pointer;font-weight:600;margin:7px 0}#list{max-height:34vh;overfl
 #projectBody td{max-width:290px;overflow-wrap:anywhere}
 #projectHint{padding:10px 22px;display:block;background:#f1f6f7}
 @media(max-width:710px){header{gap:8px;padding:10px}#projectBar{flex-wrap:wrap}#projectBody{max-height:45dvh}#projectTabs{padding:6px}#projectTabs button{padding:5px}}
+#atlas:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:12px}
+#atlas button{padding:7px 4px;font-size:12px}
+#atlas button[aria-pressed=true]{color:white;background:#12675f;border-color:#12675f}
 </style>
 <header><b>REVIT RECORDS</b><strong id="title"></strong><span id="status">Loading model…</span><button hidden id="projectOpen">Project information</button><a href="index.html" id="classic">Classic view</a></header>
 <dialog id="projectDialog" aria-labelledby="projectTitle"><div id="projectBar"><h2 id="projectTitle">Project information</h2><button id="projectSave">Export JSON</button><button id="projectClose" aria-label="Close project information">Close</button></div><div id="projectTabs"></div><div id="projectBody"></div><small id="projectHint">Read locally from the RVT. Saved reports can contain project addresses and coordinates.</small></dialog>
-<main><aside><h2>Model browser</h2><input id="query" type="search" placeholder="ID, family, type or mark" aria-label="Search model">
+<main><aside><h2>Model browser</h2><div id="atlas" hidden></div><input id="query" type="search" placeholder="ID, family, type or mark" aria-label="Search model">
 <div id="graphicsPanel" hidden><label for="graphicsView">View graphics</label><select id="graphicsView"><option value="">All model geometry</option></select><small id="graphicsHint"></small></div>
 <select id="level" aria-label="Level"><option value="">All levels</option></select>
 <select id="scope" aria-label="Record scope"><option value="physical">Physical geometry</option><option value="volumes">Rooms and spaces</option><option value="analysis">Analytical geometry</option><option value="all">All geometry</option><option value="bounds">Bounds only</option><option value="records">Records without geometry</option></select>
@@ -56,13 +59,14 @@ $("title").textContent=info.name;document.title=info.name+" · Revit Records";
 const fmt=n=>n.toLocaleString("en-US"),el=(tag,text,parent)=>{const a=document.createElement(tag);a.textContent=text;parent.append(a);return a},
 button=(label,parent,fn)=>{const a=el("button",label,parent);a.onclick=fn;return a};
 const rgb={Walls:"#bac9d0",Doors:"#d57c43",Windows:"#5aa7c7",Floors:"#76a89d",Roofs:"#a26f5f",Rooms:"#dbac65","Stair Runs":"#987bb5","Stair Landings":"#7859a2","Curtain Wall Mullions":"#546574","Curtain Panels":"#7bbac6","Generic Models":"#759bb1"};
+
 function color(cat){let hash=0;for(let ch of cat)hash=(hash*31+ch.charCodeAt(0))>>>0;return rgb[cat]||["#99b6be","#738b95","#b7aa91","#8da48b","#9a94be","#c88975","#76aba5"][hash%7]}
 const rows=new Map(scene.candidates.map(r=>[r.id,r]));
 for(let [id,category_id,tag,box] of info.inventory){
  let r=rows.get(id);if(!r){r={id,category_id,kind:"Record"};rows.set(id,r)}
  if(tag)r.record_tag=tag;if(box&&!r.bounds_3d_mm)r.bounds_3d_mm=box;
 }
-if(location.protocol==="http:"){
+if(!info.atlas&&location.protocol==="http:"){
  let a=el("a","Open file",$("classic").parentNode);a.href="../";
  let save=el("a","Save 3D page",a.parentNode);save.href="webgl.html";save.download=info.name+".html";
 }else if(!location.pathname.endsWith("/webgl.html"))$("classic").hidden=true;
@@ -78,6 +82,41 @@ if(info.family){
  if(traces.size)$("scope").add(new Option("Reference traces","references"));
 }
 if([...rows.values()].some(r=>r.construction_operand))$("scope").add(new Option("Construction operands","operands"));
+const atlas=info.atlas||(info.name==="Atlas.rvt"&&[...rows.values()].some(r=>r.mark==="F14 - folded slab"));
+if(atlas)Object.assign(rgb,{Walls:"#e7995b",Floors:"#45a59d","Analytical Panels":"#558cb6","Shaft Openings":"#ca552e"});
+let atlasTest=null;
+function setupAtlas(){
+ // The two comparison grids occupy the east half of the generated project.
+ const frame=r=>r.kind==="FamilyInstance"&&r.origin_mm?.[0]>=45000;
+ const native=r=>r.kind!=="DirectShape"&&!frame(r);
+ const wall=r=>/^W[0-9]/.test(r.mark)||r.kind==="FamilyInstance"&&r.origin_mm?.[1]>=5900&&r.origin_mm?.[1]<=6200;
+ const floor=r=>r.kind==="Floor";
+ const presets={
+  "Walls + floors":r=>wall(r)||floor(r),"Full model":()=>true,
+  "Walls":wall,"Floors":floor,
+  "Profiles":r=>/^W(0[789]|10|1[3456]) /.test(r.mark),"Openings":r=>/^W0[1234] /.test(r.mark),
+  "Services":r=>/^(Flex|Pipe|Duct|CableTray|Conduit)/.test(r.kind),"Stairs":r=>/^(Stairs|Railing)/.test(r.kind),
+  "Families":frame,"DirectShape":r=>r.kind==="DirectShape",
+  "Analysis":r=>/^Analytical(Member|Panel|Opening)$/.test(r.kind),
+  "Shaft":r=>r.kind==="ShaftOpening"||/^F(19|20) /.test(r.mark),
+  "Native set":native,"Equipment":r=>native(r)&&r.kind==="FamilyInstance"&&r.origin_mm?.[1]===26800
+ };
+ const panel=$("atlas");panel.hidden=false;
+ for(const [name,test] of Object.entries(presets)){
+  const b=button(name,panel,()=>{
+   for(const a of panel.children)a.setAttribute("aria-pressed",String(a===b));
+   atlasTest=test;$("scope").value="all";$("query").value="";$("level").value="";$("clip").value=100;
+   az=name==="Shaft" ? -.62 : -.32;
+   tilt=name==="Floors" ? .99 : name==="Walls + floors" ? .81 : .55;
+   viewPicker.value="";applyView()
+  })
+ }
+ $("scope").onchange=()=>{
+  atlasTest=null;for(const a of panel.children)a.setAttribute("aria-pressed","false");
+  refresh()
+ };
+ panel.firstChild.click()
+}
 const byIndex=[null],groups=new Map(),levels=new Map();
 for(let r of rows.values()){
  r.category=r.category||info.categories[r.category_id]||(r.category_id?"Category "+r.category_id:r.kind==="Record"?"Unclassified":r.kind);
@@ -422,9 +461,11 @@ function select(r){
  }
  let acts=el("div","",d);acts.className="actions";
  if(r._box){button("Focus",acts,()=>fit([r]));button("Isolate",acts,()=>{isolate=r;filter();select(r)})}
- if(isolate)button("Show all",acts,()=>{isolate=null;filter()});
- for(let [key,id] of [["Parent",r.parent],["Host",r.host],["Level",r.level],...(r.children||[]).map(i=>["Child",i])]){
-  if(rows.has(id))button(key+" "+id,acts,()=>{let x=rows.get(id);select(x);if(x._box&&!isolate)fit([x])})
+ if(isolate)button(atlas?"Back to group":"Show all",acts,()=>{isolate=null;filter()});
+ for(let [key,id] of [["Parent",r.parent],["Host",r.host],["Level",r.level],...(r.children||[]).map(i=>["Child",i]),
+  ...(r.shaft_ids||[]).map(i=>["Shaft",i]),...(r.cut_floor_ids||[]).map(i=>["Cut floor",i]),
+  ...(r.opening_ids||[]).map(i=>["Opening",i])]){
+  if(rows.has(id))button(key+" "+id,acts,()=>{let x=rows.get(id);select(x);if(atlas&&isolate&&x._box){isolate=x;filter();select(x)}else if(x._box&&!isolate)fit([x])})
  }
  for(let [key,title] of [["builtin_parameters","Built-in parameters"],["instance_parameters","Instance parameters"],["type_parameters","Type parameters"]]){
   if(r[key]?.length){let h=section(d,title+" · "+r[key].length);h.open=key==="instance_parameters";properties(h,r[key].map(p=>[p.name,p.value_mm!=null?p.value_mm+" mm":p.value]))}
@@ -435,7 +476,7 @@ function select(r){
 function list(){
  const node=$("list");node.replaceChildren();let j=0;
  function more(){let stop=Math.min(j+120,visible.length);
- for(;j<stop;j++){const r=visible[j],b=button("",node,()=>select(r));b.className="row";el("span",r.mark||r.name||r.type_name||r.category,b);el("small","#"+r.id,b)}
+ for(;j<stop;j++){const r=visible[j],b=button("",node,()=>{if(atlas&&r._box){isolate=r;filter()}select(r)});b.className="row";el("span",(atlas&&/^(Tile|Study) /.test(r.mark)?r.category+" · ":"")+(r.mark||r.name||r.type_name||r.category),b);el("small","#"+r.id,b)}
  if(j<visible.length){let b=button("Load more",node,()=>{b.remove();more()})}}
  more()
 }
@@ -445,6 +486,7 @@ function filter(){
  for(let r of rows.values()){
   if(r._hidden||isolate&&r!==isolate)continue;
   if(!isolate){
+   if(atlasTest&&!atlasTest(r))continue;
    if(scope==="records"?!["bounds","records"].includes(r._group):scope==="all"?!scene.meshes[r.id]:scope!==r._group)continue;
    if(level&&String(r.level)!==level)continue;
    if(q&&!r._search.includes(q))continue
@@ -460,11 +502,11 @@ function filter(){
 function refresh(){isolate=null;cat="";filter()}
 $("scope").onchange=$("level").onchange=$("all").onclick=refresh;
 let timer;$("query").oninput=()=>{clearTimeout(timer);timer=setTimeout(refresh,160)};
-$("reset").onclick=()=>{$("query").value="";$("scope").value=initial;$("level").value="";$("clip").value=100;az=-.63;tilt=.52;viewPicker.value="";applyView()};
+$("reset").onclick=()=>{if(atlas)return $("atlas").firstChild.click();$("query").value="";$("scope").value=initial;$("level").value="";$("clip").value=100;az=-.63;tilt=.52;viewPicker.value="";applyView()};
 $("clip").oninput=paint;
 $("light").onchange=updateGeometry;
 for(let [id,a,b] of [["iso",-.63,.52],["top",0,Math.PI/2],["front",0,0]])$(id).onclick=()=>{az=a;tilt=b;fit()};
-$("fit").onclick=()=>fit();
+$("fit").onclick=()=>{if(atlas&&isolate){isolate=null;filter()}else fit()};
 let drag;
 cv.oncontextmenu=e=>e.preventDefault();
 cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,a:az,t:tilt,p:pan,pan:e.shiftKey||e.button!==0,moved:false}};
@@ -480,6 +522,6 @@ cv.onwheel=e=>{e.preventDefault();let next=Math.max(.02,Math.min(500,zoom*Math.e
 new ResizeObserver(()=>{let d=Math.min(2,devicePixelRatio);cv.width=Math.max(1,Math.round(cv.clientWidth*d));cv.height=Math.max(1,Math.round(cv.clientHeight*d));paint()}).observe(cv);
 const initial=groups.get("physical")?"physical":Object.keys(scene.meshes).length?"all":groups.get("bounds")?"bounds":"records";
 $("scope").value=initial;
-if(info.initialView){viewPicker.value=String(info.initialView);applyView()}else filter();
+if(atlas)setupAtlas();else if(info.initialView){viewPicker.value=String(info.initialView);applyView()}else filter();
 $("status").textContent="WebGL 2 · Local file";
 </script></html>

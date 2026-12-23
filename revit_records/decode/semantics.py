@@ -2,7 +2,15 @@
 
 import math
 import struct
-from revit_records.geometry.primitives import mm, xyz, line, markers, profiles, transform, wall_path
+from revit_records.geometry.primitives import (
+    mm,
+    xyz,
+    line,
+    markers,
+    profiles,
+    transform,
+    wall_path,
+)
 
 
 def metadata(v):
@@ -60,6 +68,13 @@ def interpret(v, ident=None):
     def read(fmt, pos):
         return struct.unpack_from("<" + fmt, v, pos)[0]
 
+    if tag == "ee04":
+        # DirectShape records carry their display name after the geometry descriptor.
+        pos = v.find(bytes.fromhex("ffffffff0505030000009e08"))
+        if pos >= 0:
+            name = read_text(v, pos + 20)
+            if name is not None and (not name or name.isprintable()):
+                return dict(kind="DirectShape", name=name, **typed_text(v, 0))
     if tag == "e709" and len(v) >= 704 and v[42:48] == bytes.fromhex("fd0201000000"):
         name = read_text(v, 115)
         if name and name.isprintable() and abs(read("d", -56)) < 100000:

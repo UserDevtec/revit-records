@@ -14,7 +14,116 @@ from revit_records.decode.parameters import (
 from revit_records.geometry.surface import surface_mesh, indexed_mesh
 
 CATEGORIES = {
+    # Standard category labels from the Revit 2026 project category table.
+    -2010001: "Point Clouds",
+    -2009060: "Structural Rebar Couplers",
+    -2009030: "Structural Connections",
+    -2009017: "Structural Fabric Areas",
+    -2009016: "Structural Fabric Reinforcement",
+    -2009013: "Rebar Shape",
+    -2009009: "Structural Path Reinforcement",
+    -2009003: "Structural Area Reinforcement",
+    -2009000: "Structural Rebar",
+    -2008234: "Plumbing Equipment",
+    -2008232: "Mechanical Control Devices",
+    -2008231: "MEP Ancillary Framing",
+    -2008228: "MEP Fabrication Ductwork Stiffeners",
+    -2008212: "MEP Fabrication Containment",
+    -2008208: "MEP Fabrication Pipework",
+    -2008203: "MEP Fabrication Hangers",
+    -2008193: "MEP Fabrication Ductwork",
+    -2008163: "Pipe Segments",
+    -2008161: "Pipe Placeholders",
+    -2008160: "Duct Placeholders",
+    -2008150: "Cable Tray Runs",
+    -2008149: "Conduit Runs",
+    -2008128: "Conduit Fittings",
+    -2008126: "Cable Tray Fittings",
+    -2008125: "Routing Preferences",
+    -2008124: "Duct Linings",
+    -2008123: "Duct Insulations",
+    -2008122: "Pipe Insulations",
+    -2008107: "HVAC Zones",
+    -2008101: "Switch System",
+    -2008099: "Sprinklers",
+    -2008087: "Lighting Devices",
+    -2008085: "Fire Alarm Devices",
+    -2008083: "Data Devices",
+    -2008081: "Communication Devices",
+    -2008079: "Security Devices",
+    -2008077: "Nurse Call Devices",
+    -2008075: "Telephone Devices",
+    -2008055: "Pipe Accessories",
+    -2008050: "Flex Pipes",
+    -2008049: "Pipe Fittings",
+    -2008043: "Piping Systems",
+    -2008039: "Wires",
+    -2008037: "Electrical Circuits",
+    -2008020: "Flex Ducts",
+    -2008016: "Duct Accessories",
+    -2008015: "Duct Systems",
+    -2008013: "Air Terminals",
+    -2008010: "Duct Fittings",
+    -2006274: "Structural Tendons",
+    -2006271: "Expansion Joints",
+    -2006261: "Vibration Management",
+    -2006241: "Bridge Framing",
+    -2006138: "Bearings",
+    -2006135: "Bridge Decks",
+    -2006133: "Bridge Cables",
+    -2006131: "Piers",
+    -2006130: "Abutments",
+    -2003200: "Areas",
+    -2003101: "Project Information",
+    -2003100: "Sheets",
+    -2001354: "Structural Stiffeners",
+    -2001352: "RVT Links",
+    -2001340: "Topography",
+    -2001336: "Structural Trusses",
+    -2001330: "Structural Columns",
+    -2001327: "Structural Beam Systems",
+    -2001320: "Structural Framing",
+    -2001300: "Structural Foundations",
+    -2001220: "Roads",
+    -2001180: "Parking",
+    -2001112: "Sheet Collections",
+    -2001107: "Data Exchanges",
+    -2001100: "Furniture Systems",
+    -2001098: "Electrical Analytical Load Set",
+    -2001079: "Toposolid",
+    -2001077: "Electrical Analytical Transformer",
+    -2001060: "Electrical Fixtures",
+    -2001058: "Signage",
+    -2001055: "Audio Visual Devices",
+    -2001052: "Vertical Circulation",
+    -2001049: "Fire Protection",
+    -2001046: "Medical Equipment",
+    -2001039: "Temporary Structures",
+    -2001036: "Hardscape",
+    -2001026: "Electrical Analytical Power Source",
+    -2001023: "Electrical Analytical Transfer Switch",
+    -2001021: "Electrical Analytical Bus",
+    -2001012: "Alignments",
+    -2001010: "Zone Equipment",
+    -2001009: "Water Loops",
+    -2001008: "Air Systems",
+    -2000996: "Shaft Openings",
+    -2000985: "Mechanical Equipment Sets",
+    -2000982: "Coordination Model",
+    -2000700: "Materials",
+    -2000560: "Raster Images",
+    -2000340: "Curtain Systems",
+    -2000304: "Analysis Display Style",
+    -2000303: "Analysis Results",
+    -2000196: "Imports in Families",
+    -2000194: "Masking Region",
+    -2000190: "Filled region",
+    -2000173: "Curtain Grids",
+    -2000150: "Generic Annotations",
     # Standard hidden categories and subcategories from a blank 2026 plan.
+    -2009662: "Analytical Members",
+    -2009664: "Analytical Panels",
+    -2009665: "Analytical Openings",
     -2009645: "Analytical Nodes",
     -2009609: "Sun Path",
     -2009007: "Lower Value Prefix",
@@ -166,6 +275,7 @@ class Document:
         self.wall_symbols = set()
         self.options = {}
         self.option_sets = {}
+        self.shaft_links = defaultdict(list)
         self.stair_records = {}
         self.widths = {}
         self.groups = {}
@@ -187,6 +297,7 @@ class Document:
             and tag == "9e08"
             and (
                 b"\x04\x82\x08\x00" in v
+                or self.record_tags.get(ident) in ("ee04", "0808", "8e0d", "910d")
                 or b"\x02" + bytes(15) in v
                 or (b"\xe4\x82\x08\x00" in v and b"\x04\x00\x08\x01" in v)
             )
@@ -285,6 +396,10 @@ class Document:
             from revit_records.geometry.analytical import read_surface
 
             obj = read_surface(v)
+        elif tag in ("3101", "0901", "5b01"):
+            from revit_records.geometry.analytical import structural
+
+            obj = structural(v, self.headers.get(ident, {}).get("category_id"))
         else:
             obj = interpret(v, ident)
         if obj:
@@ -293,6 +408,12 @@ class Document:
                 obj["phase_created_id"], obj["phase_demolished_id"] = (
                     struct.unpack_from("<qq", v, anchor + 46)
                 )
+            if obj["kind"] == "Floor":
+                # A cut floor references the shaft sketch and the opening element.
+                for m in re.finditer(
+                    rb"\x7d\x9f\x0b\x00\x02\x00{7}.{8}(.{8})\x01\x01", v, re.S
+                ):
+                    self.shaft_links[struct.unpack("<q", m[1])[0]].append(ident)
             if obj["kind"] == "Wall":
                 obj["_wall_data"] = v
                 obj["_type_candidates"] = {
@@ -477,6 +598,13 @@ class Document:
         # Native host and spatial caches already use project coordinates.
         # Check both category and record class to avoid drawing symbol definitions.
         hosts = {
+            "b50d": (-2008122, "PipeInsulation"),
+            "760d": (-2008123, "DuctInsulation"),
+            "7c0d": (-2008124, "DuctLining"),
+            "8e0d": (-2008020, "FlexDuct"),
+            "910d": (-2008050, "FlexPipe"),
+            "2f0f": (-2000996, "ShaftOpening"),
+            "0808": (-2002000, "FilledRegion"),
             "a811": (-2000181, "WallSweep"),
             "8310": (-2001392, "SlabEdge"),
             "da0f": (-2000123, "StairSupport"),
@@ -537,7 +665,7 @@ class Document:
             box = meta.get("bounds_3d_mm")
             if not box:
                 continue
-            native = family_document and tag in forms
+            native = (family_document and tag in forms) or tag == "ee04"
             if native:
                 kind = forms[tag]
             elif tag == "c80e" and cat in (-2000160, -2003600):
@@ -563,6 +691,16 @@ class Document:
                 or surface_mesh(cache, wall=True)
                 or surface_mesh(cache, wall=True, repair=True, recover_tapers=native)
             )
+            if not groups and tag == "b50d":
+                groups = surface_mesh(cache, wall=True, extra_edges=True)
+            if not groups and tag == "ee04":
+                groups = surface_mesh(cache, wall=True, direct_shape=True)
+            if tag == "2f0f":
+                groups = surface_mesh(cache, wall=True, shaft=True)
+            if tag == "0808":
+                from revit_records.geometry.surface import filled_region
+
+                groups = [filled_region(cache)]
             faces = [face for group in groups for face in group]
             if (
                 native
@@ -587,15 +725,43 @@ class Document:
                 item = self.items.setdefault(ident, dict(id=ident, kind=kind))
                 item.update(
                     geometry_source=(
-                        "linked family faces" if native else "linked project faces"
+                        "linked family faces"
+                        if native and family_document
+                        else "linked project faces"
                     ),
                     _faces=faces,
                 )
+                if kind == "ShaftOpening":
+                    # Draw the boundary of the void without filling it back in.
+                    edges = {
+                        tuple(
+                            sorted(
+                                (
+                                    tuple(round(x, 3) for x in a),
+                                    tuple(round(x, 3) for x in b),
+                                )
+                            )
+                        )
+                        for face in faces
+                        for a, b in zip(face, face[1:] + face[:1])
+                    }
+                    item.update(
+                        _faces=sorted(edges),
+                        cut_floor_ids=self.shaft_links.get(ident, []),
+                    )
+                    for floor in item["cut_floor_ids"]:
+                        self.items[floor].setdefault("shaft_ids", []).append(ident)
                 if ident in cutters:
                     item["construction_operand"] = True
                 if native and cat in self.names:
                     item["category"] = self.names[cat]
         for ident, obj in self.items.items():
+            if obj.get("opening_ids") and obj["kind"] == "AnalyticalPanel":
+                holes = [self.items.get(k, {}) for k in obj["opening_ids"]]
+                if all(h.get("kind") == "AnalyticalOpening" for h in holes):
+                    obj["opening_boundaries_mm"] = [h["boundary_mm"] for h in holes]
+                    for hole in holes:
+                        hole["host"] = ident
             if obj.get("opening_ids") and obj["kind"] == "EnergyAnalysisSurface":
                 children = [self.items.get(k, {}) for k in obj["opening_ids"]]
                 if all(c.get("kind") == "EnergyAnalysisOpening" for c in children):
@@ -634,6 +800,7 @@ class Document:
                     face
                     for group in (
                         surface_mesh(self.cached[ident], wall=True)
+                        or surface_mesh(self.cached[ident], wall=True, extra_edges=True)
                         or surface_mesh(self.cached[ident])
                         or surface_mesh(self.cached[ident], wall=True, repair=True)
                     )

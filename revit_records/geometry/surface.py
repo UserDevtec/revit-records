@@ -233,6 +233,9 @@ def surface_mesh(
     recover_tapers=False,
     family_symbol=False,
     trim_chords=False,
+    direct_shape=False,
+    extra_edges=False,
+    shaft=False,
 ):
     tapered = {} if recover_tapers and wall else None
     planes = wall_frames(v, tapered) if wall else frames(v)
@@ -247,6 +250,13 @@ def surface_mesh(
     pattern = (
         rb"(?:[\x04\xe4]\x82|\x24\x83)\x08\x00" if wall else rb"[\x04\xe4]\x82\x08\x00"
     )
+    if extra_edges:
+        # Shape-edited slab facets and cylinder seams use additional edge flags.
+        pattern = rb"(?:" + pattern + rb"|\x04\x83\x08\x00|\x04\x86\x08\x02)"
+    if shaft:
+        pattern = rb"[\x04\x24][\x82\x86]\x08[\x00\x40]"
+    if direct_shape:
+        pattern = rb"[\x04\xe4]\x80\x08\x00"
     if embedded:
         pattern = rb"[\x04\xe4]\x02\x08\x00"
     if repair:
@@ -1164,3 +1174,34 @@ def symbol_meridians(data, planes):
             if 0 < minor < 1e5 and 0 < major < 1e5 and abs(shift) < 1e5:
                 center = tuple(v + shift * a for v, a in zip(o, axis))
                 planes[key] = (center, u, w, (*axis, major, r * minor))
+
+
+def filled_region(v):
+    """Decode single-sided planar region edges in the sketch frame."""
+    planes = wall_frames(v)
+    paths = []
+    frame = None
+    for m in re.finditer(rb"\x04\x86\x08\x00", v):
+        j = m.start()
+        if j + 96 > len(v) or len(paths) > 2048:
+            return []
+        key, other, _, _, _, _, n = struct.unpack_from("<7I", v, j + 4)
+        if (
+            other
+            or key not in planes
+            or planes[key][3]
+            or n
+            or frame not in (None, key)
+        ):
+            return []
+        frame = key
+        points = [struct.unpack_from("<2d", v, j + d) for d in (32, 64)]
+        if not all(abs(a) < 1e5 for pt in points for a in pt):
+            return []
+        paths.append(points)
+    loops = rings(paths)
+    if not loops or any(len(r) < 3 for r in loops):
+        return []
+    return [
+        [project(planes[frame], (x, y)) for x, y, _ in f] for f in extrude(loops, 0, 0)
+    ]

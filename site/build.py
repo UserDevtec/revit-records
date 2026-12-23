@@ -38,3 +38,4 @@ for name in ("index.html", "worker.js", "app.js", "house.html"):
 for name in ("Nested", "Bay"):
     copyfile(Path("examples/webgl") / (name + ".html"), out / (name + ".html"))
 copyfile(Path("examples/filters/Filters.html"), out / "Filters.html")
+copyfile(Path("examples/atlas/Atlas.html"), out / "Atlas.html")
