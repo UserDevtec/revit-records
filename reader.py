@@ -21,6 +21,25 @@ def inflate(data):
 
 
 def run(source, out, display_name=None):
+    if out.exists():
+        raise FileExistsError(out)
+    try:
+        _decode(source, out, display_name)
+    except ValueError as exc:
+        if (
+            str(exc) != "table length"
+            or source.suffix.lower() != ".rfa"
+            or not (out / "parameters.csv").exists()
+        ):
+            raise
+        from webgl import catalog_page
+
+        if not catalog_page(out, display_name or source.name):
+            raise
+        print("Unsupported table layout. Showing family catalog only.")
+
+
+def _decode(source, out, display_name=None):
     out.mkdir(exist_ok=False, parents=True)
 
     def table(name, fields, rows):
@@ -249,7 +268,7 @@ def run(source, out, display_name=None):
             "id kind previous candidate selected generation_match",
             duplicates,
         )
-    items = document.resolve()
+    items = document.resolve(family_document=source.suffix.lower() == ".rfa")
     import uuid
 
     alphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_$"
@@ -332,6 +351,16 @@ def run(source, out, display_name=None):
         from family_structure import write
 
         write(out)
+    if (
+        not recs
+        and source.suffix.lower() == ".rfa"
+        and (out / "parameters.csv").exists()
+    ):
+        from webgl import catalog_page
+
+        if catalog_page(out, display_name or source.name):
+            print("No decoded records. Showing family catalog only.")
+            return
     report(
         out,
         items,

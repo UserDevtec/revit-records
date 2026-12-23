@@ -102,6 +102,7 @@ class Document:
         self.headers = {}
         self.cached = {}
         self.record_tags = {}
+        self.form_records = {}
         self.symbols = {}
         self.instances = {}
         self.families = {}
@@ -134,6 +135,16 @@ class Document:
         if kind != 102:
             return
         self.record_tags[ident] = tag
+        if tag in ("9006", "bc07"):
+            self.form_records[ident] = v
+        if tag == "e102":
+            marker = v.find(bytes.fromhex("ffffffffde02"), 90, 150)
+            if marker >= 0 and marker + 10 <= len(v):
+                count = struct.unpack_from("<I", v, marker + 6)[0]
+                name = read_text(v, marker + 10 + 8 * count)
+                if name and name.isprintable():
+                    self.names[ident] = name
+            return
         if tag == "1507" and self.headers.get(ident, {}).get("category_id") == -2000011:
             self.items[ident] = dict(id=ident, partition=part, kind="WallByFace")
             return
@@ -226,7 +237,7 @@ class Document:
             if tag == "c507":
                 self.instances[ident] = v
 
-    def resolve(self):
+    def resolve(self, family_document=False):
         symbols = {}
         for ident, v in self.symbols.items():
             family, _ = reference(v, self.families, 100, len(v))
@@ -388,20 +399,61 @@ class Document:
             "eb02": (-2000038, "Ceiling"),
             "0c0d": (-2000035, "FootPrintRoof"),
         }
+        forms = {
+            "6e08": "FreeFormElement",
+            "ee04": "DirectShape",
+            "bc07": "GeomCombination",
+            "9006": "Extrusion",
+        }
+        # Construction forms belong to a definition or a combined result.
+        # Keep their records but avoid drawing a second, uncut solid.
+        excluded = set()
+        if family_document:
+            combinations = {
+                k: v
+                for k, v in self.form_records.items()
+                if self.record_tags[k] == "bc07" and k in self.cached
+            }
+            for k, v in self.form_records.items():
+                if self.record_tags[k] != "9006":
+                    continue
+                key = struct.pack("<q", k)
+                offset = v.find(key, 36, 64)
+                if (
+                    offset >= 0
+                    and offset + 32 <= len(v)
+                    and self.record_tags.get(
+                        struct.unpack_from("<q", v, offset + 24)[0]
+                    )
+                    == "de05"
+                ):
+                    excluded.add(k)
+                elif any(
+                    key in other and struct.pack("<q", parent) in v
+                    for parent, other in combinations.items()
+                ):
+                    excluded.add(k)
+            for k in excluded:
+                self.items.pop(k, None)
         for ident, cache in self.cached.items():
+            if ident in excluded:
+                continue
             tag = self.record_tags.get(ident)
             meta = self.headers.get(ident, {})
             cat = meta.get("category_id")
             box = meta.get("bounds_3d_mm")
             if not box:
                 continue
-            if tag == "c80e" and cat in (-2000160, -2003600):
+            native = family_document and tag in forms
+            if native:
+                kind = forms[tag]
+            elif tag == "c80e" and cat in (-2000160, -2003600):
                 kind = "Room" if cat == -2000160 else "Space"
             elif tag in hosts and hosts[tag][0] == cat:
                 kind = hosts[tag][1]
             else:
                 continue
-            if ident in self.items:
+            if ident in self.items and not native:
                 continue
             groups = surface_mesh(cache, wall=True) or surface_mesh(
                 cache, wall=True, repair=True
@@ -413,12 +465,15 @@ class Document:
                 for p in f
                 for x, lo, hi in zip(p, *box)
             ):
-                self.items[ident] = dict(
-                    id=ident,
-                    kind=kind,
-                    geometry_source="linked project faces",
+                item = self.items.setdefault(ident, dict(id=ident, kind=kind))
+                item.update(
+                    geometry_source=(
+                        "linked family faces" if native else "linked project faces"
+                    ),
                     _faces=faces,
                 )
+                if native and cat in self.names:
+                    item["category"] = self.names[cat]
         for ident, obj in self.items.items():
             if obj.get("opening_ids") and obj["kind"] == "EnergyAnalysisSurface":
                 children = [self.items.get(k, {}) for k in obj["opening_ids"]]

@@ -134,3 +134,13 @@ foreach ($name in "Furniture","Lights","Plumbing") {
 ~~~
 
 The generator loads editable families into three new projects, places pairs with different rotations and assigns instance comments. Check each local log for families that could not be placed. The studies reuse families from the source project, so they test placement changes within that library. Keep the projects and exported data local.
+
+## Native RFA shapes and type formulas
+
+In tested 2026 family documents, join group-zero class records to kind 103 face caches by ID. The observed class prefixes are 6E 08 for free forms, EE 04 for DirectShape, BC 07 for combined geometry and 90 06 for extrusions. Require agreement with the recorded 3D bounds. For family subcategories, E1 02 records store a counted list of references followed by a UTF-16 label.
+
+Extrusions can be intermediate operands. An owner reference 24 bytes after the element ID pointing to DE 05, or reciprocal references between the extrusion and a cached combination, indicate construction geometry in these samples. Exclude these from the independent solids. Visibility and void handling remain experimental.
+
+Formula roots include numeric literals (0C 0B), text literals (01 10) and the unary function opcode 13 for logical negation. Repeated numeric literal queues end in double and counted specification pairs. The reader checks the copies and retains raw values. Display precision may differ from Revit.
+
+Older RFA layouts with an unsupported table or no decoded records can still offer an embedded PartAtom catalog. The catalog view is labeled explicitly and does not reconstruct 3D geometry.

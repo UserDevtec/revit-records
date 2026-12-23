@@ -65,7 +65,12 @@ def formulas(data, params, defs):
         if pos < 22:
             continue
         tag = data[pos - 22 : pos - 16]
-        if tag in (bytes.fromhex("ffffffff7002"), bytes.fromhex("ffffffff7708")):
+        if tag.hex() in (
+            "ffffffff7002",
+            "ffffffff7708",
+            "ffffffff0c0b",
+            "ffffffff0110",
+        ):
             p["formula_present"] = True
             roots.append((pos, key, tag[-2:]))
     if not roots:
@@ -87,6 +92,12 @@ def formulas(data, params, defs):
                 if key not in defs:
                     return
                 node.append(defs[key]["name"])
+            elif tag == "0110":
+                value = read_text(data, pos)
+                if value is None:
+                    return
+                pos += 4 + len(value.encode("utf-16le"))
+                node.append('"' + value + '"')
             elif tag == "0c0b":
                 val = struct.unpack_from("<d", data, pos)[0]
                 spec = read_text(data, pos + 8)
@@ -107,7 +118,7 @@ def formulas(data, params, defs):
                     name = {1: "+", 2: "-", 3: "*", 4: "/", 7: ">", 8: "<"}.get(op)
                     count = 2
                 else:
-                    name = {10: "if", 11: "or"}.get(op)
+                    name = {10: "if", 11: "or", 13: "not"}.get(op)
                     count = struct.unpack_from("<I", data, pos)[0]
                     pos += 4
                 if not name or not 1 <= count <= 32:
@@ -140,6 +151,29 @@ def formulas(data, params, defs):
         ):
             return results
 
+    # Unary NOT can have constraint records before its trailing references.
+    if len(roots) == 1 and roots[0][2].hex() == "7708":
+        pattern = struct.pack("<II", 13, 1) + bytes.fromhex("ffffffff610c")
+        if pattern * copies in data and len(data) >= 8 * copies:
+            key = struct.unpack_from("<q", data, len(data) - 8)[0]
+            if key in defs and data.endswith(struct.pack("<q", key) * copies):
+                params[roots[0][1]]["formula"] = "not(" + defs[key]["name"] + ")"
+                return
+    # Literal-only queues store repeated double + counted Forge spec pairs.
+    if all(t.hex() == "0c0b" for _, _, t in roots):
+        end = len(data)
+        for _ in range(copies * len(roots)):
+            spec = data.rfind(
+                "autodesk.spec.".encode("utf-16le"), max(0, end - 256), end
+            )
+            if spec < 12:
+                return
+            end = spec - 12
+        values = parse(end)
+        if values:
+            for (_, key, _), value in zip(roots, values):
+                params[key]["formula"] = value
+        return
     # Match the leading operator and the first child descriptor.
     skip = 4 if roots[0][2].hex() == "7002" else 8
     for hit in re.compile(rb"\xff{4}(?:\x61\x0c|\x0c\x0b|\x70\x02|\x77\x08)").finditer(
@@ -217,6 +251,9 @@ def decode(folder):
                         id=key,
                         name=slot["name"],
                         instance=slot["instance_slot"],
+                        storage=slot["storage"],
+                        group=slot.get("group"),
+                        spec=slot.get("spec"),
                         formula=None,
                         links=[],
                         values=[],

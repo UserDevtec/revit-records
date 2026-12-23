@@ -11,6 +11,41 @@ def dump(data):
     ).replace("<", "\\u003c")
 
 
+def catalog_page(folder, name):
+    """Offer the embedded type catalog when the binary layout is unsupported."""
+    from html import escape
+    from base64 import b64encode
+
+    with (folder / "parameters.csv").open(encoding="utf-8-sig") as file:
+        rows = list(csv.reader(file))
+    if len(rows) < 2:
+        return False
+    html = [
+        "<!doctype html><html lang=en><meta charset=utf-8><title>Family catalog</title>",
+        "<style>body{font:16px system-ui;color:#153646;margin:4vw}table{border-collapse:collapse}td,th{padding:8px;text-align:left;border-bottom:1px solid #ccd}th{background:#e2f5ef;position:sticky;top:0}img{max-width:320px}</style>",
+        "<h1>"
+        + escape(name)
+        + "</h1><p>Family catalog only. This file layout has no supported 3D geometry. Values come from the embedded PartAtom catalog.</p>",
+    ]
+    preview = folder / "preview.png"
+    if preview.exists():
+        html.append(
+            '<img alt="Embedded preview" src="data:image/png;base64,'
+            + b64encode(preview.read_bytes()).decode()
+            + '">'
+        )
+    html.append("<table>")
+    for n, row in enumerate(rows):
+        tag = "th" if n == 0 else "td"
+        html.append(
+            "<tr>" + "".join(f"<{tag}>{escape(x)}</{tag}>" for x in row) + "</tr>"
+        )
+    html.append("</table></html>")
+    for page in ("index.html", "webgl.html"):
+        (folder / page).write_text("".join(html), encoding="utf8")
+    return True
+
+
 def render(folder, name, data=None):
     if data is None:
         source = (folder / "index.html").read_text(encoding="utf8")
