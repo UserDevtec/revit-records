@@ -20,8 +20,34 @@ public static class DetailReference
             loops=region.GetBoundaries().Select(loop=>loop.Select(Edge).ToArray()).ToArray(),
             pattern=pattern?.Name,
             color=color.IsValid ? $"#{color.Red:x2}{color.Green:x2}{color.Blue:x2}" : null,
-            grids=pattern?.GetFillPattern().GetFillGrids().Select(g=>new {angle=g.Angle,spacing=g.Offset*304.8}).ToArray()
+            grids=pattern?.GetFillPattern().GetFillGrids().Select(g=>new {angle=g.Angle,spacing=g.Offset*304.8, shift=g.Shift*304.8, origin=new[]{g.Origin.U*304.8,g.Origin.V*304.8}, segments=g.GetSegments().Select(x=>x*304.8).ToArray()}).ToArray()
         };
+    }
+
+    static object Note(Document doc, TextNote n)
+    {
+        var t = doc.GetElement(n.GetTypeId());
+        var f = n.GetFormattedText();
+        var runs = Enumerable.Range(0,n.Text.TrimEnd('\r').Length).Select(i => {
+            var range = new TextRange(i,1);
+            return (f.GetBoldStatus(range)==FormatStatus.All ? 1:0)
+                 + (f.GetItalicStatus(range)==FormatStatus.All ? 2:0)
+                 + (f.GetUnderlineStatus(range)==FormatStatus.All ? 4:0);
+        }).ToArray();
+        return new {
+            text=n.Text, at=Point(n.Coord), runs,
+            font=t.get_Parameter(BuiltInParameter.TEXT_FONT).AsString(),
+            height=t.get_Parameter(BuiltInParameter.TEXT_SIZE).AsDouble()*304.8,
+            leaders=n.GetLeaders().Select(l=>new {end=Point(l.End),elbow=Point(l.Elbow)}).ToArray()
+        };
+    }
+
+    static object Line(DetailCurve c)
+    {
+        var style=(GraphicsStyle)c.LineStyle;
+        var category=style.GraphicsStyleCategory;
+        return new {edge=Edge(c.GeometryCurve), style=style.Name, style_id=style.Id.Value,
+            weight=category.GetLineWeight(GraphicsStyleType.Projection)};
     }
 
     public static void Write(Document doc, string path)
@@ -33,10 +59,10 @@ public static class DetailReference
             foreach (Element e in new FilteredElementCollector(doc).OwnedByView(v.Id))
             {
                 object? value = e switch {
-                    TextNote n => new {text=n.Text, at=Point(n.Coord), leaders=n.GetLeaders().Select(l=>new {end=Point(l.End),elbow=Point(l.Elbow)}).ToArray()},
+                    TextNote n => Note(doc,n),
                     FilledRegion r => Region(doc, r),
-                    DetailCurve c => new {edge=Edge(c.GeometryCurve), style=c.LineStyle.Name},
-                    Dimension d => new {mm=d.Value*304.8, label=d.ValueString, refs=d.References.Cast<Reference>().Select(x=>x.ElementId.Value).ToArray()},
+                    DetailCurve c => Line(c),
+                    Dimension d => new {automatic=d.Category.Id.Value==-2000261, locked=d.IsLocked, mm=d.Value*304.8, label=d.ValueString, refs=d.References.Cast<Reference>().Select(x=>x.ElementId.Value).ToArray()},
                     _ => null
                 };
                 if (value!=null) output.WriteLine(JsonSerializer.Serialize(new {id=e.Id.Value,view=v.Id.Value,kind=e.GetType().Name,type=e.GetTypeId().Value,typeName=doc.GetElement(e.GetTypeId())?.Name,value}));

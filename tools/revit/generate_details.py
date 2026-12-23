@@ -1,4 +1,4 @@
-"""Generate three original 1:5 drafting studies in a fresh Revit 2026 document."""
+"""Generate six original 1:5 drafting studies in a fresh Revit 2026 document."""
 
 import os, traceback, clr
 import Autodesk.Revit.DB as D
@@ -224,6 +224,158 @@ def roof():
     dimension(0, 465, -565, -490)
 
 
+def stroke(style, *pts):
+    for a, b in zip(pts, pts[1:]):
+        line(a, b).LineStyle = styles[style]
+
+
+def head():
+    wall(180, 7)
+    rect("Concrete", 300, 0, 150, 180)
+    rect("Rigid foam", 140, 0, 160, 180)
+    rect("Plaster", 450, 0, 15, 180)
+    rect("Steel", 0, 160, 130, 10)
+    rect("Steel", 120, 170, 10, 135)
+    rect("Mortar", 0, 170, 100, 10)
+    rect("Timber", 140, -125, 170, 110)
+    rect("Seal", 140, -15, 170, 15)
+    rect("Timber", 140, -160, 53, 35)
+    rect("Timber", 255, -160, 55, 35)
+    rect("Seal", 193, -135, 62, 10)
+    for x in (202, 222, 242):
+        rect("Glass", x, -505, 6, 370)
+    for x in (208, 228):
+        rect("Spacer", x, -148, 14, 13)
+    stroke("Cut", (140, -125), (140, -15), (310, -15), (310, -125))
+    stroke("Water", (-18, 171), (0, 181), (136, 196), (136, 335))
+    stroke("Air", (310, -60), (310, 0), (450, 0), (450, 100))
+    stroke("Fine", (270, -70), (270, 65), (358, 65))
+    for args in [
+        (580, "100 brick / 40 cavity", 65, 565),
+        (486, "160 mineral wool", 240, 452),
+        (382, "150 blockwork", 410, 340),
+        (280, "Cavity tray and weep", 136, 240),
+        (180, "180 concrete lintel", 380, 132),
+        (91, "Angle support and bed", 121, 166),
+        (6, "15 head joint / airtight return", 300, -8),
+        (-108, "170 timber head", 275, -84),
+        (-218, "Glazing beads and spacer", 232, -145),
+        (-372, "Triple insulating glass", 244, -368),
+    ]:
+        label(*args)
+    dimension(0, 465, 674, 613)
+    dimension(140, 310, -583, -175)
+
+
+def floor_edge():
+    wall(-540, 6)
+    wall(75, 8)
+    for i in range(4):
+        rect("Clay brick", 0, -180 + i * 60, 100, 50)
+        rect("Mortar", 0, -130 + i * 60, 100, 10)
+    rect("Mortar", 0, 60, 100, 15)
+    rect("Mineral wool", 140, -180, 160, 255)
+    rect("Barrier", 100, -50, 40, 80)
+    rect("Concrete", 300, -180, 500, 180)
+    rect("Blockwork", 300, 0, 150, 75)
+    rect("Rigid foam", 450, 0, 15, 75)
+    rect("Acoustic mat", 465, 0, 335, 15)
+    rect("Screed", 465, 15, 335, 45)
+    rect("Finish", 465, 60, 335, 15)
+    rect("Plaster", 465, -195, 335, 15)
+    stroke("Cut", (300, 0), (300, -180), (800, -180))
+    stroke("Air", (450, 165), (450, 0), (510, 0))
+    stroke("Air", (450, -280), (450, -180), (510, -180))
+    stroke("Fine", (55, 320), (315, 320), (332, 340))
+    stroke("Fine", (55, -300), (315, -300), (332, -280))
+    for args in [
+        (540, "100 facing masonry", 70, 510),
+        (435, "160 continuous insulation", 215, 420),
+        (330, "Wall tie", 290, 320),
+        (225, "15 perimeter strip", 455, 57),
+        (134, "15 floor finish", 720, 67),
+        (59, "45 floating screed", 650, 32),
+        (-30, "15 resilient layer", 710, 8),
+        (-151, "180 concrete slab", 708, -110),
+        (-235, "15 ceiling plaster", 690, -187),
+        (-330, "Air seal at soffit", 450, -256),
+        (-455, "150 blockwork", 380, -440),
+    ]:
+        label(*args)
+    text(-300, 10, "Cavity barrier")
+    stroke("Fine", (-170, 0), (118, -10))
+    dimension(0, 465, 630, 565)
+    dimension(140, 300, -615, -554)
+
+
+def threshold():
+    rect("Concrete", -300, -420, 570, 180)
+    rect("Concrete", 300, -420, 500, 180)
+    rect("Rigid foam", 270, -420, 30, 180)
+    rect("Rigid foam", 300, -240, 500, 165)
+    rect("Screed", 310, -75, 490, 60)
+    rect("Finish", 310, -15, 490, 15)
+    rect("Seal", 300, -75, 10, 75)
+    rect("Support", 140, -240, 160, 188)
+    rect("Metal", 125, -52, 185, 57)
+    rect("Timber", 150, 12, 120, 98)
+    rect("Seal", 155, 5, 110, 7)
+    for x in (181, 201, 221):
+        rect("Glass", x, 110, 6, 390)
+    rect("Timber", 150, 110, 26, 38)
+    rect("Timber", 232, 110, 38, 38)
+    poly("Rigid foam", [(-300, -240), (140, -240), (140, -118), (-300, -127)])
+    for x in (-260, -100):
+        rect("Support", x, -118 + (x + 260) * 0.02 - 8, 42, 52 - (x + 260) * 0.02)
+    rect("Paving", -300, -74, 300, 60)
+    rect("Metal", 10, -84, 5, 70)
+    rect("Metal", 110, -84, 5, 70)
+    rect("Metal", 15, -84, 95, 5)
+    for x in range(15, 110, 15):
+        rect("Steel", x, -22, 9, 8)
+    stroke("Water", (-300, -124), (135, -115), (135, -54), (156, -54))
+    stroke("Cut", (125, -52), (125, 5), (310, 5), (310, -52))
+    stroke("Air", (300, -30), (300, -74), (415, -74))
+    stroke("Fine", (-260, -35), (-260, -57))
+    for args in [
+        (455, "Triple insulating glass", 224, 430),
+        (287, "120 timber leaf", 250, 85),
+        (162, "Compression seal", 240, 8),
+        (75, "Threshold top +5", 306, 5),
+        (4, "Interior floor level 0", 675, 0),
+        (-90, "60 screed / 15 finish", 705, -50),
+        (-180, "165 rigid insulation", 685, -166),
+        (-295, "180 structural slab", 710, -313),
+        (-415, "30 separating joint", 286, -376),
+    ]:
+        label(*args)
+    text(-300, 120, "Pavers -14 / recessed channel")
+    stroke("Fine", (-90, 88), (69, -16))
+    text(-300, -490, "Sloped membrane below paving")
+    dimension(150, 270, 574, 166)
+    dimension(140, 300, -628, -443)
+
+
+def pattern(name, rows):
+    grids = List[D.FillGrid]()
+    for angle, spacing, shift, segments in rows:
+        grid = D.FillGrid(angle, spacing / 304.8)
+        grid.Shift = shift / 304.8
+        if segments:
+            from System import Double
+
+            seq = List[Double]()
+            for n in segments:
+                seq.Add(n / 304.8)
+            grid.SetSegments(seq)
+        grids.Add(grid)
+    pat = D.FillPattern(
+        name, D.FillPatternTarget.Drafting, D.FillPatternHostOrientation.ToView
+    )
+    pat.SetFillGrids(grids)
+    return D.FillPatternElement.Create(doc, pat).Id
+
+
 tx = D.Transaction(doc, "Junction studies")
 try:
     tx.Start()
@@ -236,6 +388,29 @@ try:
     )
     note = next(iter(all_of(D.TextNoteType))).Duplicate("Study 2.5 mm")
     note.get_Parameter(D.BuiltInParameter.TEXT_SIZE).Set(2.5 / 304.8)
+    styles = {}
+    for title, weight in [("Fine", 1), ("Water", 5), ("Air", 3), ("Cut", 7)]:
+        c = doc.Settings.Categories.NewSubcategory(
+            doc.Settings.Categories.get_Item(D.BuiltInCategory.OST_Lines),
+            "Study " + title,
+        )
+        c.SetLineWeight(weight, D.GraphicsStyleType.Projection)
+        styles[title] = c.GetGraphicsStyle(D.GraphicsStyleType.Projection)
+    heading = note.Duplicate("Heading 3.5 mm")
+    heading.get_Parameter(D.BuiltInParameter.TEXT_FONT).Set("Calibri")
+    heading.get_Parameter(D.BuiltInParameter.TEXT_SIZE).Set(3.5 / 304.8)
+    grids = {
+        "Steel": pattern(
+            "Steel cross", [(0.7853981634, 1.5, 0, []), (-0.7853981634, 1.5, 0, [])]
+        ),
+        "Barrier": pattern(
+            "Barrier weave", [(0, 1.5, 2, [3, 1]), (1.57079632679, 2, 0, [])]
+        ),
+        "Acoustic mat": pattern("Resilient layer", [(0, 1, 1.5, [2, 1])]),
+        "Support": pattern(
+            "Bearing block", [(0.5235987756, 2, 0, []), (-0.5235987756, 2.5, 0, [])]
+        ),
+    }
     solid = next(
         t for t in all_of(D.FillPatternElement) if t.GetFillPattern().IsSolidFill
     )
@@ -250,6 +425,10 @@ try:
     original = next(iter(all_of(D.FilledRegionType)))
     types = {}
     for name, color in [
+        ("Steel", "344854"),
+        ("Barrier", "b04e30"),
+        ("Acoustic mat", "36707c"),
+        ("Support", "826849"),
         ("Mortar", "e3d7c6"),
         ("Concrete", "abb6bf"),
         ("Clay brick", "d89477"),
@@ -272,6 +451,8 @@ try:
         t.ForegroundPatternId = (
             diagonal.Id if name in ("Blockwork", "Stone", "Screed") else solid.Id
         )
+        if name in grids:
+            t.ForegroundPatternId = grids[name]
         t.ForegroundPatternColor = D.Color(
             *[int(color[j : j + 2], 16) for j in (0, 2, 4)]
         )
@@ -280,18 +461,28 @@ try:
         ("D01", "Facade base", base_detail),
         ("D02", "Window sill", sill),
         ("D03", "Roof parapet", roof),
+        ("D04", "Window head", head),
+        ("D05", "Floor edge", floor_edge),
+        ("D06", "Terrace threshold", threshold),
     ]:
         view = D.ViewDrafting.Create(doc, drafting.Id)
         view.Name = code + " - " + title
         view.Scale = int(os.environ.get("STUDY_SCALE", "5"))
-        text(
-            -320,
-            790,
+        title_note = D.TextNote.Create(
+            doc,
+            view.Id,
+            point(-320, 790),
             view.Name
             + "    /    Section 1:"
             + str(view.Scale)
             + "    /    Dimensions in mm",
+            heading.Id,
         )
+        fmt = title_note.GetFormattedText()
+        fmt.SetBoldStatus(D.TextRange(0, len(view.Name)), True)
+        fmt.SetUnderlineStatus(D.TextRange(0, 3), True)
+        fmt.SetItalicStatus(D.TextRange(len(view.Name) + 9, 7), True)
+        title_note.SetFormattedText(fmt)
         text(
             -320,
             742,

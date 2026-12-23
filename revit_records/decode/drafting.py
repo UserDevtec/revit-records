@@ -2,6 +2,7 @@
 
 from collections import defaultdict
 import math
+import re
 import struct
 
 
@@ -65,27 +66,116 @@ def finish(records, typ):
             info["color"] = "#" + rgb[151:154].hex()
     hatch = records.get(num(t, 152), b"")
     if hatch[:2] == b"\xfe\x07":
-        grid = hatch[127:129] == b"\xfb\x07"
-        info["pattern"] = string(hatch, 129 if grid else 123)
-        if grid and len(hatch) >= 64 and num(hatch, len(hatch) - 4, "I") == 0:
-            info.update(
-                angle=num(hatch, len(hatch) - 44, "d"),
-                spacing=num(hatch, len(hatch) - 12, "d") * 304.8,
+        count = num(hatch, 119, "I")
+        if count > 64:
+            raise ValueError()
+        j = 123 + 6 * count
+        info["pattern"] = string(hatch, j)
+        j += 28 + num(hatch, j, "I") * 2
+        info["grids"] = []
+        for _ in range(count):
+            angle, u, w, shift, spacing, n = struct.unpack_from("<5dI", hatch, j)
+            if n > 256 or spacing <= 0:
+                raise ValueError()
+            segments = struct.unpack_from("<%dd" % n, hatch, j + 44)
+            info["grids"].append(
+                dict(
+                    angle=angle,
+                    origin=[u * 304.8, w * 304.8],
+                    shift=shift * 304.8,
+                    spacing=spacing * 304.8,
+                    segments=[x * 304.8 for x in segments],
+                )
             )
+            j += 44 + n * 8
     return info
 
 
-def read_note(v, offset):
-    text = string(v, offset + 71)
-    j = offset + 103 + num(v, offset + 71, "I") * 2
+def formatted(data):
+    """Read the plain runs in the RichEdit paragraph, excluding the font table."""
+    body = (
+        data.split(b"\\pard", 1)[1]
+        .split(b"\\par\r", 1)[0]
+        .decode("cp1252", errors="replace")
+    )
+    state = 0
+    stack = []
+    text = []
+    flags = []
+    for token in re.finditer(
+        r"\\([a-z]+)(-?\d+)? ?|\\'([a-fA-F0-9]{2})|\\([\\{}])|([^\r\n])", body
+    ):
+        word, arg, hexcode, literal, char = token.groups()
+        if word in ("b", "i", "ul", "ulnone"):
+            bit = {"b": 1, "i": 2, "ul": 4, "ulnone": 4}[word]
+            state = state & ~bit if arg == "0" or word == "ulnone" else state | bit
+            continue
+        if word:
+            if word == "tab":
+                char = "\t"
+            elif word in ("par", "line"):
+                char = "\r"
+            elif word == "u":
+                raise ValueError()
+            else:
+                continue
+        if char == "{":
+            stack.append(state)
+            continue
+        if char == "}":
+            if stack:
+                state = stack.pop()
+            continue
+        text.append(
+            bytes.fromhex(hexcode).decode("cp1252", errors="replace")
+            if hexcode
+            else literal or char
+        )
+        flags.append(state)
+    return "".join(text), flags
+
+
+def read_note(v, offset, records):
+    has_text = num(v, offset + 67, "I")
+    if has_text not in (0, 1):
+        raise ValueError()
+    j = offset + 83
+    if has_text:
+        text = string(v, offset + 71)
+        j = offset + 103 + num(v, offset + 71, "I") * 2
     rtf = v.index(b"{\\rtf", j)
+    raw = v[rtf : rtf + num(v, rtf - 4, "I")]
+    if b"\\pard" not in raw:
+        raise ValueError()
+    try:
+        rendered, runs = formatted(raw)
+        if not has_text:
+            text = rendered
+        elif rendered != text:
+            runs = []
+    except ValueError:
+        if not has_text:
+            raise
+        runs = []
+    typ = num(v, j + 104)
+    style = records.get(typ, b"")
+    attrs = {}
+    if style[:2] == b"\xdf\x10":
+        font = records.get(num(style, 131), b"")
+        if font[:2] == b"\x4c\x08":
+            attrs.update(
+                font=string(font, 119),
+                height=num(font, 123 + num(font, 119, "I") * 2, "d") * 304.8,
+            )
     end = rtf + num(v, rtf - 4, "I") + 23
     if len(v) - end not in (0, 105):
         raise ValueError()
     leaders = (
         [dict(end=point(v, end), elbow=point(v, end + 24))] if end < len(v) else []
     )
-    return dict(text=text, at=point(v, j), type_id=num(v, j + 104), leaders=leaders)
+    return dict(
+        text=text, at=point(v, j), type_id=typ, leaders=leaders, runs=runs, **attrs
+    )
 
 
 def valid(x):
@@ -119,13 +209,34 @@ def decode(records, headers):
             pass
     if not views:
         return []
+    # The unassigned line style inherits the built-in Thin Lines subcategory.
+    styles = {}
+    default = None
+    for ident, data in records.items():
+        if data[:2] != b"\xcc\x08" or len(data) != 156:
+            continue
+        cat = num(data, 111)
+        if cat == -2000042:
+            name = "<Thin Lines>"
+            default = ident
+        else:
+            category = records.get(cat, b"")
+            if category[:2] != b"\xe1\x02":
+                continue
+            try:
+                name = string(category, 131)
+            except (ValueError, struct.error):
+                continue
+        weight = num(data, 147, "I")
+        if 1 <= weight <= 16:
+            styles[ident] = dict(style_id=ident, style=name, weight=weight)
     sketches = defaultdict(list)
     for i, v in records.items():
         tag = v[:2].hex()
         if tag not in ("de10", "ba03", "0808", "0c0a"):
             continue
         cat = headers.get(i, {}).get("category_id")
-        if cat not in (-2000300, -2000045, -2000051, -2002000, -2000260):
+        if cat not in (-2000300, -2000045, -2000051, -2002000, -2000260, -2000261):
             continue
         offset = next(
             (k for k in (38, 40, 42, 44) if len(v) >= k + 40 and num(v, k) == i), None
@@ -138,10 +249,12 @@ def decode(records, headers):
         view = views[owner]
         try:
             if tag == "de10":
-                row = dict(kind="TextNote", **read_note(v, offset))
+                row = dict(kind="TextNote", **read_note(v, offset, records))
             elif tag == "ba03":
                 curve = edge(v)
                 row = dict(kind="Detail" + curve["kind"], edge=curve)
+                style = num(v, offset + 89 if offset == 42 else offset + 91)
+                row.update(styles.get(default if style == -1 else style, {}))
                 if cat == -2000045:
                     row["sketch_id"] = num(v, offset + 99)
                     sketches[owner, row["sketch_id"]].append(i)
@@ -155,16 +268,25 @@ def decode(records, headers):
                     **finish(records, typ)
                 )
             else:
-                if num(v, offset + 67, "I") != 2 or len(v) != 1147:
+                automatic = cat == -2000261
+                if num(v, offset + 67, "I") != 2 or len(v) != (
+                    1167 if automatic else 1147
+                ):
                     raise ValueError()
-                a, b = point(v, offset + 71), point(v, offset + 95)
+                # Sloped geometry stores projected distances, not endpoint lengths.
+                mm = num(v, offset + 139, "d") * 304.8
+                if abs(mm - num(v, offset + 215, "d") * 304.8) > 0.001:
+                    raise ValueError()
+                ref = 979 if automatic else 967
                 row = dict(
                     kind="LinearDimension",
-                    a=a,
-                    b=b,
-                    mm=math.dist(a, b),
-                    refs=[num(v, j) for j in (967, 1017)],
-                    type_id=num(v, 470),
+                    automatic=automatic,
+                    locked=bool(v[offset + 199]),
+                    a=point(v, offset + 71),
+                    b=point(v, offset + 95),
+                    mm=mm,
+                    refs=[num(v, ref), num(v, ref + 50)],
+                    type_id=num(v, offset + 432),
                 )
             if not valid(row):
                 raise ValueError()
