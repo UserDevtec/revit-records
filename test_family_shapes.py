@@ -51,3 +51,67 @@ class FamilyShapeTests(unittest.TestCase):
             )
         fit_tapers(frames, seams, {1: (0, 0, 1)})
         self.assertAlmostEqual(project(frames[1], (0, 0.5))[0], 1.3 * 304.8)
+
+    def test_reference_before_constraints(self):
+        params = {5678: {"values": [0, 1]}}
+        root = bytes.fromhex("ffffffff610c") + bytes(16) + struct.pack("<q", 5678)
+        row = (
+            struct.pack("<I", 2) + struct.pack("<dqiB", 1.0, 100, -1, 0) * 2 + bytes(8)
+        )
+        data = root + struct.pack("<qqq", 1234, 1234, 1234) + row
+        definitions = {1234: {"name": "Height"}}
+        formulas(data[:-1], params, definitions)
+        self.assertNotIn("formula", params[5678])
+        formulas(data, params, definitions)
+        self.assertEqual(params[5678]["formula"], "Height")
+
+    def test_symbol_visibility(self):
+        from surface import hidden_faces
+
+        hidden = bytes.fromhex("e4c00800") + struct.pack(
+            "<IIHIH", 2, 4, 0x6EF, 5, 0x6EF
+        )
+        visible = bytes.fromhex("04c00800") + struct.pack("<IIH", 1, 5, 0x6EF)
+        self.assertEqual(hidden_faces(hidden + visible), {4})
+        self.assertFalse(hidden_faces(hidden[:-1]))
+
+    def test_hermite_grid(self):
+        from surface import hermite_point, hermite_patches, grid_faces
+
+        # z = u*v verifies both tangent directions and the mixed derivative.
+        rows = [
+            (x, y, x * y, 1, 0, y, 0, 1, x, 0, 0, 1) for y in (0, 1) for x in (0, 1)
+        ]
+        header = (
+            struct.pack("<I", 17)
+            + bytes(175)
+            + bytes.fromhex("01000001")
+            + struct.pack("<I", 4)
+        )
+        buf = (
+            header
+            + b"".join(struct.pack("<12d", *p) for p in rows)
+            + struct.pack("<IddIdd", 2, 0, 1, 2, 0, 1)
+        )
+        self.assertFalse(hermite_patches(buf[:-1]))
+        grid = hermite_patches(buf)[17][-1]
+        self.assertAlmostEqual(hermite_point(grid, 0.3, 0.7)[2], 304.8 * 0.21)
+        corners = [(0, 0), (1, 0), (1, 1), (0, 1), (0, 0)]
+        edges = [corners[i : i + 2] for i in range(4)]
+        self.assertEqual(len(grid_faces(grid, edges)), 1)
+        self.assertFalse(grid_faces(grid, edges[:-1]))
+
+    def test_translated_strip(self):
+        from surface import component_mesh
+
+        frame = (
+            None,
+            None,
+            None,
+            ([(0, (0, 0, 0)), (0.5, (1, 1, 0)), (1, (2, 0, 0))], (0, 0, 3)),
+        )
+        corners = [(0, 0), (1, 0), (1, 1), (0, 1), (0, 0)]
+        edges = [corners[i : i + 2] for i in range(4)]
+        faces = component_mesh({1: frame}, {1: edges}, {})
+        self.assertEqual(len(faces), 2)
+        self.assertEqual(faces[0][2], [1, 1, 3])

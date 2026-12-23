@@ -60,6 +60,8 @@ def records(folder):
 def after_constraints(data, pos, defs):
     original = pos
     for _ in range(256):
+        if pos == len(data):
+            return pos
         if pos + 8 > len(data):
             break
         if struct.unpack_from("<q", data, pos)[0] in defs:
@@ -221,6 +223,33 @@ def formulas(data, params, defs):
         ):
             return results
 
+    # Direct references have no child descriptors. Accept only repeated
+    # identical queues followed by a fully validated constraint suffix.
+    if all(tag.hex() == "610c" for _, _, tag in roots):
+        size = len(roots) * 8
+        if copies < 2:
+            return
+        candidates = set()
+        for key in defs:
+            for hit in re.compile(re.escape(struct.pack("<q", key))).finditer(
+                data, roots[-1][0] + 8
+            ):
+                start = hit.start()
+                end = start + size * copies
+                if (
+                    end > len(data)
+                    or data[start:end] != data[start : start + size] * copies
+                ):
+                    continue
+                ids = struct.unpack_from(f"<{len(roots)}q", data, start)
+                if all(k in defs for k in ids) and after_constraints(
+                    data, end, defs
+                ) == len(data):
+                    candidates.add(ids)
+        if len(candidates) == 1:
+            for (_, key, _), ref in zip(roots, candidates.pop()):
+                params[key]["formula"] = defs[ref]["name"]
+        return
     # Unary NOT can have constraint records before its trailing references.
     if len(roots) == 1 and roots[0][2].hex() == "7708":
         pattern = struct.pack("<II", 13, 1) + bytes.fromhex("ffffffff610c")

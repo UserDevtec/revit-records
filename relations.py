@@ -145,7 +145,11 @@ class Document:
         if (
             kind == 103
             and tag == "9e08"
-            and (b"\x04\x82\x08\x00" in v or b"\x02" + bytes(15) in v)
+            and (
+                b"\x04\x82\x08\x00" in v
+                or b"\x02" + bytes(15) in v
+                or (b"\xe4\x82\x08\x00" in v and b"\x04\x00\x08\x01" in v)
+            )
         ):
             self.cached[ident] = v
         if kind != 102:
@@ -330,6 +334,7 @@ class Document:
                         shapes[shape_key] = surface_mesh(
                             self.cached[geometry_id],
                             mullion=mullion,
+                            family_symbol=family_document,
                             plumbing=category == -2001160,
                         )
                     if self.headers.get(ident, {}).get("category_id") == -2001120:
@@ -478,8 +483,20 @@ class Document:
                 continue
             if ident in self.items and not native:
                 continue
-            groups = surface_mesh(cache, wall=True) or surface_mesh(
-                cache, wall=True, repair=True, recover_tapers=native
+            # A partial cylinder can close even while the outer Hermite
+            # shell is missing. Resolve the whole grid before the fallback.
+            groups = []
+            if native and b"\x01\x00\x00\x01" in cache:
+                from surface import hermite_patches
+
+                if hermite_patches(cache):
+                    groups = surface_mesh(
+                        cache, wall=True, repair=True, recover_tapers=True
+                    )
+            groups = (
+                groups
+                or surface_mesh(cache, wall=True)
+                or surface_mesh(cache, wall=True, repair=True, recover_tapers=native)
             )
             faces = [face for group in groups for face in group]
             if faces and all(

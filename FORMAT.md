@@ -152,3 +152,11 @@ Some RFA frames carry an axis followed by a reference ending in 8B 07. For a str
 In the observed BC 07 combination layout, three counted arrays of 64-bit IDs begin at offset 111. Members of the third list that also occur in the second can have separately exported meshes. Check the reciprocal reference and expose these under **Construction operands**. The C# comparison includes them even when the physical view hides them. This is a layout hypothesis and can include extra construction forms.
 
 Formula queues can start with parameter references (61 0C), grouping nodes (6A 0C) or unary negation (1A 11). The reader renders nested arithmetic, comparisons, logical operations, angles and selected functions. It checks repeated copies before emitting an expression. It does not evaluate formulas or solve constraints.
+
+### Family symbol solids and free-form surfaces
+
+A counted sequence of six-byte face references (32-bit face ID, tag EF 06) can follow 04 C0 08 00 or E4 C0 08 00. In the observed family symbol caches the latter marks hidden variants. Suppress only entire connected components whose face IDs are all explicitly hidden and have no visible reference.
+
+Some rectangular Hermite patches store a counted grid of 96-byte records followed by two counted knot vectors. Each record contains position, two first derivatives, and a mixed derivative. Tensor-product cubic interpolation uses the actual parameter intervals. Other ruled strips can be recovered when paired end rails differ by a single translation verified at every sample. Repeated meridian descriptors can supply radii for a closed torus. These reconstructions approximate tessellation. They do not establish equivalence to the original solid topology.
+
+A direct formula reference can be repeated once per type plus one default copy with constraint rows after the last copy. Decode only unambiguous repeated references with a validated suffix. Literal lengths retain stored precision, which can differ from rounded display text.

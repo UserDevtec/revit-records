@@ -64,6 +64,14 @@ def project(frame, uv, cone=False):
     origin, u, w, cyl = frame
     x, y = uv
     if cyl:
+        if len(cyl) == 2:
+            samples, shift = cyl
+            pt = min(samples, key=lambda item: abs(item[0] - x))
+            if abs(pt[0] - x) > 1e-6 or not -1e-6 <= y <= 1.000001:
+                return [math.inf] * 3
+            return [a + y * b for a, b in zip(pt[1], shift)]
+        if len(cyl) == 3:
+            return hermite_point(cyl, x, y)
         if len(cyl) == 7:
             radius = cyl[3] + y * cyl[4]
             axial = cyl[5] + y * cyl[6]
@@ -219,9 +227,12 @@ def surface_mesh(
     mullion=False,
     plumbing=False,
     recover_tapers=False,
+    family_symbol=False,
 ):
     tapered = {} if recover_tapers and wall else None
     planes = wall_frames(v, tapered) if wall else frames(v)
+    if recover_tapers and wall:
+        planes.update(hermite_patches(v))
     if not planes:
         return []
     hidden_edges = defaultdict(int)
@@ -235,6 +246,8 @@ def surface_mesh(
         pattern = rb"[\x04\xe4]\x02\x08\x00"
     if repair:
         repair_frames(v, planes, pattern)
+    if recover_tapers and wall:
+        translated_rails(v, planes, pattern)
     seams = []
     for m in re.finditer(pattern, v):
         j = m.start()
@@ -296,6 +309,7 @@ def surface_mesh(
                     break
     if recover_tapers:
         fit_bends(planes, seams)
+        fit_closed_rings(v, planes, seams)
     if tapered:
         fit_tapers(planes, seams, tapered)
     fitted = fit_rims(planes, seams) if plumbing else set()
@@ -347,6 +361,7 @@ def surface_mesh(
     # A single type may cache alternate solids. Preserve connected components
     # so the instance bounds can reject an entire incompatible solid.
     components = []
+    hidden = hidden_faces(v) if family_symbol else set()
     remaining = set(paths)
     while remaining:
         seed = min(remaining)
@@ -357,6 +372,8 @@ def surface_mesh(
                 remaining.remove(key)
                 group[key] = paths[key]
                 stack.extend(sorted(adjacent[key]))
+        if group.keys() <= hidden:
+            continue
         # Keep seam edges for adjoining faces, omit only fully flagged end caps.
         if mullion:
             group = {
@@ -378,17 +395,32 @@ def surface_mesh(
                 for k, edges in group.items()
                 if rings([list(e) for e in edges])
             }
-        faces = component_mesh(planes, group, modes)
+        faces = component_mesh(planes, group, modes, recover_tapers)
         if faces:
             components.append(faces)
     return components
 
 
-def component_mesh(planes, paths, modes):
+def component_mesh(planes, paths, modes, family_form=False):
     result = []
     for key, edges in paths.items():
         frame = planes[key]
         faces = None
+        if frame[-1] and len(frame[-1]) == 2:
+            if len(edges) != 4 or not rings([list(e) for e in edges]):
+                return []
+            xs = [x for x, _ in frame[-1][0]]
+            for a, b in zip(xs, xs[1:]):
+                result.append(
+                    [project(frame, p) for p in ((a, 0), (b, 0), (b, 1), (a, 1))]
+                )
+            continue
+        if frame[-1] and len(frame[-1]) == 3:
+            patch = grid_faces(frame[-1], edges)
+            if not patch:
+                return []
+            result.extend(patch)
+            continue
         if frame[-1] and len(frame[-1]) == 7:
             # Join the two sampled rails directly. Interpolating a trim
             # in UV would bulge past a planar wrench flat.
@@ -491,6 +523,19 @@ def component_mesh(planes, paths, modes):
                 ]
 
             xx, yy = samples(xs), samples(ys)
+            # Retain the stored trim tessellation for long tube bends.
+            if family_form and max(xs) - min(xs) >= 2 and high - low > 3:
+                rails = [
+                    sorted(set(x for x, y in loops[0] if abs(y - level) < 1e-6))
+                    for level in (low, high)
+                ]
+                ends = sorted(set(y for x, y in loops[0] if abs(x - min(xs)) < 1e-6))
+                if min(map(len, rails)) >= 5 and len(ends) >= 5:
+                    outer = max(rails, key=len)
+                    # Preserve the regular grid for half-turns whose outer
+                    # rail already passes through the central extremum.
+                    if abs(max(xs) - min(xs) - math.pi) > 1e-6 or len(outer) % 2 == 0:
+                        xx, yy = outer, ends
             for x1, x2 in zip(xx, xx[1:]):
                 for y1, y2 in zip(yy, yy[1:]):
                     result.append(
@@ -614,7 +659,11 @@ def fit_tapers(planes, seams, tapered):
     samples = defaultdict(list)
     for a, b, points, _ in seams:
         for k, neighbor, j in ((a, b, 0), (b, a, 2)):
-            if k not in tapered or neighbor in tapered or planes[neighbor][-1]:
+            if (
+                k not in tapered
+                or neighbor in tapered
+                or len(planes[neighbor][-1] or ()) not in (0, 4)
+            ):
                 continue
             o, u, w, _ = planes[k]
             for q in points:
@@ -680,3 +729,208 @@ def fit_bends(planes, seams):
             for x, y, _, pt in row
         ):
             planes[k] = trial
+
+
+def hermite_patches(v):
+    """Read rectangular Hermite grids. Each knot has P, Pu, Pv and Puv."""
+    result = {}
+    for hit in re.finditer(rb"\x01\x00\x00\x01", v):
+        j = hit.end() + 4
+        if hit.start() < 179 or j > len(v):
+            continue
+        key = struct.unpack_from("<I", v, hit.start() - 179)[0]
+        n = struct.unpack_from("<I", v, j - 4)[0]
+        end = j + 96 * n
+        if not (0 < key < 100000 and 4 <= n <= 16384 and end + 40 <= len(v)):
+            continue
+        a = struct.unpack_from("<I", v, end)[0]
+        if not 2 <= a <= n // 2 or end + 8 + 8 * a > len(v):
+            continue
+        b = struct.unpack_from("<I", v, end + 4 + 8 * a)[0]
+        if a * b != n or end + 8 + 8 * (a + b) > len(v):
+            continue
+        u = struct.unpack_from(f"<{a}d", v, end + 4)
+        w = struct.unpack_from(f"<{b}d", v, end + 8 + 8 * a)
+        if not all(
+            -1e5 < l < r < 1e5 for knots in (u, w) for l, r in zip(knots, knots[1:])
+        ):
+            continue
+        points = list(struct.iter_unpack("<12d", v[j:end]))
+        if all(abs(x) < 1e7 for row in points for x in row):
+            result[key] = (None, None, None, (u, w, points))
+    return result
+
+
+def hermite_point(grid, x, y):
+    from bisect import bisect_right
+
+    def basis(knots, value):
+        k = max(0, min(len(knots) - 2, bisect_right(knots, value) - 1))
+        h = knots[k + 1] - knots[k]
+        t = min(1.0, max(0.0, (value - knots[k]) / h))
+        return k, (
+            (1 - 3 * t * t + 2 * t**3, h * t * (1 - t) ** 2),
+            (3 * t * t - 2 * t**3, h * t * t * (t - 1)),
+        )
+
+    u, v, points = grid
+    i, us = basis(u, x)
+    j, vs = basis(v, y)
+    p = [0.0, 0.0, 0.0]
+    for dy, (b, db) in enumerate(vs):
+        for dx, (a, da) in enumerate(us):
+            row = points[(j + dy) * len(u) + i + dx]
+            for d in range(3):
+                p[d] += (
+                    a * b * row[d]
+                    + da * b * row[d + 3]
+                    + a * db * row[d + 6]
+                    + da * db * row[d + 9]
+                )
+    return [304.8 * r for r in p]
+
+
+def grid_faces(grid, edges):
+    u, v, _ = grid
+    if len(edges) != 4 or len(rings([list(e) for e in edges])) != 1:
+        return []
+    for edge in edges:
+        if not any(
+            all(abs(pt[axis] - side) < 1e-6 for pt in edge)
+            for axis, knots in enumerate((u, v))
+            for side in (knots[0], knots[-1])
+        ):
+            return []
+
+    def samples(knots, axis):
+        start, end = knots[0], knots[-1]
+        rails = [
+            sorted(pt[axis] for pt in e)
+            for e in edges
+            if abs(e[0][axis] - e[-1][axis]) > 1e-7
+        ]
+        if len(rails) != 2 or any(
+            abs(r[0] - start) > 1e-6 or abs(r[-1] - end) > 1e-6 for r in rails
+        ):
+            return []
+        values = set(rails[0] + rails[1])
+        if len(knots) > 2 and len(values) < 3:
+            values.add((start + end) / 2)
+        return sorted(values)
+
+    xs, ys = samples(u, 0), samples(v, 1)
+    if not xs or not ys or len(xs) * len(ys) > 16384:
+        return []
+    rows = [[hermite_point(grid, x, y) for x in xs] for y in ys]
+    return [
+        [a[i], a[i + 1], b[i + 1], b[i]]
+        for a, b in zip(rows, rows[1:])
+        for i in range(len(xs) - 1)
+    ]
+
+
+def hidden_faces(data):
+    """IDs of faces in explicitly hidden family symbol solids."""
+    hidden, visible = set(), set()
+    for hit in re.finditer(rb"[\xe4\x04]\xc0\x08\x00", data):
+        j = hit.end()
+        if j + 4 > len(data):
+            continue
+        n = struct.unpack_from("<I", data, j)[0]
+        if not 0 < n <= 65536 or j + 4 + 6 * n > len(data):
+            continue
+        rows = list(struct.iter_unpack("<IH", data[j + 4 : j + 4 + n * 6]))
+        if all(key and tag == 0x6EF for key, tag in rows):
+            (hidden if data[j - 4] == 0xE4 else visible).update(key for key, _ in rows)
+    return hidden - visible
+
+
+def fit_closed_rings(data, planes, seams):
+    """Recover a ring from repeated meridian records and check every seam."""
+    keys = {
+        k
+        for k, frame in planes.items()
+        if len(frame[-1] or ()) == 5 and not frame[-1][3]
+    }
+    if len(keys) < 4 or len(keys) != len(planes):
+        return
+    radii = []
+    for hit in re.finditer(rb"\x04\x00\x08\x01", data):
+        if hit.end() + 80 > len(data):
+            continue
+        row = struct.unpack_from("<10d", data, hit.end())
+        if (
+            unit(row[2:5])
+            and unit(row[5:8])
+            and 0 < row[8] < row[9] < 1e5
+            and abs(row[1] - row[0] - math.pi) < 1e-6
+        ):
+            radii.append(row[8:])
+    if len(radii) != len(keys) or len(set(radii)) != 1:
+        return
+    minor, major = radii[0]
+    trial = {
+        key: (o, u, w, (*c[:3], major, minor)) for key, (o, u, w, c) in planes.items()
+    }
+    degree = defaultdict(int)
+    for a, b, points, _ in seams:
+        degree[a] += 1
+        degree[b] += 1
+        if any(
+            math.dist(project(trial[a], q[:2]), project(trial[b], q[2:])) > 0.05
+            for q in points
+        ):
+            return
+    if all(degree[k] == 4 for k in keys):
+        planes.update(trial)
+
+
+def translated_rails(v, planes, pattern):
+    """Recognize translated ruled patches between planar end caps."""
+    keys = set()
+    for hit in re.finditer(rb"\x04\x00\x08\x00", v):
+        j = hit.start()
+        if (
+            j + 201 <= len(v)
+            and v[j + 192 : j + 194] == v[j + 198 : j + 200] == b"\x7d\x08"
+        ):
+            keys.add(struct.unpack_from("<I", v, j + 8)[0])
+    keys.difference_update(planes)
+    if not keys:
+        return
+    rails = defaultdict(list)
+    for hit in re.finditer(pattern, v):
+        j = hit.start()
+        if j + 96 > len(v):
+            continue
+        a, b, e, d, f, g, n = struct.unpack_from("<7I", v, j + 4)
+        if not (e and d and f and g and 1 <= n <= 4096 and j + 96 + 32 * n <= len(v)):
+            continue
+        for key, cap, idx in ((a, b, 0), (b, a, 2)):
+            if key not in keys or cap not in planes or planes[cap][-1]:
+                continue
+            pts = []
+            for t in (n, *range(n), n + 1):
+                q = struct.unpack_from("<4d", v, j + 32 + 32 * t)
+                if not all(abs(x) < 1e5 for x in q):
+                    break
+                pts.append(
+                    (q[idx], q[idx + 1], project(planes[cap], q[2 - idx : 4 - idx]))
+                )
+            if len(pts) == n + 2:
+                rails[key].append(sorted(pts))
+    for k, pair in rails.items():
+        if len(pair) != 2:
+            continue
+        lo, hi = sorted(pair, key=lambda row: row[0][1])
+        if len(lo) != len(hi) or abs(lo[0][0]) > 1e-6 or abs(lo[-1][0] - 1) > 1e-6:
+            continue
+        shift = [b - a for a, b in zip(lo[0][2], hi[0][2])]
+        if all(
+            abs(x - t) < 1e-6
+            and abs(y) < 1e-6
+            and abs(z - 1) < 1e-6
+            and math.dist([a + d for a, d in zip(pt, shift)], dest) < 0.05
+            for (x, y, pt), (t, z, dest) in zip(lo, hi)
+        ):
+            planes[k] = (None, None, None, ([(x, pt) for x, y, pt in lo], shift))
