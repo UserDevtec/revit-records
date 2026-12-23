@@ -18,9 +18,9 @@ copyfile(tools / "LICENSE-pyodide.txt", out / "LICENSE-pyodide.txt")
 package = Path("revit_records")
 modules = {
     "": "__init__ reader",
-    "decode": "__init__ builtin_fields fabrication family_structure parameters project_info relations semantics settings systems view_filters",
+    "decode": "__init__ builtin_fields drafting fabrication family_structure parameters project_info relations semantics settings systems view_filters",
     "geometry": "__init__ analytical flights measure mesh primitives ruled stair_profiles surface",
-    "reports": "__init__ model steel webgl",
+    "reports": "__init__ model drafting steel webgl",
 }
 with ZipFile(out / "reader.zip", "w", ZIP_DEFLATED) as archive:
     for folder, names in modules.items():
@@ -54,4 +54,5 @@ for source in (
         result = result.replace(f"__{key.upper()}__", payload, 1)
     (out / source.name).write_text(result, encoding="utf8")
 
+copyfile("examples/details/Details.html", out / "Details.html")
 build_routes(out)

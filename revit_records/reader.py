@@ -289,6 +289,13 @@ def _decode(source, out, display_name=None):
         from revit_records.decode.systems import extend
         from revit_records.decode.fabrication import attach
 
+        from revit_records.decode.drafting import decode as drafting_views
+
+        drawings = drafting_views(project_records, document.headers)
+        if drawings:
+            from revit_records.reports.drafting import write
+
+            write(out, drawings)
         extend(document, project_records, items)
         attach(out, items, document)
         details = project_info.decode(

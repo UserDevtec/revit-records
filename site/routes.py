@@ -10,6 +10,7 @@ DEMOS = {
     "Steel": "steel-joints",
     "Systems": "systems",
     "Atlas": "atlas",
+    "Details": "construction-details",
     "Filters": "view-filters",
     "Nested": "nested-families",
     "Bay": "reference-planes",

@@ -37,6 +37,7 @@ class SiteRoutes(unittest.TestCase):
             )
             self.assertEqual(data["steel-joints/twelve-bolts"][2], "Twelve bolts")
             self.assertIn("view-filters/clash-review", data)
+            self.assertIn("construction-details/d02-window-sill", data)
             self.assertEqual(len(data), len(set(map(tuple, data.values()))))
             for key in [*data, "local"]:
                 self.assertRegex(key, r"^[a-z0-9-]+(?:/[a-z0-9-]+)*$")
@@ -47,7 +48,7 @@ class SiteRoutes(unittest.TestCase):
                 )
                 self.assertIn("app.js?v=", page)
                 self.assertIn("routes.js?v=", page)
-                self.assertEqual(page.count("<a data-demo="), 7)
+                self.assertEqual(page.count("<a data-demo="), len(routes["DEMOS"]))
 
     def test_empty_slug(self):
         with self.assertRaises(ValueError):

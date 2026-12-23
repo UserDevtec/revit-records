@@ -1,0 +1,16 @@
+{
+  "matched": {
+    "ViewDrafting": 3,
+    "leaders": 27,
+    "TextNote": 44,
+    "FilledRegion": 108,
+    "DetailLine": 522,
+    "hatch grids": 8,
+    "DetailArc": 2,
+    "LinearDimension": 6
+  },
+  "excluded_automatic_dimensions": 226,
+  "failures": [],
+  "unexpected": [],
+  "flagged": []
+}

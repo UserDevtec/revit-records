@@ -49,11 +49,11 @@ async function openFile(files) {
   finish();
   $("message").hidden = false;
   document.querySelector("[role=status]").textContent="Starting the reader…";
-  worker = new Worker("worker.js");
+  worker = new Worker("worker.js"+version);
   worker.onerror = () => finish("The reader stopped. Try reloading or use the desktop version.");
   worker.onmessage = ({data}) => {
     if(data.error) finish(data.error);
-    else if(data.page) showLocal(data.page,file.name);
+    else if(data.page) showLocal(data.page,file.name,data.details);
     else document.querySelector("[role=status]").textContent = data.message;
   };
   worker.postMessage({file,reference:refs[0]});
@@ -102,8 +102,17 @@ window.addEventListener("message",e=>{
   if(location.href!==target.href)history[replace?"replaceState":"pushState"](null,"",target);
   heading(activeDemo,section,title);
 });
-function showLocal(page,name){
-  localModel={page,name};
+function showLocal(page,name,details){
+  localModel={page,name,details};
+  const toggle=$("switchView");
+  toggle.hidden=!details;
+  let drawing=false;
+  toggle.textContent="Details";
+  toggle.onclick=()=>{
+    drawing=!drawing;
+    display(drawing?details:page,drawing?name+" - Details":name);
+    toggle.textContent=drawing?"3D model":"Details";
+  };
   if(path()!=="local")history.pushState(null,"",new URL("local/",root));
   activeDemo=null;
   for(const a of demos.values())a.removeAttribute("aria-current");
@@ -111,9 +120,9 @@ function showLocal(page,name){
 }
 async function navigate(){
   const id=++request;
-  finish();activeDemo=null;
+  finish();activeDemo=null;$("switchView").hidden=true;
   if(path()==="local"){
-    if(localModel)return showLocal(localModel.page,localModel.name);
+    if(localModel)return showLocal(localModel.page,localModel.name,localModel.details);
     $("file").textContent="Local file";
     $("save").hidden=true;
     return finish("This model stays on your device. Choose Open file to load it again.");
