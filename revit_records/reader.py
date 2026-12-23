@@ -285,6 +285,9 @@ def _decode(source, out, display_name=None):
     if source.suffix.lower() == ".rvt":
         import json
 
+        from revit_records.decode.systems import extend
+
+        extend(document, project_records, items)
         details = project_info.decode(
             project, project_records, items, document.builtins
         )

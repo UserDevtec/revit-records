@@ -17,6 +17,10 @@ CATEGORIES = {
     # Standard category labels from the Revit 2026 project category table.
     -2010001: "Point Clouds",
     -2009060: "Structural Rebar Couplers",
+    -2009038: "Plates",
+    -2009041: "Bolts",
+    -2000079: "Area Boundaries",
+    -2000321: "Curtain Wall Grids",
     -2009030: "Structural Connections",
     -2009017: "Structural Fabric Areas",
     -2009016: "Structural Fabric Reinforcement",
@@ -275,6 +279,7 @@ class Document:
         self.wall_symbols = set()
         self.options = {}
         self.option_sets = {}
+        self.cad_instances = {}
         self.shaft_links = defaultdict(list)
         self.stair_records = {}
         self.widths = {}
@@ -297,7 +302,18 @@ class Document:
             and tag == "9e08"
             and (
                 b"\x04\x82\x08\x00" in v
-                or self.record_tags.get(ident) in ("ee04", "0808", "8e0d", "910d")
+                or self.record_tags.get(ident)
+                in (
+                    "0404",
+                    "590e",
+                    "930c",
+                    "9906",
+                    "a806",
+                    "ee04",
+                    "0808",
+                    "8e0d",
+                    "910d",
+                )
                 or b"\x02" + bytes(15) in v
                 or (b"\xe4\x82\x08\x00" in v and b"\x04\x00\x08\x01" in v)
             )
@@ -306,6 +322,8 @@ class Document:
         if kind != 102:
             return
         self.record_tags[ident] = tag
+        if tag == "7a09":
+            self.cad_instances[ident] = v
         if tag in ("a30a", "6e08", "c507"):
             from revit_records.decode.builtin_fields import stored
 
@@ -887,6 +905,17 @@ class Document:
                 wall_quantities(obj)
             if obj.get("type_id") in self.names:
                 obj["type_name"] = self.names[obj["type_id"]]
+        if self.cad_instances:
+            from revit_records.decode.systems import cad_lines
+
+            for key, v in self.cad_instances.items():
+                meta = self.headers.get(key, {})
+                if key not in self.items and meta.get("category_id") == -2000196:
+                    obj = cad_lines(v, self.cached)
+                    if obj:
+                        self.items[key] = dict(
+                            id=key, category=CATEGORIES[-2000196], **meta, **obj
+                        )
         return [
             r
             for r in self.items.values()

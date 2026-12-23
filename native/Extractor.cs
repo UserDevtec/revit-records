@@ -231,10 +231,12 @@ public static class Extractor
         JsonSerializer.Serialize(stream, new { locations, views, graphics, lines, active = document.ActiveProjectLocation.Id.Value });
     }
 
-    public static void Write(Document document, string path)
+    public static void Write(Document document, string path) => WriteInView(document, path, null);
+
+    public static void WriteInView(Document document, string path, View? view)
     {
         using var file = new StreamWriter(new FileStream(path, FileMode.CreateNew, FileAccess.Write));
-        using var options = new Options { DetailLevel = ViewDetailLevel.Fine, IncludeNonVisibleObjects = false };
+        using var options = view == null ? new Options { DetailLevel = ViewDetailLevel.Fine } : new Options { View = view };
         foreach (bool types in new[] { false, true })
         {
             using var collector = new FilteredElementCollector(document);

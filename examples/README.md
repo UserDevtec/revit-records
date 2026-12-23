@@ -4,6 +4,7 @@ Start with a standalone [WebGL example](webgl/README.md) or inspect the [combine
 
 | Collection | What to explore |
 | --- | --- |
+| [Steel and systems](systems/README.md) | Two bolted steel connections, electrical and mechanical systems, areas, reinforcement and CAD imports |
 | [Category atlas](atlas/README.md) | 18 wall and 20 floor studies, services, analytical panels, shafts, 61 family categories and 91 DirectShape categories |
 | [View filters](filters/README.md) | 28 projects and a four-view WebGL example with rules, hidden elements and overrides |
 | [View settings](settings/README.md) | 16 projects comparing view templates, category graphics and unit formats |

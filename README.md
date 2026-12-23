@@ -2,7 +2,7 @@
 
 Read geometry, parameters and project information from trusted Revit 2026 RVT and RFA files. The offline reader runs without Revit and produces interactive HTML, OBJ, CSV and JSON reports.
 
-**[Open the browser viewer](https://userdevtec.github.io/revit-records/)** · [3D category atlas](https://userdevtec.github.io/revit-records/Atlas.html) · [Explore sample models](examples/README.md) · [Read a file locally](docs/usage.md)
+**[Open the browser viewer](https://userdevtec.github.io/revit-records/)** · [Steel joints](https://userdevtec.github.io/revit-records/Steel.html) · [3D category atlas](https://userdevtec.github.io/revit-records/Atlas.html) · [Explore sample models](examples/README.md) · [Read a file locally](docs/usage.md)
 
 The browser processes files on your device. Large models may exceed browser memory. Exported reports can contain project addresses, author names and other private data.
 

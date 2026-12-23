@@ -4,6 +4,8 @@
 
 Use trusted files. Test coverage focuses on Revit 2026. A browser can exhaust memory on projects that the desktop app can handle. Use the desktop reader if you need the diagnostic files or the classic software view.
 
+For steel, choose one RVT and its matching C# Fine-view JSONL together. The reference layer adds missing steel meshes only and displays its source. See [steel and systems](../examples/systems/README.md) for limitations and examples.
+
 ## Build locally
 
 Run these commands from the repository root with Python and npm installed.

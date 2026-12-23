@@ -244,7 +244,7 @@ def family_mesh(r):
             # Keep independent in-bounds faucet and basin components when
             # an optional drain assembly extends outside the instance.
             r["partial_geometry"] = True
-    if result:
+    if result and "cut_length_mm" not in r:
         r["geometry_source"] = "cached surfaces" if cache else "embedded profile"
     return result
 

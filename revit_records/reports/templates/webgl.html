@@ -38,6 +38,7 @@ summary{cursor:pointer;font-weight:600;margin:7px 0}#list{max-height:34vh;overfl
 #atlas:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:12px}
 #atlas button{padding:7px 4px;font-size:12px}
 #atlas button[aria-pressed=true]{color:white;background:#12675f;border-color:#12675f}
+#studyNote{background:#e8f4f2;color:#234d50;padding:12px;border-left:3px solid #269487;border-radius:4px;font-size:13px;margin:10px 0}
 </style>
 <header><b>REVIT RECORDS</b><strong id="title"></strong><span id="status">Loading model…</span><button hidden id="projectOpen">Project information</button><a href="index.html" id="classic">Classic view</a></header>
 <dialog id="projectDialog" aria-labelledby="projectTitle"><div id="projectBar"><h2 id="projectTitle">Project information</h2><button id="projectSave">Export JSON</button><button id="projectClose" aria-label="Close project information">Close</button></div><div id="projectTabs"></div><div id="projectBody"></div><small id="projectHint">Read locally from the RVT. Saved reports can contain project addresses and coordinates.</small></dialog>
@@ -66,7 +67,7 @@ for(let [id,category_id,tag,box] of info.inventory){
  let r=rows.get(id);if(!r){r={id,category_id,kind:"Record"};rows.set(id,r)}
  if(tag)r.record_tag=tag;if(box&&!r.bounds_3d_mm)r.bounds_3d_mm=box;
 }
-if(!info.atlas&&location.protocol==="http:"){
+if(!info.study&&!info.atlas&&location.protocol==="http:"){
  let a=el("a","Open file",$("classic").parentNode);a.href="../";
  let save=el("a","Save 3D page",a.parentNode);save.href="webgl.html";save.download=info.name+".html";
 }else if(!location.pathname.endsWith("/webgl.html"))$("classic").hidden=true;
@@ -82,7 +83,8 @@ if(info.family){
  if(traces.size)$("scope").add(new Option("Reference traces","references"));
 }
 if([...rows.values()].some(r=>r.construction_operand))$("scope").add(new Option("Construction operands","operands"));
-const atlas=info.atlas||(info.name==="Atlas.rvt"&&[...rows.values()].some(r=>r.mark==="F14 - folded slab"));
+const atlas=info.study||info.atlas||(info.name==="Atlas.rvt"&&[...rows.values()].some(r=>r.mark==="F14 - folded slab"));
+Object.assign(rgb,{"Structural Framing":"#588c9a",Plates:"#519d9a",Bolts:"#ec9950","Structural Connections":"#d78b52",Areas:"#44b2a1","Detail Items":"#ddb168"});
 if(atlas)Object.assign(rgb,{Walls:"#e7995b",Floors:"#45a59d","Analytical Panels":"#558cb6","Shaft Openings":"#ca552e"});
 let atlasTest=null;
 function setupAtlas(){
@@ -102,12 +104,23 @@ function setupAtlas(){
   "Native set":native,"Equipment":r=>native(r)&&r.kind==="FamilyInstance"&&r.origin_mm?.[1]===26800
  };
  const panel=$("atlas");panel.hidden=false;
+ if(info.study){
+  const note=el("p","",panel.parentNode);note.id="studyNote";panel.after(note);
+  for(const key of Object.keys(presets))delete presets[key];
+  for(const [name,group] of Object.entries(info.study))presets[name]=r=>group.ids.includes(r.id);
+  $("scope").hidden=$("level").hidden=true;
+ }
  for(const [name,test] of Object.entries(presets)){
   const b=button(name,panel,()=>{
    for(const a of panel.children)a.setAttribute("aria-pressed",String(a===b));
    atlasTest=test;$("scope").value="all";$("query").value="";$("level").value="";$("clip").value=100;
    az=name==="Shaft" ? -.62 : -.32;
    tilt=name==="Floors" ? .99 : name==="Walls + floors" ? .81 : .55;
+   if(info.study){
+    const group=info.study[name];$("studyNote").textContent=group.note;
+    az=group.az??-.53;tilt=group.tilt??.62;
+    if(group.records)$("scope").value="records";
+   }
    viewPicker.value="";applyView()
   })
  }
@@ -123,7 +136,7 @@ for(let r of rows.values()){
  if(r.kind==="Level")levels.set(r.id,r.name||String(r.id));
  let mesh=scene.meshes[r.id];
  r._group=r.construction_operand?"operands":traces.has(r.id)?"references":mesh?(/Analytical/.test(r.category)?"analysis":["Rooms","Spaces"].includes(r.category)?"volumes":"physical"):r.bounds_3d_mm?"bounds":"records";
- r._i=byIndex.length;byIndex.push(r);r._search=[r.id,r.category,r.name,r.family,r.type_name,r.mark,r.kind,r.comments].join(" ").toLowerCase();
+ r._i=byIndex.length;byIndex.push(r);r._search=[r.id,r.category,r.name,r.family,r.type_name,r.mark,r.kind,r.comments,r.geometry_source].join(" ").toLowerCase();
  groups.set(r._group,(groups.get(r._group)||0)+1);
 }
 for(let [id,name] of levels){const a=el("option",name,$("level"));a.value=id}
@@ -174,7 +187,7 @@ function applyView(){
   r._hidden=hidden.has(r.id)||hiddenCats.has(r.category_id);
   if(!r._box)continue;
   const s={...categories.get(r.category_id),...styles.get(r.id),...individual.get(r.id)};
-  const hex=(s.surface_visible!==false&&s.surface_color)||(s.surface_background_visible!==false&&s.surface_background_color)||s.color||color(r.category);
+  const hex=(s.surface_visible!==false&&s.surface_color)||(s.surface_background_visible!==false&&s.surface_background_color)||s.color||r.display_color||color(r.category);
   const col=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255).map(x=>s.halftone ? .5*x+.5 : x);
   r._opacity=1-(s.transparency||0)/100;
   r._style=g?s:null;
@@ -375,7 +388,7 @@ let v=0,t=0,l=indexCount;
 function vertex(p,col,i){let k=v++*7;verts[k]=p[0];verts[k+1]=p[1];verts[k+2]=p[2];verts[k+3]=col[0];verts[k+4]=col[1];verts[k+5]=col[2];verts[k+6]=i}
 for(let r of rows.values()){
  const g=scene.meshes[r.id],box=r.bounds_3d_mm;if(!g&&!box)continue;
- const start=v,hex=color(r.category),col=[1,3,5].map(j=>parseInt(hex.slice(j,j+2),16)/255);
+ const start=v,hex=r.display_color||color(r.category),col=[1,3,5].map(j=>parseInt(hex.slice(j,j+2),16)/255);
  let lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
  r._t=t;r._l=l;
  if(g){
@@ -463,12 +476,12 @@ function select(r){
  if(r._box){button("Focus",acts,()=>fit([r]));button("Isolate",acts,()=>{isolate=r;filter();select(r)})}
  if(isolate)button(atlas?"Back to group":"Show all",acts,()=>{isolate=null;filter()});
  for(let [key,id] of [["Parent",r.parent],["Host",r.host],["Level",r.level],...(r.children||[]).map(i=>["Child",i]),
-  ...(r.shaft_ids||[]).map(i=>["Shaft",i]),...(r.cut_floor_ids||[]).map(i=>["Cut floor",i]),
+  ...(r.input_ids||[]).map(i=>["Input",i]),...(r.member_ids||[]).map(i=>["Member",i]),...(r.shaft_ids||[]).map(i=>["Shaft",i]),...(r.cut_floor_ids||[]).map(i=>["Cut floor",i]),
   ...(r.opening_ids||[]).map(i=>["Opening",i])]){
   if(rows.has(id))button(key+" "+id,acts,()=>{let x=rows.get(id);select(x);if(atlas&&isolate&&x._box){isolate=x;filter();select(x)}else if(x._box&&!isolate)fit([x])})
  }
- for(let [key,title] of [["builtin_parameters","Built-in parameters"],["instance_parameters","Instance parameters"],["type_parameters","Type parameters"]]){
-  if(r[key]?.length){let h=section(d,title+" · "+r[key].length);h.open=key==="instance_parameters";properties(h,r[key].map(p=>[p.name,p.value_mm!=null?p.value_mm+" mm":p.value]))}
+ for(let [key,title] of [["reference_parameters","C# reference parameters"],["builtin_parameters","Built-in parameters"],["instance_parameters","Instance parameters"],["type_parameters","Type parameters"]]){
+  if(r[key]?.length){let h=section(d,title+" · "+r[key].length);h.open=key==="instance_parameters"||key==="reference_parameters";properties(h,r[key].map(p=>[p.name,p.value_mm!=null?p.value_mm+" mm":p.value]))}
  }
  properties(d,Object.entries(r).filter(([k,v])=>!k.startsWith("_")&&typeof v!=="object"));
  if(r._box)properties(d,[["Bounds in mm",r._box.map(p=>p.map(x=>+x.toFixed(2)).join(", ")).join(" → ")]])
@@ -523,5 +536,13 @@ new ResizeObserver(()=>{let d=Math.min(2,devicePixelRatio);cv.width=Math.max(1,M
 const initial=groups.get("physical")?"physical":Object.keys(scene.meshes).length?"all":groups.get("bounds")?"bounds":"records";
 $("scope").value=initial;
 if(atlas)setupAtlas();else if(info.initialView){viewPicker.value=String(info.initialView);applyView()}else filter();
-$("status").textContent="WebGL 2 · Local file";
+$("status").textContent=info.reference?"RVT + C# steel reference":info.study?"RVT geometry":"WebGL 2 · Local file";
+if(info.reference&&!info.study){
+ const notice=el("p",info.reference.length+(info.reference.length===1?" steel record uses":" steel records use")+" C# reference geometry. Other geometry was decoded from the model.",$("atlas").parentNode);
+ notice.id="studyNote";$("atlas").after(notice)
+}else if(!info.study&&[...rows.values()].some(r=>["SteelPlate","SteelBolts","StructuralConnectionHandler"].includes(r.kind)&&!scene.meshes[r.id])){
+ const hint=el("p","Steel details are not decoded. Open the RVT with its matching Fine view JSONL to see reference geometry.",$("atlas").parentNode);
+ hint.id="studyNote";$("atlas").after(hint);
+ button("Inspect steel records",hint,()=>{$("scope").value="records";$("query").value="Steel";refresh()}).style.marginTop="8px"
+}
 </script></html>
