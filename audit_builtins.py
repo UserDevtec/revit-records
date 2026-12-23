@@ -28,7 +28,7 @@ BY_CATEGORY = {
         -1001951: "offset_mm",
         -1001954: "structural",
         -1001900: "thickness_mm",
-        -1001654: "top_mm",
+        -1001654: "top_core_mm",
         -1001598: "top_mm",
     },
     "Runs": {
@@ -44,7 +44,7 @@ BY_CATEGORY = {
         -1007206: "riser_height_mm",
         -1007250: "tread_depth_mm",
         -1007246: "risers",
-        -1151110: "risers",
+        -1151110: "desired_risers",
     },
     "Landings": {-1151507: "thickness_mm"},
     "Walls": {

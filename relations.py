@@ -111,6 +111,9 @@ class Document:
             self.cached[ident] = v
         if kind != 102:
             return
+        if tag == "1507" and self.headers.get(ident, {}).get("category_id") == -2000011:
+            self.items[ident] = dict(id=ident, partition=part, kind="WallByFace")
+            return
         if tag == "be04":
             name = read_text(v, 109)
             if name:
@@ -342,6 +345,13 @@ class Document:
                     for k in obj["children"]
                     if self.items.get(k, {}).get("parent") == ident
                 ]
+            if obj["kind"] == "WallByFace" and ident in self.cached:
+                from ruled import ruled_panel
+
+                faces = ruled_panel(self.cached[ident], obj.get("bounds_3d_mm"))
+                if faces:
+                    obj["_faces"] = faces
+                    obj["geometry_source"] = "paired Hermite boundaries"
             option = obj.get("design_option_id")
             if option == -1:
                 obj["design_option"] = "Main Model"

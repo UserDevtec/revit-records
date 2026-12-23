@@ -62,3 +62,15 @@ Positive partition IDs can occur outside the element table. The reader retains t
 For recognized wall and family instance records the fd02 anchor has signed 64-bit phase references at offsets 46 and 54. On walls the next reference after a resolved wall type can identify the top level. Door rough dimensions use a double 16 bytes before the parameter ID when separated by an invalid element reference. Finish and frame material use counted UTF-16 strings. The effective wall height can differ from the API unconnected height, so inspect mismatches in builtins.csv.
 
 Wall cache reconstruction filters unlinked edges. A shared circular edge can identify a toroidal bend at a cylinder seam. Incomplete loops and unsupported surfaces can still produce gaps. Check coverage.csv before relying on any mesh.
+
+## Ruled wall panels and stairs
+
+The 1507 record with a wall category can use a 103 cache containing two Hermite patches. The observed layout has two samples per station. Each sample stores twelve doubles for position, two derivatives and the mixed derivative. The adjacent knot vectors specify the parameter intervals. For two compatible patches, ruled.py evaluates the boundary curves with the actual knot spacing, adds the sample locations from all four longitudinal edges and connects the corresponding sections. This assumes a ruled cross section. Arbitrary trimmed freeform surfaces remain unsupported.
+
+The ac0f stair links an e90f type and child records. On some c70f runs and b10f landings an independent set of single-sided 04020800 edges describes finish profiles. The inclined risers use the nosing length, rise and tread thickness. The reader checks the geometry against stored bounds. A decoded stair record can have child meshes without a mesh for the parent assembly.
+
+## Identity and quantities
+
+For the observed history layout, 17-byte entries are indexed in reverse by the creation generation from the element table. A little-endian GUID and the hexadecimal element ID give the unique ID. The IFC identifier uses the standard 64-character alphabet after combining the GUID and numeric ID. Custom IFC overrides may differ.
+
+For straight walls with equally sized parallel faces separated by the expected width, estimated_net_area_ft2 and estimated_volume_ft3 are geometric estimates. Revit schedules can use different join and opening rules. The built-in comparison checks these estimates separately by field with an absolute tolerance of 0.00001 in internal units. The top surface of a floor and its structural core can be at different elevations.

@@ -189,17 +189,30 @@ def interpret(v, ident=None):
                 type_id=read("q", anchor + (86 if ceiling else 82)),
                 offset_mm=dimension(-1002300 if ceiling else -1001701)
             )
+        # Floor layer data can shift the type and adjacent elevations.
+        unset = bytes.fromhex("ea8ca039593e29c6")
+        pos = v.find(unset, anchor + 100)
+        offset = anchor + 122
+        if pos >= 0 and pos + 24 <= len(v) and v[pos + 16 : pos + 24] == unset:
+            # Either the lower elevation or the slot after the type can be unset.
+            for candidate in (pos - 8, pos + 8):
+                if (
+                    0 < read("q", candidate) < 2**40
+                    and v[candidate + 8 : candidate + 16] == unset
+                ):
+                    offset = candidate
+                    break
         result = dict(
             kind="Floor",
             **common,
             **shape,
-            type_id=read("q", anchor + 122),
+            type_id=read("q", offset),
             offset_mm=dimension(-1001951)
         )
-        bottom = read("d", anchor + 114)
-        top = read("d", anchor + 138)
+        bottom = read("d", offset - 8)
+        top = read("d", offset + 16)
         if (
-            0 < top - bottom < 100
+            0.00001 < top - bottom < 100
             and abs(top) < 1e6
             and (
                 "elevation_mm" not in shape

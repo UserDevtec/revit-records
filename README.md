@@ -112,4 +112,11 @@ python audit_builtins.py output/house fixtures/building3/house4.jsonl
 python comparison_view.py output/house
 ~~~
 
-The comparison uses the export only after decoding. Mesh checks compare the six bounding coordinates (under 0.1 mm) and summed triangle area (within 1%). They do not prove identical topology. The reference includes analytical meshes. Custom value coverage counts populated positive-ID slots on FamilyInstance and FamilySymbol in the export. Extra offline candidates are outside that metric. The separate builtins.csv lists populated negative-ID slots on walls and door instances, including unsupported fields. Several API slots can point to the same raw type ID. Lengths use a 0.001 mm tolerance.
+The comparison uses the export only after decoding. Mesh checks compare the six bounding coordinates (under 0.1 mm) and summed triangle area (within 1%). They do not prove identical topology. The reference includes analytical meshes. Custom value coverage counts populated positive-ID slots on FamilyInstance and FamilySymbol in the export. Extra offline candidates are outside that metric. The separate builtins.csv lists populated negative-ID slots on walls, door instances, floors, stairs, runs and landings, including unsupported fields. Several API slots can point to the same raw type ID. Lengths use a 0.001 mm tolerance.
+
+
+## Profile tests
+
+Run `python -m unittest test_profiles test_surfaces` to check the Hermite interpolation, panel selection, geometry estimates and truncated input. See [the layout notes](FORMAT.md) for the limits of each method. The offline output includes both decoded fields and estimates. In builtins.csv, fields beginning with estimated_ are derived from geometry. A missing value means the mapping exists but the reader could not supply a value. An unmapped value still needs a decoding rule.
+
+Generate a spreadsheet-friendly schedule after CAD export with `python cad_schedule.py output/house`. The resulting CAD-schedule.csv joins handles to element IDs and scalar properties. When coverage.csv is available it includes the offline mesh comparison for each element. The reference export is optional.
