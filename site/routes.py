@@ -1,0 +1,79 @@
+"""Generate real directory indexes for GitHub Pages, including project subpaths."""
+
+import json
+import re
+import unicodedata
+
+DEMOS = {
+    "house": "four-storey-house",
+    "Steel": "steel-joints",
+    "Systems": "systems",
+    "Atlas": "atlas",
+    "Filters": "view-filters",
+    "Nested": "nested-families",
+    "Bay": "reference-planes",
+}
+
+
+def slug(name):
+    text = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
+    result = re.sub("[^a-z0-9]+", "-", text.lower()).strip("-")
+    if not result:
+        raise ValueError(name)
+    return result
+
+
+def build_routes(out):
+    index = (out / "index.html").read_text(encoding="utf8")
+    routes = {}
+
+    def add(path, demo, section="", title=""):
+        if path in routes:
+            raise ValueError(f"Duplicate URL {path}")
+        routes[path] = [demo, section, title]
+
+    for demo, path in DEMOS.items():
+        add(path, demo)
+        index = index.replace(
+            f'<a data-demo="{demo}">', f'<a data-demo="{demo}" href="{path}/">'
+        )
+        file = out / (demo + ".html")
+        page = file.read_text(encoding="utf8")
+        info = json.loads(page.split('id="info">', 1)[1].split("</script>", 1)[0])
+        if demo == "Atlas":
+            sections = ["All", *dict.fromkeys(c["section"] for c in info["catalog"])]
+            for section in sections:
+                add(path + "/" + slug(section), demo, section)
+            for card in info["catalog"]:
+                section, title = card["section"], card["title"]
+                add(
+                    path + "/" + slug(section) + "/" + slug(title), demo, section, title
+                )
+        for title in info.get("study", {}):
+            add(path + "/" + slug(title), demo, "", title)
+        if demo == "Filters":
+            add(path + "/all-geometry", demo, "", "all")
+            for view in info["project"]["views"]:
+                if view.get("visibility"):
+                    name = re.sub(r"^\d+\s+", "", view["name"])
+                    add(path + "/" + slug(name), demo, "", str(view["id"]))
+        # A legacy direct URL goes to the same shell. Offline downloads stay standalone.
+        redirect = f'<script data-legacy>if(self===top && /^https?:$/.test(location.protocol))location.replace("{path}/"+location.search)</script>'
+        file.write_text(
+            page.replace("</title>", "</title>" + redirect, 1), encoding="utf8"
+        )
+
+    (out / "routes.js").write_text(
+        "const routes="
+        + json.dumps(routes, ensure_ascii=True, separators=(",", ":"))
+        + ";\n",
+        encoding="utf8",
+    )
+    for path in ["", *routes, "local"]:
+        folder = out / path
+        folder.mkdir(parents=True, exist_ok=True)
+        base = "../" * len(path.split("/")) if path else "./"
+        (folder / "index.html").write_text(
+            index.replace("<title>", f'<base href="{base}"><title>', 1), encoding="utf8"
+        )
+    print(len(routes), "public model routes")

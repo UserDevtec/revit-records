@@ -6,6 +6,14 @@ Use trusted files. Test coverage focuses on Revit 2026. A browser can exhaust me
 
 For the tested centred steel splices, open the RVT alone. For unsupported steel details you can optionally include a matching C# Fine-view JSONL. The reference layer adds missing steel meshes only and displays its source. See [steel and systems](../examples/systems/README.md) for limitations and examples.
 
+## Share a model view
+
+Choose an example, then copy the address bar. The [pump set](https://userdevtec.github.io/revit-records/atlas/networks/pump-set-3/), [twelve-bolt connection](https://userdevtec.github.io/revit-records/steel-joints/twelve-bolts/) and [clash review](https://userdevtec.github.io/revit-records/view-filters/clash-review/) open directly. Category filters and paired placement mode use optional query parameters. Camera position, text searches and selected objects stay outside the URL.
+
+Local imports use the generic path `/local/`. Reloading it requires choosing the file again. Model data and filenames stay out of public links.
+
+The build creates a directory index for every public view and writes their mapping to `routes.js`. Existing HTML links redirect to the corresponding example. Rebuild the atlas before building the site whenever its template, catalog or controls change. Check for duplicate slugs and review obsolete route folders if renaming examples.
+
 ## Build locally
 
 Run these commands from the repository root with Python and npm installed.

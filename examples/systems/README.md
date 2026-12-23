@@ -1,6 +1,6 @@
 # Steel joints and building systems
 
-[Steel joints in 3D](https://userdevtec.github.io/revit-records/Steel.html) · [Systems and reinforcement](https://userdevtec.github.io/revit-records/Systems.html) · [All 38 category results](categories.md)
+[Steel joints in 3D](https://userdevtec.github.io/revit-records/steel-joints/) · [Systems and reinforcement](https://userdevtec.github.io/revit-records/systems/) · [All 38 category results](categories.md)
 
 ## Native steel connections
 

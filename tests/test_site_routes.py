@@ -1,0 +1,51 @@
+"""Exercise the actual sample catalog under a GitHub Pages project subpath."""
+
+import json
+from pathlib import Path
+from runpy import run_path
+from shutil import copyfile
+import tempfile
+import unittest
+from urllib.parse import urljoin
+
+ROOT = Path(__file__).resolve().parents[1]
+routes = run_path(str(ROOT / "site/routes.py"))
+
+
+class SiteRoutes(unittest.TestCase):
+    def test_direct_links(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            copyfile(ROOT / "site/index.html", out / "index.html")
+            for demo in routes["DEMOS"]:
+                path = next(
+                    p / (demo + ".html")
+                    for p in [ROOT / "site", *(ROOT / "examples").iterdir()]
+                    if (p / (demo + ".html")).is_file()
+                )
+                copyfile(path, out / path.name)
+            routes["build_routes"](out)
+            data = json.loads(
+                (out / "routes.js")
+                .read_text(encoding="utf8")
+                .split("=", 1)[1]
+                .strip()[:-1]
+            )
+            self.assertEqual(
+                data["atlas/networks/pump-set-3"], ["Atlas", "Networks", "Pump Set 3"]
+            )
+            self.assertEqual(data["steel-joints/twelve-bolts"][2], "Twelve bolts")
+            self.assertIn("view-filters/clash-review", data)
+            self.assertEqual(len(data), len(set(map(tuple, data.values()))))
+            for key in [*data, "local"]:
+                self.assertRegex(key, r"^[a-z0-9-]+(?:/[a-z0-9-]+)*$")
+                page = (out / key / "index.html").read_text(encoding="utf8")
+                base = page.split('<base href="', 1)[1].split('"', 1)[0]
+                self.assertEqual(
+                    urljoin("/revit-records/" + key + "/", base), "/revit-records/"
+                )
+                self.assertEqual(page.count("<a data-demo="), 7)
+
+    def test_empty_slug(self):
+        with self.assertRaises(ValueError):
+            routes["slug"]("...")

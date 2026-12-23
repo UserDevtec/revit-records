@@ -9,15 +9,21 @@ function finish(error="") {
   $("cancel").textContent=error?"Dismiss":"Cancel";
   document.querySelector("[role=status]").textContent="";
 }
-function display(page,name) {
+function display(page,name,state) {
   finish();
   if(url)URL.revokeObjectURL(url);
   $("file").textContent=name;
-  document.title=name+" Â· Revit Records";
+  document.title=name+" · Revit Records";
   url=URL.createObjectURL(new Blob([page],{type:"text/html;charset=utf-8"}));
+  $("save").hidden=false;
   $("save").href=url;
   $("save").download=name+".html";
-  $("model").srcdoc=typeof page==="string"?page:new TextDecoder().decode(page);
+  // A fresh frame avoids extra iframe entries in the browser history.
+  const frame=$("model").cloneNode(false);
+  const html=typeof page==="string"?page:new TextDecoder().decode(page);
+  const bridge=state?"<script>window.siteRoute="+JSON.stringify(state).replaceAll("<","\\u003c")+";window.routeSample=detail=>parent.postMessage({type:'sample-route',...detail},'*')</script>":"";
+  frame.srcdoc=state?html.replace("</title>",()=>"</title>"+bridge):html;
+  $("model").replaceWith(frame);
 }
 $("open").onclick=()=>input.click();
 window.addEventListener("blur",()=>{$("examples").open=false});
@@ -41,12 +47,12 @@ async function openFile(files) {
   if(header.join()!=="208,207,17,224,161,177,26,225") return finish("Unrecognized file. Choose a Revit project or family.");
   finish();
   $("message").hidden = false;
-  document.querySelector("[role=status]").textContent="Starting the readerâ€¦";
+  document.querySelector("[role=status]").textContent="Starting the reader…";
   worker = new Worker("worker.js");
   worker.onerror = () => finish("The reader stopped. Try reloading or use the desktop version.");
   worker.onmessage = ({data}) => {
     if(data.error) finish(data.error);
-    else if(data.page) display(data.page,file.name);
+    else if(data.page) showLocal(data.page,file.name);
     else document.querySelector("[role=status]").textContent = data.message;
   };
   worker.postMessage({file,reference:refs[0]});
@@ -67,13 +73,61 @@ async function sample(name) {
   if(!res.ok) throw Error("Sample unavailable");
   return res.text();
 }
-async function demo(button){
-  const id=++request;
-  finish();
-  try {
-    const html=await sample(button.dataset.demo);
-    if(id===request)display(html,button.textContent);
-  } catch {if(id===request)finish("Sample unavailable. Please reload.")}
+// The generated allowlist is shared by direct links and in-frame navigation.
+const root=new URL(".",document.baseURI);
+// Resolve once. A relative base would move with history.pushState().
+document.querySelector("base").href=root.href;
+const path=()=>location.pathname.slice(root.pathname.length).replace(/\/$/,"");
+const demos=new Map([...document.querySelectorAll("[data-demo]")].map(a=>[a.dataset.demo,a]));
+const routed=new Map(Object.entries(routes).map(([key,state])=>[JSON.stringify(state),key]));
+let activeDemo, localModel;
+function heading(demo,section,title){
+  const name=demos.get(demo).textContent;
+  const label=demo==="Filters"?path().split("/")[1]?.replaceAll("-"," ").replace(/^./,c=>c.toUpperCase()):title||section;
+  $("file").textContent=label?name+" / "+label:name;
+  document.title=$("file").textContent+" · Revit Records";
+  for(const [key,a] of demos){if(key===demo)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")}
 }
-for(const button of document.querySelectorAll("[data-demo]"))button.onclick=()=>demo(button);
-demo(document.querySelector("[data-demo=house]"));
+window.addEventListener("message",e=>{
+  if(!activeDemo || e.source!==$("model").contentWindow || e.data?.type!=="sample-route")return;
+  const {section="",title="",both,category,replace}=e.data;
+  const key=routed.get(JSON.stringify([activeDemo,section,title]));
+  if(!key)return;
+  const target=new URL(key+"/",root);
+  if(activeDemo==="Atlas"){
+    if(both)target.searchParams.set("both","1");
+    if(/^-?\d+$/.test(category))target.searchParams.set("category",category);
+  }
+  if(location.href!==target.href)history[replace?"replaceState":"pushState"](null,"",target);
+  heading(activeDemo,section,title);
+});
+function showLocal(page,name){
+  localModel={page,name};
+  if(path()!=="local")history.pushState(null,"",new URL("local/",root));
+  activeDemo=null;
+  for(const a of demos.values())a.removeAttribute("aria-current");
+  display(page,name);
+}
+async function navigate(){
+  const id=++request;
+  finish();activeDemo=null;
+  if(path()==="local"){
+    if(localModel)return showLocal(localModel.page,localModel.name);
+    $("file").textContent="Local file";
+    $("save").hidden=true;
+    return finish("This model stays on your device. Choose Open file to load it again.");
+  }
+  const [demo,section,title]=routes[path()]||routes["four-storey-house"];
+  const query=new URLSearchParams(location.search);
+  const category=query.get("category")||"";
+  const state={section,title,both:query.get("both")==="1",category:/^-?\d+$/.test(category)?category:""};
+  try{
+    const html=(await sample(demo)).replace(/<script data-legacy>.*?<\/script>/,"");
+    if(id!==request)return;
+    activeDemo=demo;
+    display(html,demos.get(demo).textContent,state);
+    heading(demo,section,title);
+  }catch{if(id===request)finish("Sample unavailable. Please reload.")}
+}
+window.addEventListener("popstate",navigate);
+navigate();

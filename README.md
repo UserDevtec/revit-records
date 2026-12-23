@@ -2,7 +2,7 @@
 
 Read geometry, parameters and project information from trusted Revit 2026 RVT and RFA files. The offline reader runs without Revit and produces interactive HTML, OBJ, CSV and JSON reports.
 
-**[Open the browser viewer](https://userdevtec.github.io/revit-records/)** · [Steel joints](https://userdevtec.github.io/revit-records/Steel.html) · [3D category atlas](https://userdevtec.github.io/revit-records/Atlas.html) · [Explore sample models](examples/README.md) · [Read a file locally](docs/usage.md)
+**[Open the browser viewer](https://userdevtec.github.io/revit-records/)** · [Steel joints](https://userdevtec.github.io/revit-records/steel-joints/) · [3D category atlas](https://userdevtec.github.io/revit-records/atlas/) · [Explore sample models](examples/README.md) · [Read a file locally](docs/usage.md)
 
 The browser processes files on your device. Large models may exceed browser memory. Exported reports can contain project addresses, author names and other private data.
 
@@ -21,7 +21,7 @@ For a single report, run `python reader.py building.rvt output/building` with a 
 
 On Windows, install PyInstaller and run `./package.ps1` to build the desktop ZIP. See the [usage guide](docs/usage.md) for output formats and the [Open CAD Studio guide](docs/open-cad-studio.md) for DWG export.
 
-Try [the four-view example](https://userdevtec.github.io/revit-records/Filters.html). Switch **View graphics** to compare category, filter and individual overrides. [Reproduce the C# checks](examples/filters/README.md).
+Try [the four-view example](https://userdevtec.github.io/revit-records/view-filters/). Switch **View graphics** to compare category, filter and individual overrides. [Reproduce the C# checks](examples/filters/README.md).
 
 ## Repository map
 

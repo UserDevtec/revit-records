@@ -1,6 +1,7 @@
 """Build the static site from an explicit allowlist. Run in the repo root."""
 
 from pathlib import Path
+from routes import build_routes
 from shutil import copyfile
 from zipfile import ZipFile, ZIP_DEFLATED
 
@@ -52,3 +53,5 @@ for source in (
         payload = page.split(f'id="{key}">', 1)[1].split("</script>", 1)[0]
         result = result.replace(f"__{key.upper()}__", payload, 1)
     (out / source.name).write_text(result, encoding="utf8")
+
+build_routes(out)

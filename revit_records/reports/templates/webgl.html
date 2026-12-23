@@ -231,6 +231,7 @@ function setupAtlas(){
    az=name==="Shaft" ? -.62 : -.32;
    tilt=name==="Floors" ? .99 : name==="Walls + floors" ? .81 : .55;
    if(info.study){
+    if(panel.dataset.ready)window.routeSample?.({title:name});
     const group=info.study[name];$("studyNote").textContent=group.note;
     az=group.az??-.53;tilt=group.tilt??.62;
     if(group.records)$("scope").value="records";
@@ -242,7 +243,8 @@ function setupAtlas(){
   atlasTest=null;for(const a of panel.children)a.setAttribute("aria-pressed","false");
   refresh()
  };
- panel.firstChild.click()
+ const initialButton=[...panel.children].find(b=>b.textContent===window.siteRoute?.title);
+ (initialButton||panel.firstChild).click();panel.dataset.ready="1"
 }
 const byIndex=[null],groups=new Map(),levels=new Map();
 for(let r of rows.values()){
@@ -283,6 +285,7 @@ function viewLabel(v){return (v.is_template?"Template · ":"")+v.name+" · "+v.k
 for(const v of choices)el("option",viewLabel(v),viewPicker).value=String(v.id);
 $("graphicsPanel").hidden=!choices.length;
 function applyView(){
+ if(info.initialView&&window.graphicsReady)window.routeSample?.({title:viewPicker.value||"all"});
  const view=choices.find(v=>String(v.id)===viewPicker.value),g=view?.visibility;
  const categories=new Map((g?.overrides||[]).map(o=>[o.id,o])),individual=new Map((g?.elements||[]).map(o=>[o.id,o]));
  const hidden=new Set(g?.hidden_elements||[]),hiddenCats=new Set(g?.hidden||[]),styles=new Map();
@@ -705,7 +708,7 @@ cv.onwheel=e=>{e.preventDefault();let next=Math.max(.02,Math.min(500,zoom*Math.e
 new ResizeObserver(()=>{let d=Math.min(2,devicePixelRatio);cv.width=Math.max(1,Math.round(cv.clientWidth*d));cv.height=Math.max(1,Math.round(cv.clientHeight*d));paint()}).observe(cv);
 const initial=groups.get("physical")?"physical":Object.keys(scene.meshes).length?"all":groups.get("bounds")?"bounds":"records";
 $("scope").value=initial;
-if(atlas)setupAtlas();else if(info.initialView){viewPicker.value=String(info.initialView);applyView()}else filter();
+if(atlas)setupAtlas();else if(info.initialView){viewPicker.value=window.siteRoute?.title==="all"?"":window.siteRoute?.title||String(info.initialView);applyView();window.graphicsReady=true}else filter();
 $("status").textContent=info.reference?"RVT + C# steel reference":info.study?"RVT geometry":"WebGL 2 · Local file";
 if(info.reference&&!info.study){
  const notice=el("p",info.reference.length+(info.reference.length===1?" steel record uses":" steel records use")+" C# reference geometry. Other geometry was decoded from the model.",$("atlas").parentNode);

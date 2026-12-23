@@ -1,6 +1,6 @@
 # View filters in WebGL
 
-[Open the interactive example](https://userdevtec.github.io/revit-records/Filters.html) or download [Filters.html](Filters.html). Use **View graphics** on the left. **All model geometry** clears the view rules. Open **Project information → Visibility/Graphics** for the selected view's ordered filters, overrides and hidden IDs.
+[Open the interactive example](https://userdevtec.github.io/revit-records/view-filters/) or download [Filters.html](Filters.html). Use **View graphics** on the left. **All model geometry** clears the view rules. Open **Project information → Visibility/Graphics** for the selected view's ordered filters, overrides and hidden IDs.
 
 The same four walls and floor appear in four saved 3D views.
 

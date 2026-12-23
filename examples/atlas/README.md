@@ -1,6 +1,6 @@
 # Category atlas
 
-[Explore the atlas in 3D](https://userdevtec.github.io/revit-records/Atlas.html) · [Check each project category](categories.md)
+[Explore the atlas in 3D](https://userdevtec.github.io/revit-records/atlas/) · [Check each project category](categories.md)
 
 The gallery combines twelve sources in 314 views with 766 drawn objects and 49 records without a mesh. The 130 category IDs include subcategories and generic probes. Views can share objects.
 

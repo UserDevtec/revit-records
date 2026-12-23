@@ -58,7 +58,7 @@ function setupCatalog(){
   for(const [id,name] of [...categories].sort((a,b)=>a[1].localeCompare(b[1])))
    if(mode(id)===geometry)group.append(new Option(name+" · "+id,id))
  }
- button("Back to 3D",bar,()=>library.close());
+ button("Back to 3D",bar,()=>show(current,both));
  const tabs=el("div","",library);tabs.id="libraryTabs";
  const description=el("div","",library);description.id="libraryDescription";
  const grid=el("div","",library);grid.id="libraryGrid";
@@ -76,7 +76,10 @@ function setupCatalog(){
   "Floor studies":"Inspect slabs with sketch loops, opening tools, curved edges and edited elevations."
  };
  let current=0,sectionName="Featured",results=[];
- const open=()=>{library.showModal();search.focus({preventScroll:true})};
+ let ready=false;
+ const publishCollection=()=>{if(ready)window.routeSample?.({section:sectionName==="Featured"?"":sectionName,category:category.value})};
+ const open=()=>{library.showModal();search.focus({preventScroll:true});publishCollection()};
+ library.oncancel=e=>{e.preventDefault();show(current,both)};
  const browse=button("Browse atlas",toolbar,open);
  browse.insertAdjacentHTML("afterbegin",icon("browser"));
  const picker=el("select","",toolbar);picker.setAttribute("aria-label","Atlas view");
@@ -116,6 +119,7 @@ function setupCatalog(){
   if(card.owner)select(rows.get(card.owner));
   if(card.records&&visible.length)select(visible[0]);
   if(compact.matches&&!card.records)layout();
+  if(ready)window.routeSample?.({section:card.section,title:card.title,both,category:category.value});
  }
  function step(delta){
   const pool=results.includes(current)?results:cards.map((_,i)=>i);
@@ -155,9 +159,17 @@ function setupCatalog(){
    if(first.comparison==="different")el("em","Check extent",tile);
   }
  }
- for(const s of sections)button(s,tabs,()=>{sectionName=s;refreshCards()});
- category.onchange=search.oninput=refreshCards;
- show(0);refreshCards();open();
+ for(const s of sections)button(s,tabs,()=>{sectionName=s;refreshCards();publishCollection()});
+ category.onchange=()=>{refreshCards();publishCollection()};
+ search.oninput=refreshCards;
+ const route=window.siteRoute;
+ if(route?.section&&sections.includes(route.section))sectionName=route.section;
+ if(route?.category&&categories.has(Number(route.category)))category.value=route.category;
+ const initialCard=cards.findIndex(c=>c.title===route?.title&&c.section===sectionName);
+ refreshCards();
+ show(initialCard<0?0:initialCard,route?.both);
+ if(initialCard<0)open();
+ ready=true;
 }
 
 function previewCard(cv,card){
