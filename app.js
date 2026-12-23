@@ -19,9 +19,13 @@ function display(page,name) {
   $("save").download = name+".html";
   $("model").src = url;
 }
-async function openFile(file) {
-  if(!file || worker || !$("view").hidden) return;
-  if(!/\.(rvt|rfa)$/i.test(file.name)) return finish("Choose an RVT or RFA file.");
+async function openFile(files) {
+  const models=[...files].filter(f=>/\.(rvt|rfa)$/i.test(f.name));
+  const refs=[...files].filter(f=>/\.jsonl$/i.test(f.name));
+  if(worker || !$("view").hidden || !files.length)return;
+  if(models.length!==1||refs.length>1||files.length!==models.length+refs.length)
+    return finish("Choose one model and optionally one matching C# steel JSONL file.");
+  const file=models[0];
   const header = new Uint8Array(await file.slice(0,8).arrayBuffer());
   if(header.join()!=="208,207,17,224,161,177,26,225") return finish("Unrecognized file. Choose a Revit project or family.");
   finish();
@@ -35,12 +39,12 @@ async function openFile(file) {
     else if(data.page) display(data.page,file.name);
     else document.querySelector("[role=status]").textContent = data.message;
   };
-  worker.postMessage(file);
+  worker.postMessage({file,reference:refs[0]});
 }
-input.onchange=()=>{openFile(input.files[0]);input.value=""};
+input.onchange=()=>{openFile(input.files);input.value=""};
 window.ondragover=e=>{e.preventDefault();document.body.className="over"};
 window.ondragleave=()=>document.body.className="";
-window.ondrop=e=>{e.preventDefault();document.body.className="";openFile(e.dataTransfer.files[0])};
+window.ondrop=e=>{e.preventDefault();document.body.className="";openFile(e.dataTransfer.files)};
 $("cancel").onclick=()=>finish();
 async function sample(name) {
   const res = await fetch(name+".html");

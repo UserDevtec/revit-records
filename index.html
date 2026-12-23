@@ -23,7 +23,7 @@ input{position:absolute;width:1px;height:1px;opacity:0}
 figure{margin:0;border:1px solid #cddadd;border-radius:22px;overflow:hidden;background:white}
 iframe{display:block;width:100%;border:0}#preview{height:clamp(300px,50vh,550px);pointer-events:none;background:#e6edf2}
 figcaption{display:flex;justify-content:space-between;align-items:center;padding:18px;gap:10px}
-footer{border-top:1px solid #dce5e6}footer button{font-size:14px}
+footer{flex-wrap:wrap;border-top:1px solid #dce5e6}footer button{font-size:14px}
 .bar{padding:7px 14px;font-size:13px;background:white}.bar button,.bar a{padding:6px 12px}#save{margin-left:auto}
 #view{height:100dvh;display:flex;flex-direction:column}#model{flex:1;min-height:0}#busy{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 #error{color:#9e3718}progress{accent-color:#087564}
@@ -34,7 +34,7 @@ footer{border-top:1px solid #dce5e6}footer button{font-size:14px}
 <main><section><b>WebGL model viewer</b>
 <h1>Explore Revit files in your browser</h1>
 <p>Inspect geometry, follow nested families and explore element properties. Your model stays on this device.</p>
-<label id="drop"><input type="file" accept=".rvt,.rfa" aria-label="Choose model"><strong>Drop an RVT or RFA file here</strong><small>Tested with Revit 2026</small><span>Choose a file</span></label>
+<label id="drop"><input type="file" multiple accept=".rvt,.rfa,.jsonl" aria-label="Choose model"><strong>Drop an RVT or RFA file here</strong><small>Revit 2026 · Optionally include a matching C# steel JSONL</small><span>Choose a file</span></label>
 <div id="busy" hidden><progress></progress><span role="status"></span><button id="cancel">Cancel</button></div>
 <p role="alert" id="error" hidden></p>
 <p><small>Use trusted files. Some elements and parameters are still unsupported. Large projects may exceed browser memory.</small></p>
@@ -42,7 +42,7 @@ footer{border-top:1px solid #dce5e6}footer button{font-size:14px}
 <figure><iframe title="Sample building" id="preview" sandbox="allow-scripts" tabindex="-1"></iframe>
 <figcaption><div><strong>Four-storey house</strong><br><small>Sample project · RVT</small></div><button id="demo" data-demo="house">Explore in 3D</button></figcaption></figure>
 </main>
-<footer>More examples <button data-demo="Atlas">Category atlas</button><button data-demo="Filters">View filters</button><button data-demo="Nested">Nested families</button><button data-demo="Bay">Reference planes</button><a href="https://github.com/pyodide/pyodide/tree/0.27.7">Pyodide 0.27.7</a><a href="LICENSE-pyodide.txt">License</a></footer>
+<footer>More examples <button data-demo="Steel">Steel joints</button><button data-demo="Systems">Systems</button><button data-demo="Atlas">Category atlas</button><button data-demo="Filters">View filters</button><button data-demo="Nested">Nested families</button><button data-demo="Bay">Reference planes</button><a href="https://github.com/pyodide/pyodide/tree/0.27.7">Pyodide 0.27.7</a><a href="LICENSE-pyodide.txt">License</a></footer>
 </div>
 <div id="view" hidden><div class="bar"><button id="back">← Open another file</button><a id="save">Save 3D page</a></div>
 <iframe id="model" title="Interactive model" sandbox="allow-scripts allow-downloads"></iframe></div>
