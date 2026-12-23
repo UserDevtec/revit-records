@@ -2,7 +2,15 @@
 
 [Explore the atlas in 3D](https://userdevtec.github.io/revit-records/Atlas.html) · [Check each project category](categories.md)
 
-The initial view compares native wall and floor examples at their saved coordinates. Choose **Full model** for the whole site. Select an element in the list to zoom in, or click the geometry to inspect its fields. Use **Fit** to return to the group. The public demo contains selected display fields. Opening the generated RVT in the [browser reader](https://userdevtec.github.io/revit-records/) also gives access to the project and parameter reports.
+The gallery combines ten synthetic sources in 298 views. It includes 689 drawn objects and 29 property records. Of 129 category IDs, 116 have geometry and 13 appear only in the data collection. Counts include subcategories and test shapes. Views can share objects.
+
+Start with **Featured**, or search by category, source element ID or example. The category selector finds views containing that category. Open a card to orbit, cut or inspect its elements. **Browse atlas** returns to the gallery. The viewer assigns local IDs to avoid collisions between models. See *source model* and *source element id* for the original reference. **Full model** shows the original Atlas.rvt fixture alone.
+
+## Component comparison
+
+**Components** adds 64 generated multi-solid family designs across 60 categories, including furniture, pumps, columns, lights and plumbing fixtures. **Show both placements** reveals the second instance rotated by 0.52 radians. All 128 placements matched the C# export by bounding extents and surface area. Maximum errors were 0.00459 mm and 0.00175% respectively. All 2,906 reference category IDs matched. These checks cover geometry and classification for the generated fixtures. They do not establish native system behaviour, exact topology or full parameter support.
+
+**Tests** separates the generic shape probes from component designs. **Data** exposes properties without a mesh. **Steel** and **Engineering** include examples from the [systems studies](../systems/). Public examples contain selected display fields. Opening a generated RVT in the [browser reader](https://userdevtec.github.io/revit-records/) also gives access to project and parameter reports.
 
 ## Reading the examples
 
@@ -13,7 +21,7 @@ The initial view compares native wall and floor examples at their saved coordina
 - **Shaft** isolates two floors and a twelve-edge void. The lower slab ends at the shaft base and remains intact. Only the upper slab is cut. Select the outline to follow its link to the affected floor.
 - **Analysis** shows three straight members, a horizontal panel with a rectangular cutout and a vertical five-sided panel. The opening is drawn as a boundary.
 
-## Comparison with C#
+## Original Atlas.rvt comparison with C#
 
 The probe uses one new metric project in Revit 2026. All 84 named creation steps succeeded. The offline viewer draws 395 objects across 107 category IDs, including two stair subcategories. The [inventory](categories.md) covers all 387 top-level entries returned by this project. Drawn objects represent 99 of 137 model categories, 3 of 225 annotation categories, 3 of 17 analytical categories and none of the 8 internal categories. Some categories hold project settings or depend on a specific view, system or external asset. Counts include the synthetic shape and family tests. They do not measure complete category support.
 
@@ -39,7 +47,13 @@ $env:REVIT_FIXTURES = "$PWD/output/atlas"
 pyrevit run "$PWD/tools/revit/generate_atlas.py" --revit=2026
 python reader.py output/atlas/Atlas.rvt output/atlas/report
 python -m tools.validation.validate_atlas output/atlas output/atlas/report
-python -m tools.gallery.build_atlas output/atlas/report
+$env:REVIT_FIXTURES = "$PWD/output/showcase"
+pyrevit run "$PWD/tools/revit/generate_showcase.py" --revit=2026
+python reader.py output/showcase/Showcase.rvt output/showcase/report
+python -m tools.validation.project_coverage output/showcase/report output/showcase/Showcase.jsonl
+# Generate Outline.rfa following the systems example instructions.
+python reader.py output/systems/Outline.rfa output/systems/outline
+python -m tools.gallery.build_atlas output/atlas/report output/showcase/report output/systems/outline
 ```
 
-The reader and demo builder use no C# reference data. The validator uses the separate API export and generated manifests. It writes coverage.csv, coverage.json and categories.md into the report folder. Review differences before publishing. Keep the model, family files, logs and raw reference export local.
+The reader runs independently. The gallery builder uses the comparison status from coverage.csv for labels and validation. All displayed shapes come from reader reports. The validator uses the separate API export and generated manifests. It writes coverage.csv, coverage.json and categories.md into the report folder. Review differences before publishing. Keep the model, family files, logs and raw reference export local.

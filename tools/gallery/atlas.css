@@ -1,0 +1,43 @@
+#library{inset:0;margin:0;padding:0;width:100%;height:100%;max-width:none;max-height:none;border:0;background:#f5f7fb;color:#19283c;--pad:clamp(16px,3vw,50px)}
+#library[open]{display:flex;flex-direction:column}
+#libraryBar,#libraryTabs{display:flex;align-items:center;padding:20px var(--pad);background:white;gap:12px}
+#libraryBar h1{font-size:24px;letter-spacing:-.7px;margin:0 0 4px;line-height:1.2}
+#library small,#libraryDescription{color:#607188;font-size:13px}
+#libraryBar input{width:min(35%,420px);height:40px;margin:0 0 0 auto;padding:0 14px;background:#f6f8fb;border:1px solid #d5deeb;border-radius:9px}
+#library button{height:auto;white-space:nowrap;font-size:14px}
+#libraryTabs{padding-block:0 14px;overflow:auto;gap:5px;border-bottom:1px solid #dbe2eb}
+#libraryTabs button{padding:8px 13px;border:0;box-shadow:none;border-radius:20px;color:#425673}
+#libraryTabs button:hover{background:#edf3fb}
+#libraryBar button,#libraryTabs [aria-pressed=true],#browseAtlas>button:first-child{background:#215fc6;color:white;border:0;padding:10px 15px}
+#libraryDescription{padding:16px var(--pad);line-height:1.45}
+#libraryGrid{display:grid;grid-auto-rows:max-content;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:15px;overflow:auto;flex:1;min-height:0;align-content:start;padding:2px var(--pad) 30px}
+#libraryGrid .tile{height:max-content;position:relative;display:flex;flex-direction:column;align-items:stretch;gap:0;min-width:0;background:white;overflow:hidden;text-align:left;border:1px solid #dde4ee;border-radius:12px;padding:0;box-shadow:0 2px 4px #23396306}
+#libraryGrid .tile:hover{border-color:#548ce7;box-shadow:0 4px 12px #163c7814}
+#libraryGrid canvas,#libraryGrid .dataTile{flex:none;position:static;width:100%;height:auto;aspect-ratio:440/266;touch-action:auto;cursor:pointer;background:linear-gradient(160deg,#fafcff,#e6ecf4)}
+#libraryGrid .dataTile{display:grid;place-content:center;color:#47689a}
+.tile strong,.tile small{display:block;overflow:hidden;text-overflow:ellipsis;padding:0 14px}
+.tile strong{padding-top:12px;color:#1c3049}
+.tile small{padding-block:4px 14px;font-weight:400}
+.tile em{position:absolute;top:7px;right:7px;background:#fff2d6;color:#994b06;font:12px system-ui;padding:4px 8px;border-radius:6px}
+#browseAtlas{display:grid;gap:7px;margin-bottom:12px;min-width:0}
+#browseAtlas select{width:100%;min-width:0;margin:0}
+#browseAtlas div{display:flex;gap:6px}
+#browseAtlas div button{flex:1}
+#browseAtlas svg,#quickAtlas svg{width:17px;height:17px;vertical-align:middle;margin-right:5px}
+#browseAtlas p{font-size:12px;line-height:1.5;color:#516684;margin:0}
+#libraryBar select{margin:0;width:min(22%,290px);height:40px;border-radius:9px;font-size:13px}
+@media(max-width:960px){
+#libraryBar{flex-wrap:wrap}
+#libraryBar input{width:53%;order:3;margin:0}
+#libraryBar select{order:4;flex:1;min-width:0}
+#libraryBar button{margin-left:auto}
+}
+@media(max-width:680px){
+#libraryBar{flex-wrap:wrap;padding-block:12px}
+#libraryBar input{width:49%;order:3;font-size:12px}
+#libraryBar button{margin-left:auto;padding:8px}
+#libraryGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+#library small,#libraryDescription{font-size:11px}
+#libraryBar h1{font-size:20px}
+.tile strong,.tile small{padding-inline:8px;font-size:12px}
+}

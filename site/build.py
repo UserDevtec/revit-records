@@ -37,12 +37,12 @@ for name in ("index.html", "worker.js", "app.js"):
 
 # Reuse the original model payloads with the same viewer as fresh imports.
 template = (package / "reports/templates/webgl.html").read_text(encoding="utf8")
+copyfile("examples/atlas/Atlas.html", out / "Atlas.html")
 for source in (
     Path("site/house.html"),
     Path("examples/webgl/Nested.html"),
     Path("examples/webgl/Bay.html"),
     Path("examples/filters/Filters.html"),
-    Path("examples/atlas/Atlas.html"),
     Path("examples/systems/Steel.html"),
     Path("examples/systems/Systems.html"),
 ):

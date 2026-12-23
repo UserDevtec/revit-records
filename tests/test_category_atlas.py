@@ -1,0 +1,42 @@
+"""Check the published atlas without Revit or private fixture directories."""
+
+import unittest
+from tools.gallery.build_atlas import DEST, read
+
+
+class CategoryAtlasTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        page = DEST / "Atlas.html"
+        scene = read(page)
+        cls.cards = read(page, "info")["catalog"]
+        cls.rows = {r["id"]: r for r in scene["candidates"]}
+        cls.drawn = set(map(int, scene["meshes"]))
+
+    def test_gallery_reaches_every_object(self):
+        self.assertEqual({i for c in self.cards for i in c["ids"]}, set(self.rows))
+        for card in self.cards:
+            ids = set(card["ids"])
+            self.assertTrue(ids and set(card["preview"]) <= ids)
+            if card["records"]:
+                self.assertTrue(ids.isdisjoint(self.drawn))
+            else:
+                self.assertTrue(ids <= self.drawn)
+
+    def test_placements(self):
+        pairs = [
+            c for c in self.cards if c["section"] == "Components" and len(c["ids"]) == 2
+        ]
+        self.assertGreaterEqual(len(pairs), 64)
+        for card in pairs:
+            a, b = [self.rows[i] for i in card["ids"]]
+            self.assertEqual(a["category_id"], b["category_id"])
+            self.assertNotEqual(a["source_element_id"], b["source_element_id"])
+            self.assertEqual({a["comparison"], b["comparison"]}, {"matched"})
+
+    def test_categories(self):
+        categories = {r.get("category_id") for r in self.rows.values()} - {None}
+        drawn = {self.rows[i].get("category_id") for i in self.drawn} - {None}
+        self.assertGreaterEqual(len(categories), 129)
+        self.assertGreaterEqual(len(drawn), 116)
+        self.assertIn(-2009030, drawn)
