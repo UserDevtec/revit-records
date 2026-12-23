@@ -105,7 +105,7 @@ def wall_frames(v):
         key = struct.unpack_from("<I", v, pos)[0]
         if not 0 < key < 100000:
             continue
-        for delta in [78, 180, 182, 82, 184, 186, 256, 294, 304, 333]:
+        for delta in [78, 180, 182, 82, 184, 186, 256, 294, 304, 333, 171, 315]:
             offset = pos + delta
             for k in range(64):
                 if offset + 72 > len(v) or v[offset - 1] != 1:
@@ -128,7 +128,75 @@ def wall_frames(v):
     return p
 
 
-def surface_mesh(v, wall=False, embedded=False):
+def repair_frames(v, planes, pattern):
+    """Match unlabelled planar frames by checking both sides of shared edges."""
+    links = []
+    valid = set()
+    for m in re.finditer(pattern, v):
+        j = m.start()
+        if j + 96 > len(v):
+            continue
+        a, b, e, d, f, g, n = struct.unpack_from("<7I", v, j + 4)
+        if not (
+            a and b and e and d and f and g and n <= 4096 and j + 96 + 32 * n <= len(v)
+        ):
+            continue
+        points = [struct.unpack_from("<4d", v, j + 32 + 32 * k) for k in (n, n + 1)]
+        if not all(abs(x) < 1e5 for q in points for x in q):
+            continue
+        if (
+            a in planes
+            and b in planes
+            and all(
+                math.dist(project(planes[a], q[:2]), project(planes[b], q[2:])) < 0.05
+                for q in points
+            )
+        ):
+            valid.update((a, b))
+        links.append((a, b, points))
+    unknown = {i for a, b, _ in links for i in (a, b)} - valid
+    if not unknown:
+        return
+    options = []
+    for m in re.finditer(b"\x01", v):
+        j = m.end()
+        if j + 72 > len(v):
+            break
+        x = struct.unpack_from("<9d", v, j)
+        if (
+            unit(x[3:6])
+            and unit(x[6:])
+            and abs(sum(a * b for a, b in zip(x[3:6], x[6:]))) < 1e-8
+            and all(abs(t) < 1e5 for t in x[:3])
+        ):
+            options.append((x[:3], x[3:6], x[6:], None))
+    if len(options) * len(unknown) > 250000:
+        return
+    while unknown:
+        samples = defaultdict(list)
+        for a, b, points in links:
+            for i, k, pos in ((a, b, 0), (b, a, 2)):
+                if i in unknown and k in valid:
+                    samples[i].extend(
+                        (q[pos : pos + 2], project(planes[k], q[2 - pos : 4 - pos]))
+                        for q in points
+                    )
+        found = set()
+        for i, pairs in samples.items():
+            if len(pairs) < 4:
+                continue
+            for frame in options:
+                if all(math.dist(project(frame, uv), pt) < 0.05 for uv, pt in pairs):
+                    planes[i] = frame
+                    found.add(i)
+                    break
+        if not found:
+            break
+        unknown -= found
+        valid.update(found)
+
+
+def surface_mesh(v, wall=False, embedded=False, repair=False):
     planes = wall_frames(v) if wall else frames(v)
     if not planes:
         return []
@@ -140,6 +208,8 @@ def surface_mesh(v, wall=False, embedded=False):
     )
     if embedded:
         pattern = rb"[\x04\xe4]\x02\x08\x00"
+    if repair:
+        repair_frames(v, planes, pattern)
     for m in re.finditer(pattern, v):
         j = m.start()
         if j + 96 > len(v):

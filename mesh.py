@@ -357,3 +357,32 @@ def export(out, items):
                 )
             count += len(vertices)
     return meshes
+
+
+def wall_quantities(row):
+    """Estimate net area and volume only for parallel, equally sized sides."""
+    from audit_surfaces import area
+
+    if row.get("radius_mm") or not row.get("_faces") or not row.get("width_mm"):
+        return
+    a, b = row["start_mm"], row["end_mm"]
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    length = math.hypot(dx, dy)
+    if not length:
+        return
+    flat = []
+    for face in row["_faces"]:
+        distances = [(x * dy - y * dx) / length for x, y, z in face]
+        if max(distances) - min(distances) < 0.001:
+            flat.append((sum(distances) / len(distances), area(face)))
+    if not flat:
+        return
+    lo = min(t[0] for t in flat)
+    hi = max(t[0] for t in flat)
+    if abs(hi - lo - row["width_mm"]) > 0.01:
+        return
+    left, right = [sum(s for d, s in flat if abs(d - k) < 0.001) for k in (lo, hi)]
+    if not left or abs(left - right) > 0.01:
+        return
+    row["estimated_net_area_ft2"] = left / 304.8**2
+    row["estimated_volume_ft3"] = left * (hi - lo) / 304.8**3

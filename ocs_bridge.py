@@ -111,6 +111,7 @@ def geometry(folder):
                 "Doors": (200, 111, 50),
                 "Windows": (66, 166, 210),
                 "Floors": (75, 158, 142),
+                "Stair Landings": (150, 104, 197),
                 "Stair Runs": (183, 139, 220),
                 "Railings": (230, 164, 50),
                 "Curtain Panels": (91, 151, 192),

@@ -22,11 +22,40 @@ COMMON = {
     -1140363: "category_id",
 }
 BY_CATEGORY = {
+    "Floors": {
+        -1001952: "level",
+        -1002062: "level",
+        -1001951: "offset_mm",
+        -1001954: "structural",
+        -1001900: "thickness_mm",
+        -1001654: "top_mm",
+        -1001598: "top_mm",
+    },
+    "Runs": {
+        -1151305: "risers",
+        -1151306: "treads",
+        -1151307: "riser_height_mm",
+        -1151308: "tread_depth_mm",
+        -1151309: "width_mm",
+    },
+    "Stairs": {
+        -1007200: "level",
+        -1007201: "top_level",
+        -1007206: "riser_height_mm",
+        -1007250: "tread_depth_mm",
+        -1007246: "risers",
+        -1151110: "risers",
+    },
+    "Landings": {-1151507: "thickness_mm"},
     "Walls": {
+        -1012805: "estimated_net_area_ft2",
+        -1012806: "estimated_volume_ft3",
         -1012829: "base_extension_mm",
         -1012828: "top_extension_mm",
         -1001122: "location_line",
         -1019100: "cross_section",
+        -1001117: "top_attached",
+        -1001118: "base_attached",
         -1001007: "room_bounding",
         -1001103: "top_constraint_id",
         -1001105: "height_mm",
@@ -36,6 +65,8 @@ BY_CATEGORY = {
         -1004005: "length_mm",
     },
     "Doors": {
+        -1001301: "width_mm",
+        -1001300: "height_mm",
         -1001362: "head_height_mm",
         -1001210: "frame_material",
         -1001208: "finish",
@@ -78,6 +109,10 @@ def audit(folder, reference):
             if (cat, r.get("api_class")) not in [
                 ("Walls", "Wall"),
                 ("Doors", "FamilyInstance"),
+                ("Floors", "Floor"),
+                ("Runs", "StairsRun"),
+                ("Stairs", "Stairs"),
+                ("Landings", "StairsLanding"),
             ]:
                 continue
             row = model.get(r["id"], {})
@@ -99,7 +134,11 @@ def audit(folder, reference):
                 elif (
                     abs(actual - expected) < 0.001
                     if key.endswith("_mm")
-                    else actual == expected
+                    else (
+                        abs(actual - expected) < 1e-5
+                        if key.startswith("estimated_")
+                        else actual == expected
+                    )
                 ):
                     status = "matched"
                 else:

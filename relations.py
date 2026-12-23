@@ -27,6 +27,7 @@ CATEGORIES = {
     -2000100: "Columns",
     -2001360: "Planting",
     -2008186: "Analytical Surfaces",
+    -2000920: "Stair Landings",
     -2000919: "Stair Runs",
     -2000123: "Stair Supports",
     -2000126: "Railings",
@@ -111,14 +112,14 @@ class Document:
         if kind != 102:
             return
         if tag == "be04":
-            name = read_text(v, 108)
+            name = read_text(v, 109)
             if name:
-                off = 112 + len(name.encode("utf-16le"))
+                off = 113 + len(name.encode("utf-16le"))
                 if off + 8 <= len(v):
                     self.options[ident] = (name, struct.unpack_from("<q", v, off)[0])
         if tag == "c204" and len(v) > 108:
-            n = struct.unpack_from("<I", v, 104)[0]
-            self.option_sets[ident] = read_text(v, 112 + 8 * n)
+            n = struct.unpack_from("<I", v, 105)[0]
+            self.option_sets[ident] = read_text(v, 113 + 8 * n)
         if tag == "f70a":
             self.wall_symbols.add(ident)
         if tag in (
@@ -328,6 +329,9 @@ class Document:
         from flights import resolve_stairs
 
         resolve_stairs(self.stair_records, self.items, self.headers)
+        from stair_profiles import resolve_profiles
+
+        resolve_profiles(self.stair_records, self.items, self.headers)
         for ident, obj in self.items.items():
             obj.update(self.headers.get(ident, {}))
             if obj.get("category_id") in CATEGORIES:
@@ -357,6 +361,7 @@ class Document:
                     for group in (
                         surface_mesh(self.cached[ident], wall=True)
                         or surface_mesh(self.cached[ident])
+                        or surface_mesh(self.cached[ident], wall=True, repair=True)
                     )
                     for face in group
                 ]
@@ -380,6 +385,23 @@ class Document:
                 if len(candidates) == 1:
                     obj["type_id"] = candidates.pop()
                     top = links[obj["type_id"]]
+                    anchor = wall_data.find(bytes.fromhex("fd0201000000"), 30, 70)
+                    if wall_data[anchor + 73 : anchor + 79] == bytes.fromhex(
+                        "ffffffff4e09"
+                    ) and wall_data[anchor + 83] in (0, 1):
+                        obj["room_bounding"] = wall_data[anchor + 83]
+                    # Wall attachment descriptors follow the dimension array.
+                    hpos = wall_data.find(struct.pack("<q", -1001101), 150, 650)
+                    if hpos >= 0:
+                        region = wall_data[hpos + 8 : hpos + 150]
+                        if bytes.fromhex("ffffffff6411") in region:
+                            attached = (
+                                bytes.fromhex("ffffffffb609ffffffff6411") in region
+                            )
+                            if not attached:
+                                obj["top_attached"] = obj["base_attached"] = 0
+                            else:
+                                obj["attachment_present"] = True
                     j = wall_data.find(
                         struct.pack("<qq", obj["type_id"], top), 150, 320
                     )
@@ -397,10 +419,31 @@ class Document:
                                 obj["unconnected_height_mm"] = mm(value)
                     if top == -1 or self.items.get(top, {}).get("kind") == "Level":
                         obj["top_constraint_id"] = top
+                        bottom = self.items.get(obj.get("level"), {}).get(
+                            "elevation_mm"
+                        )
+                        upper = self.items.get(top, {}).get("elevation_mm")
+                        if None not in (
+                            bottom,
+                            upper,
+                            obj.get("base_offset_mm"),
+                            obj.get("top_offset_mm"),
+                        ):
+                            height = (
+                                upper
+                                + obj["top_offset_mm"]
+                                - bottom
+                                - obj["base_offset_mm"]
+                            )
+                            if height > 0:
+                                obj["unconnected_height_mm"] = round(height, 3)
                 elif obj.get("type_id") not in self.wall_symbols:
                     obj.pop("type_id", None)
             if obj["kind"] == "Wall" and obj.get("type_id") in self.widths:
                 obj["width_mm"] = self.widths[obj["type_id"]]
+                from mesh import wall_quantities
+
+                wall_quantities(obj)
             if obj.get("type_id") in self.names:
                 obj["type_name"] = self.names[obj["type_id"]]
         return [
@@ -431,6 +474,21 @@ def hosted(obj, v, symbol, items, cat):
             value = struct.unpack_from("<d", symbol, pos - 8)[0]
             if 0.01 < value < 100:
                 obj[key] = mm(value)
+        if cat == -2000023:
+            # Explicit dimensions on a placed door override symbol defaults.
+            override = v.find(b"\xff" * 8 + struct.pack("<q", pid), 100)
+            if override >= 8:
+                value = struct.unpack_from("<d", v, override - 8)[0]
+                if 0 < value < 100:
+                    obj[key] = mm(value)
+            if (
+                key == "height_mm"
+                and key not in obj
+                and pos >= 8
+                and struct.unpack_from("<d", symbol, pos - 8)[0] == 0
+                and "sill_mm" in obj
+            ):
+                obj["head_height_mm"] = obj["sill_mm"]
     if cat == -2000023 and not obj.get("mark"):
         for m in re.finditer(rb"\x02\x00\x00\x00", v[max(0, len(v) - 540) :]):
             pos = max(0, len(v) - 540) + m.end()
@@ -438,6 +496,6 @@ def hosted(obj, v, symbol, items, cat):
             if (
                 label
                 and label.isprintable()
-                and pos + 4 + len(label.encode("utf-16le")) == len(v) - 9
+                and pos + 4 + len(label.encode("utf-16le")) in (len(v) - 9, len(v) - 17)
             ):
                 obj["mark"] = label
