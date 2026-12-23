@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<base href="../../"><title>Revit Records · Model viewer</title>
+<style>
+[hidden]{display:none!important}*{box-sizing:border-box}body{margin:0;height:100dvh;display:flex;flex-direction:column;color:#202936;font:13px/1.5 "Segoe UI",sans-serif}
+header,button,a,summary{display:flex;align-items:center;gap:8px}header{height:54px;padding:0 16px;gap:12px;border-bottom:1px solid #dce1e8;position:relative;z-index:2}
+b{font-size:16px;letter-spacing:-.5px;white-space:nowrap;margin-right:8px}
+button,a,summary{color:inherit;text-decoration:none;background:white;font:inherit;font-weight:500;cursor:pointer;border:none;padding:7px 10px;border-radius:6px;white-space:nowrap}
+a:hover,button:hover,summary:hover,details[open] summary{background:#edf1f7}
+svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+#open{background:#265ee8;color:white;padding-inline:14px}#open:hover{background:#164acc}
+#file{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-left:1px solid #ddd;padding-left:17px;font-weight:500}
+details{position:relative}summary::-webkit-details-marker{display:none}
+.menu,#message{position:absolute;background:white;box-shadow:0 8px 32px #1a284222;border:1px solid #dce1e8;border-radius:10px;padding:6px;top:calc(100% + 6px);right:0}
+.menu [data-demo]{width:100%}.menu [aria-current]{background:#edf1f7;color:#2457a9}.menu a:not([data-demo]){font-size:12px;color:#516477}.menu{min-width:225px;max-height:calc(100dvh - 68px);overflow:auto}
+.detailGroup{border-block:1px solid #e4e9f1;margin:4px 0;padding:4px 0}
+.menu .detailGroup a[data-detail]{padding-left:22px;font-size:13px;color:#364761}
+.menu .detailGroup a[aria-current]{color:#2457a9}
+@media(max-width:480px){#examples .menu{position:fixed;top:56px;left:8px;right:8px}}
+#message{top:68px;left:50%;transform:translateX(-50%);width:min(410px,94vw);padding:16px;z-index:3}
+#message button{float:right;background:#edf1f7}#error{color:#98311c}iframe{border:none;width:100%;flex:1;min-height:0}
+#drop{position:fixed;inset:10px;display:none;background:#eef5fff5;border:2px dashed #265ee8;border-radius:14px;place-content:center;font-size:18px;z-index:5;pointer-events:none}
+.over #drop{display:grid}.over iframe{pointer-events:none}
+@media(max-width:760px){header{padding:0 8px;gap:4px}b,#save span,#github{display:none}#file{padding-left:6px}#open{padding:8px}.menu{right:-70px}}
+@media(max-width:480px){#file{display:none}header{justify-content:space-between}}
+</style>
+<header>
+<svg style="width:29px;height:32px;stroke:none" viewBox="0 0 32 36" aria-hidden="true"><path fill="#548aff" d="M0 9 16 0 32 9 16 18Z"/><path fill="#163689" d="M0 12 14.5 20V36L0 28Z"/><path fill="#265ee8" d="M32 12 17.5 20V36L32 28Z"/></svg><b>Revit Records</b>
+<span id="file"></span>
+<details id="examples"><summary>Examples <svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary>
+<div class="menu"><a data-demo="house" href="four-storey-house/">Four-storey house</a><a data-demo="Steel" href="steel-joints/">Steel joints</a><a data-demo="Systems" href="systems/">Systems</a><a data-demo="Atlas" href="atlas/">Category atlas</a><a data-demo="Filters" href="view-filters/">View filters</a><a data-demo="Nested" href="nested-families/">Nested families</a><a data-demo="Bay" href="reference-planes/">Reference planes</a>
+<div class="detailGroup"><a data-demo="Details" href="construction-details/">Construction details</a><a data-detail href="construction-details/d01-facade-base/">D01 - Facade base</a><a data-detail href="construction-details/d02-window-sill/">D02 - Window sill</a><a data-detail href="construction-details/d03-roof-parapet/">D03 - Roof parapet</a><a data-detail href="construction-details/d04-window-head/">D04 - Window head</a><a data-detail href="construction-details/d05-floor-edge/">D05 - Floor edge</a><a data-detail href="construction-details/d06-terrace-threshold/">D06 - Terrace threshold</a></div>
+<a href="LICENSE-pyodide.txt" target="_blank">Pyodide license ↗</a></div></details>
+<a id="github" href="https://github.com/UserDevtec/revit-records" target="_blank" title="GitHub" aria-label="GitHub"><svg viewBox="0 0 24 24"><path d="M9 18 3 12l6-6m6 12 6-6-6-6"/></svg></a>
+<button id="switchView" hidden>Details</button>
+<a id="save" title="Save page with model data" aria-label="Save page"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg><span>Save page</span></a>
+<button id="open" title="Open a trusted RVT or RFA locally. Optionally include a matching steel JSONL."><svg viewBox="0 0 24 24"><path d="M3 19V5h7l2 3h8v3M3 19l3-8h16l-3 8Z"/></svg>Open file</button>
+<input hidden type="file" multiple accept=".rvt,.rfa,.jsonl" aria-label="Choose model"></header>
+<iframe id="model" title="Interactive model" sandbox="allow-scripts allow-downloads"></iframe>
+<div id="drop">Drop an RVT or RFA here · Optional steel JSONL</div>
+<div id="message" hidden><button id="cancel">Cancel</button><span role="status"></span><span id="error" role="alert"></span></div>
+<script src="routes.js?v=3853b7e16e7f"></script><script src="app.js?v=3853b7e16e7f"></script></html>
