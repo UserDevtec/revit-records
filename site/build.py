@@ -13,7 +13,7 @@ for (
 ) in "pyodide.js pyodide.asm.js pyodide.asm.wasm pyodide-lock.json python_stdlib.zip".split():
     copyfile(tools / "node_modules/pyodide" / name, out / name)
 copyfile(tools / "LICENSE-pyodide.txt", out / "LICENSE-pyodide.txt")
-modules = "analytical family_structure flights geometry mesh model parameters reader relations ruled semantics stair_profiles surface webgl"
+modules = "analytical builtin_fields family_structure flights geometry mesh model parameters reader relations ruled semantics stair_profiles surface webgl"
 with ZipFile(out / "reader.zip", "w", ZIP_DEFLATED) as archive:
     for name in modules.split():
         archive.write(name + ".py")

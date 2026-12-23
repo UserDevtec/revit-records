@@ -203,7 +203,7 @@ function select(r){
  for(let [key,id] of [["Parent",r.parent],["Host",r.host],["Level",r.level],...(r.children||[]).map(i=>["Child",i])]){
   if(rows.has(id))button(key+" "+id,acts,()=>{let x=rows.get(id);select(x);if(x._box&&!isolate)fit([x])})
  }
- for(let [key,title] of [["instance_parameters","Instance parameters"],["type_parameters","Type parameters"]]){
+ for(let [key,title] of [["builtin_parameters","Built-in parameters"],["instance_parameters","Instance parameters"],["type_parameters","Type parameters"]]){
   if(r[key]?.length){let h=section(d,title+" · "+r[key].length);h.open=key==="instance_parameters";properties(h,r[key].map(p=>[p.name,p.value_mm!=null?p.value_mm+" mm":p.value]))}
  }
  properties(d,Object.entries(r).filter(([k,v])=>!k.startsWith("_")&&typeof v!=="object"));

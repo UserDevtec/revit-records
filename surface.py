@@ -64,6 +64,8 @@ def project(frame, uv, cone=False):
     origin, u, w, cyl = frame
     x, y = uv
     if cyl:
+        if len(cyl) == 1:
+            return rail_point(cyl[0], x, y)
         if len(cyl) == 2:
             samples, shift = cyl
             pt = min(samples, key=lambda item: abs(item[0] - x))
@@ -79,7 +81,9 @@ def project(frame, uv, cone=False):
                 (o + radius * (a * math.cos(x) + b * math.sin(x)) + c * axial) * 304.8
                 for o, a, b, c in zip(origin, u, w, cyl)
             ]
-        if len(cyl) == 5:
+        if len(cyl) in (5, 6):
+            if len(cyl) == 6:
+                y += cyl[5]
             radius = cyl[3] + cyl[4] * math.cos(y)
             axial = cyl[4] * math.sin(y)
             return [
@@ -228,6 +232,7 @@ def surface_mesh(
     plumbing=False,
     recover_tapers=False,
     family_symbol=False,
+    trim_chords=False,
 ):
     tapered = {} if recover_tapers and wall else None
     planes = wall_frames(v, tapered) if wall else frames(v)
@@ -246,6 +251,10 @@ def surface_mesh(
         pattern = rb"[\x04\xe4]\x02\x08\x00"
     if repair:
         repair_frames(v, planes, pattern)
+    if family_symbol:
+        symbol_meridians(v, planes)
+    if family_symbol and len(v) < 1000000:
+        symbol_rails(v, planes, pattern)
     if recover_tapers and wall:
         translated_rails(v, planes, pattern)
     seams = []
@@ -307,8 +316,9 @@ def surface_mesh(
                 ):
                     planes[first] = trial
                     break
-    if recover_tapers:
+    if recover_tapers or family_symbol:
         fit_bends(planes, seams)
+    if recover_tapers:
         fit_closed_rings(v, planes, seams)
     if tapered:
         fit_tapers(planes, seams, tapered)
@@ -395,17 +405,31 @@ def surface_mesh(
                 for k, edges in group.items()
                 if rings([list(e) for e in edges])
             }
-        faces = component_mesh(planes, group, modes, recover_tapers)
+        faces = component_mesh(planes, group, modes, recover_tapers, trim_chords)
         if faces:
             components.append(faces)
     return components
 
 
-def component_mesh(planes, paths, modes, family_form=False):
+def component_mesh(planes, paths, modes, family_form=False, trim_chords=False):
     result = []
     for key, edges in paths.items():
         frame = planes[key]
         faces = None
+        if frame[-1] and len(frame[-1]) == 1:
+            if len(edges) != 4 or not rings([list(e) for e in edges]):
+                return []
+            rails = frame[-1][0]
+            low, high = sorted(rails)
+            xs = sorted({x for row in rails.values() for x, _ in row})
+            for a, b in zip(xs, xs[1:]):
+                result.append(
+                    [
+                        project(frame, pt)
+                        for pt in ((a, low), (b, low), (b, high), (a, high))
+                    ]
+                )
+            continue
         if frame[-1] and len(frame[-1]) == 2:
             if len(edges) != 4 or not rings([list(e) for e in edges]):
                 return []
@@ -450,7 +474,23 @@ def component_mesh(planes, paths, modes, family_form=False):
                     tri.append(opposite[b])
                 result.append([project(frame, point) for point in tri])
             continue
-        if frame[-1] and len(frame[-1]) == 5:
+        if frame[-1] and len(frame[-1]) in (5, 6):
+            pole = False
+            if len(edges) == 3:
+                ends = [pt for edge in edges for pt in (edge[0], edge[-1])]
+                loose = [
+                    pt for pt in ends if sum(math.dist(pt, q) < 1e-6 for q in ends) == 1
+                ]
+                if len(loose) == 2 and abs(loose[0][1] - loose[1][1]) < 1e-6:
+                    # At a sphere pole the UV closing edge has zero XYZ length.
+                    a, b = loose
+                    mid = ((a[0] + b[0]) / 2, a[1])
+                    if all(
+                        math.dist(project(frame, a), project(frame, p)) < 0.001
+                        for p in (mid, b)
+                    ):
+                        edges = edges + [[a, b]]
+                        pole = True
             loops = rings(edges)
             if len(loops) != 1:
                 return []
@@ -523,6 +563,44 @@ def component_mesh(planes, paths, modes, family_form=False):
                 ]
 
             xx, yy = samples(xs), samples(ys)
+            if pole:
+                # A pole is a single point. Use a central fan, with a second
+                # fan across the last latitude, for sparse cap boundaries.
+                xx = sorted(
+                    set(
+                        x
+                        for x, y in loops[0]
+                        if abs(y - high) < 1e-6 or abs(y - low) < 1e-6
+                    )
+                )
+                yy = sorted(set(y for x, y in loops[0] if abs(x - min(xs)) < 1e-6))
+                if len(xx) == len(yy) == 4 and abs(a[1] - low) < 1e-6:
+                    left, right = xx[0], xx[-1]
+                    middle = (left + right) / 2
+                    center = (middle, (high + low) / 2)
+                    tip = (middle, low)
+                    cap = (middle, (low + yy[1]) / 2)
+                    outline = [(x, high) for x in xx] + [
+                        (right, yy[2]),
+                        (right, yy[1]),
+                        (left, yy[1]),
+                        (left, yy[2]),
+                    ]
+                    for start, end in zip(outline, outline[1:] + outline[:1]):
+                        if start[1] == end[1] == yy[1]:
+                            fan = [start, tip, end, center, start]
+                            for u, v in zip(fan, fan[1:]):
+                                result.append(
+                                    [project(frame, point) for point in (cap, u, v)]
+                                )
+                        else:
+                            result.append(
+                                [
+                                    project(frame, point)
+                                    for point in (center, start, end)
+                                ]
+                            )
+                    continue
             # Retain the stored trim tessellation for long tube bends.
             if family_form and max(xs) - min(xs) >= 2 and high - low > 3:
                 rails = [
@@ -564,6 +642,9 @@ def component_mesh(planes, paths, modes, family_form=False):
             # Shared endpoints can differ by a few floating point bits.
             loops = [[(round(x, 10), round(y, 10)) for x, y in loop] for loop in loops]
             faces = extrude(loops, 0, 0)
+            if trim_chords and frame[-1] and len(frame[-1]) == 4:
+                result.extend(chord_strips(frame, loops, faces, modes[key]))
+                continue
         for face in faces:
             result.append([project(frame, point[:2], modes[key]) for point in face])
     return result
@@ -698,7 +779,13 @@ def fit_bends(planes, seams):
     for a, b, points, _ in seams:
         for k, neighbor, j in ((a, b, 0), (b, a, 2)):
             o, u, w, c = planes[k]
-            if not c or len(c) != 5 or c[3] or planes[neighbor][-1] or len(points) < 5:
+            if (
+                not c
+                or len(c) != 5
+                or c[3]
+                or len(planes[neighbor][-1] or ()) not in (0, 4)
+                or len(points) < 5
+            ):
                 continue
             if abs(abs(points[0][j + 1] - points[-1][j + 1]) - math.pi) > 1e-5:
                 continue
@@ -716,19 +803,54 @@ def fit_bends(planes, seams):
         if len(rows) != 2:
             continue
         o, u, w, c = planes[k]
-        _, a, r, _ = rows[0][0]
-        _, b, s, _ = rows[0][-1]
-        if abs(math.cos(a) - math.cos(b)) < 1e-6:
-            continue
-        minor = (r - s) / (math.cos(a) - math.cos(b))
-        major = r - minor * math.cos(a)
-        trial = o, u, w, (*c[:3], major, minor)
-        if major > abs(minor) > 1e-6 and all(
-            math.dist(project(trial, (x, y)), pt) < 0.05
-            for row in rows
-            for x, y, _, pt in row
-        ):
-            planes[k] = trial
+        # Some elbows start on the axial rather than the radial meridian.
+        for phase in (0, math.pi / 2):
+            samples = rows[0]
+            lo = min(samples, key=lambda q: math.cos(q[1] + phase))
+            hi = max(samples, key=lambda q: math.cos(q[1] + phase))
+            a, b = math.cos(lo[1] + phase), math.cos(hi[1] + phase)
+            if b - a < 1e-6:
+                continue
+            minor = (hi[2] - lo[2]) / (b - a)
+            major = lo[2] - minor * a
+            shift = sum(
+                (val / 304.8 - origin) * axis for val, origin, axis in zip(lo[3], o, c)
+            ) - minor * math.sin(lo[1] + phase)
+            center = tuple(v + shift * axis for v, axis in zip(o, c))
+            trial = center, u, w, (*c[:3], major, minor, phase)
+            if major > abs(minor) > 1e-6 and all(
+                math.dist(project(trial, (x, y)), pt) < 0.05
+                for row in rows
+                for x, y, _, pt in row
+            ):
+                planes[k] = trial
+                break
+
+
+def chord_strips(frame, loops, faces, cone):
+    """Keep tessellated trim edges straight when a UV strip splits them."""
+    positions = {pt: project(frame, pt, cone) for ring in loops for pt in ring}
+    edges = [
+        (a, b)
+        for ring in loops
+        for a, b in zip(ring, ring[1:] + ring[:1])
+        if a[0] != b[0]
+    ]
+
+    def vertex(x, y, _):
+        if (x, y) not in positions:
+            for a, b in edges:
+                t = (x - a[0]) / (b[0] - a[0])
+                if 0 <= t <= 1 and abs(a[1] + t * (b[1] - a[1]) - y) < 1e-9:
+                    positions[x, y] = [
+                        u + t * (v - u) for u, v in zip(positions[a], positions[b])
+                    ]
+                    break
+            else:
+                return project(frame, (x, y), cone)
+        return positions[x, y]
+
+    return [[vertex(*pt) for pt in face] for face in faces]
 
 
 def hermite_patches(v):
@@ -934,3 +1056,111 @@ def translated_rails(v, planes, pattern):
             for (x, y, pt), (t, z, dest) in zip(lo, hi)
         ):
             planes[k] = (None, None, None, ([(x, pt) for x, y, pt in lo], shift))
+
+
+def rail_point(rails, x, y):
+    low, high = sorted(rails)
+
+    def sample(row):
+        for (u, p), (v, q) in zip(row, row[1:]):
+            if u - 1e-7 <= x <= v + 1e-7:
+                t = (x - u) / (v - u)
+                return [a + (b - a) * t for a, b in zip(p, q)]
+        return [math.inf] * 3
+
+    a, b = sample(rails[low]), sample(rails[high])
+    return [l + (r - l) * (y - low) / (high - low) for l, r in zip(a, b)]
+
+
+def symbol_rails(data, planes, pattern):
+    """Fill rectangular ruled faces only when all four neighbors agree."""
+    sides = defaultdict(list)
+    for hit in re.finditer(pattern, data):
+        j = hit.start()
+        if j + 96 > len(data):
+            continue
+        a, b, e, d, f, g, n = struct.unpack_from("<7I", data, j + 4)
+        if not (e and d and f and g and n <= 256 and j + 96 + 32 * n <= len(data)):
+            continue
+        for key, cap, idx in ((a, b, 0), (b, a, 2)):
+            if key in planes or cap not in planes or planes[cap][-1]:
+                continue
+            pts = []
+            for t in (n, *range(n), n + 1):
+                q = struct.unpack_from("<4d", data, j + 32 + 32 * t)
+                if not all(abs(x) < 1e5 for x in q):
+                    break
+                pts.append(
+                    (q[idx], q[idx + 1], project(planes[cap], q[2 - idx : 4 - idx]))
+                )
+            if len(pts) == n + 2:
+                sides[key].append(pts)
+    for key, edges in sides.items():
+        if len(edges) != 4:
+            continue
+        rails = {}
+        for edge in edges:
+            y = edge[0][1]
+            if all(abs(t - y) < 1e-7 for _, t, _ in edge):
+                row = sorted((x, pt) for x, t, pt in edge)
+                if (
+                    abs(row[0][0]) < 1e-7
+                    and abs(row[-1][0] - 1) < 1e-7
+                    and all(a[0] < b[0] for a, b in zip(row, row[1:]))
+                ):
+                    rails[y] = row
+        if len(rails) != 2 or max(rails) - min(rails) < 1e-6:
+            continue
+        if all(
+            math.dist(rail_point(rails, x, y), pt) < 0.05
+            for edge in edges
+            for x, y, pt in edge
+        ):
+            planes[key] = (None, None, None, (rails,))
+
+
+def symbol_meridians(data, planes):
+    """Match ordered surface references to trailing line and arc records."""
+    refs = {}
+    for hit in re.finditer(rb"\x04\x00\x08\x00", data):
+        pos = hit.start() + 8
+        if data[pos : pos + 2] == b"\x7f\x05":
+            pos += 2
+        if pos + 4 > len(data):
+            continue
+        key = struct.unpack_from("<I", data, pos)[0]
+        if key not in planes:
+            continue
+        for offset in (pos + 78, pos + 180, pos + 182, pos + 304):
+            tag = data[offset + 100 : offset + 102]
+            if tag not in (b"\x8b\x07", b"\x7d\x08"):
+                continue
+            axis = struct.unpack_from("<3d", data, offset + 72)
+            if not unit(axis):
+                continue
+            ref = struct.unpack_from("<I", data, offset + 96)[0]
+            refs[ref] = (key, axis, tag)
+    if not refs:
+        return
+    markers = [m.end() for m in re.finditer(rb"\x04\x00\x08\x01", data)]
+    if len(refs) != len(markers):
+        return
+    for j, (key, axis, tag) in zip(markers, [refs[n] for n in sorted(refs)]):
+        if j + 64 > len(data):
+            continue
+        low, high, r, _, z, dr, _, dz = struct.unpack_from("<8d", data, j)
+        if not -1e5 < low < high < 1e5:
+            continue
+        o, u, w, c = planes[key]
+        if tag == b"\x8b\x07" and unit((dr, dz)) and abs(r) < 1e5 and abs(z) < 1e5:
+            planes[key] = (o, u, w, (*axis, r, dr, z, dz))
+        elif (
+            tag == b"\x7d\x08"
+            and j + 96 <= len(data)
+            and abs(abs(r) - 1) < 1e-8
+            and abs(r - dz) < 1e-8
+        ):
+            minor, major, _, shift = struct.unpack_from("<4d", data, j + 64)
+            if 0 < minor < 1e5 and 0 < major < 1e5 and abs(shift) < 1e5:
+                center = tuple(v + shift * a for v, a in zip(o, axis))
+                planes[key] = (center, u, w, (*axis, major, r * minor))

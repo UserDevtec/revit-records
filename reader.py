@@ -272,20 +272,60 @@ def _decode(source, out, display_name=None):
     import uuid
 
     alphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_$"
-    for row in items:
-        ident = row["id"]
+
+    def identity(ident):
         if ident in index and 0 < ident < 2**32 and len(history) >= 22:
             generation = index[ident][1]
             pos = len(history) - 21 - 17 * generation
             if 0 <= generation < struct.unpack_from("<I", history, 14)[0] and pos >= 22:
                 guid = uuid.UUID(bytes_le=history[pos : pos + 16])
-                row["unique_id"] = f"{guid}-{ident:08x}"
+                uid = f"{guid}-{ident:08x}"
                 value = guid.int ^ ident
-                row["ifc_guid"] = "".join(
+                return uid, "".join(
                     alphabet[value >> n & 63] for n in range(126, -1, -6)
                 )
+        return None, None
+
+    for row in items:
+        uid, ifc = identity(row["id"])
+        if uid:
+            row.update(unique_id=uid, ifc_guid=ifc)
         if row["id"] not in index:
             row["outside_element_table"] = True
+    if source.suffix.lower() == ".rfa":
+        from builtin_fields import fields, LABELS
+
+        indexed = {r["id"]: r for r in items}
+
+        def builtins():
+            for ident, header in document.headers.items():
+                if ident not in index:
+                    continue
+                row = indexed.get(ident, {})
+                values = fields(
+                    header,
+                    document.builtins.get(ident, {}),
+                    row,
+                    document.record_tags.get(ident),
+                )
+                if document.record_tags.get(ident) in ("a30a", "c507", "e607"):
+                    _, ifc = identity(ident)
+                    if ifc:
+                        values[
+                            (
+                                -1019001
+                                if document.record_tags[ident] == "e607"
+                                else -1019000
+                            )
+                        ] = ifc
+                if row:
+                    row["builtin_parameters"] = [
+                        dict(id=k, name=LABELS[k], value=v) for k, v in values.items()
+                    ]
+                for k, v in values.items():
+                    yield ident, k, LABELS[k], v
+
+        table("builtin_values", "owner_id parameter_id name value_internal", builtins())
     table(
         "metadata",
         "id category_id parameter_keys bounds_3d_mm",
@@ -342,6 +382,7 @@ def _decode(source, out, display_name=None):
                     "partition",
                     "type_parameters",
                     "instance_parameters",
+                    "builtin_parameters",
                     "local_extrusions",
                     "_faces",
                 )

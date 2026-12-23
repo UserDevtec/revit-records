@@ -116,6 +116,7 @@ class Document:
         self.definitions = {}
         self.symbol_rows = {}
         self.headers = {}
+        self.builtins = {}
         self.cached = {}
         self.record_tags = {}
         self.form_records = {}
@@ -155,6 +156,14 @@ class Document:
         if kind != 102:
             return
         self.record_tags[ident] = tag
+        if tag in ("a30a", "6e08", "c507"):
+            from builtin_fields import stored
+
+            self.builtins[ident] = stored(v, ident)
+        if tag in ("dd0d", "e50d", "ec0d"):
+            label = read_text(v, 133)
+            if label and label.isprintable():
+                self.builtins[ident] = {-1002001: label}
         if tag in ("9006", "bc07"):
             self.form_records[ident] = v
         if tag == "e102":
@@ -306,6 +315,12 @@ class Document:
                 known.add(key)
             if extra:
                 self.symbol_rows.setdefault(ident, []).extend(extra)
+            if family_document and ident in self.names:
+                self.builtins[ident] = {-1002001: self.names[ident]}
+                if family is not None:
+                    label = family_name(self.families[family])
+                    if label:
+                        self.builtins[ident][-1002002] = label
             if family is not None:
                 symbols[ident] = family
         embedded = {}
@@ -322,6 +337,17 @@ class Document:
         for ident, v in self.instances.items():
             obj = self.items[ident]
             marker = transform_marker(v)
+            if family_document and obj.get("level") == -1:
+                # The level reference immediately precedes the instance
+                # graphics mask. The transform offset varies by host layout.
+                visible = v.find(struct.pack("<q", -1006205), 100, marker)
+                if visible >= 138 and -1001808 in self.builtins.get(ident, {}):
+                    ref = struct.unpack_from("<q", v, visible - 38)[0]
+                    if (
+                        self.record_tags.get(ref) == "e709"
+                        and self.headers.get(ref, {}).get("category_id") == -2000240
+                    ):
+                        obj["level"] = ref
             geometry_id = None
             if marker >= 0 and marker + 110 <= len(v):
                 geometry_id = struct.unpack_from("<q", v, marker + 102)[0]
@@ -499,6 +525,20 @@ class Document:
                 or surface_mesh(cache, wall=True, repair=True, recover_tapers=native)
             )
             faces = [face for group in groups for face in group]
+            if (
+                native
+                and faces
+                and any(
+                    not lo - 0.1 <= x <= hi + 0.1
+                    for face in faces
+                    for pt in face
+                    for x, lo, hi in zip(pt, *box)
+                )
+            ):
+                groups = surface_mesh(
+                    cache, wall=True, repair=True, recover_tapers=True, trim_chords=True
+                )
+                faces = [face for group in groups for face in group]
             if faces and all(
                 lo - 0.1 <= x <= hi + 0.1
                 for f in faces
