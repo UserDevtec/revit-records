@@ -21,6 +21,8 @@ For a single report, run `python reader.py building.rvt output/building` with a 
 
 On Windows, install PyInstaller and run `./package.ps1` to build the desktop ZIP. See the [usage guide](docs/usage.md) for output formats and the [Open CAD Studio guide](docs/open-cad-studio.md) for DWG export.
 
+Try [the four-view example](https://userdevtec.github.io/revit-records/Filters.html). Switch **View graphics** to compare category, filter and individual overrides. [Reproduce the C# checks](examples/filters/README.md).
+
 ## Repository map
 
 | Directory | Contents |

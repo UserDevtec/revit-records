@@ -4,6 +4,7 @@ Start with a standalone [WebGL example](webgl/README.md) or inspect the [combine
 
 | Collection | What to explore |
 | --- | --- |
+| [View filters](filters/README.md) | 28 projects and a four-view WebGL example with rules, hidden elements and overrides |
 | [View settings](settings/README.md) | 16 projects comparing view templates, category graphics and unit formats |
 | [Basic plans](basic/README.md) | 24 footprints, setbacks and storey arrangements with plan and elevation previews |
 | [Advanced geometry](advanced/README.md) | 23 projects and six families with curves, openings, nested families and services |

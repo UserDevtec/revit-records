@@ -18,6 +18,6 @@ python -m http.server 8000 --bind 127.0.0.1 --directory output/pages
 
 Browse to http://127.0.0.1:8000/ and exercise the house example, then try a trusted RVT and an RFA. Check element selection and open a downloaded HTML after closing the server.
 
-GitHub Pages serves the root of the gh-pages branch. To update it, use a checkout of that branch at output/pages before running the build. Review the diff and publish only the generated site. The three bundled examples come from synthetic models. Do not copy user reports into the site directory.
+GitHub Pages serves the root of the gh-pages branch. To update it, use a checkout of that branch at output/pages before running the build. Review the diff and publish only the generated site. The bundled examples come from synthetic models. Do not copy user reports into the site directory.
 
 The [Pyodide runtime](https://github.com/pyodide/pyodide/tree/0.27.7) is distributed with its MPL license. The reader archive includes olefile and its license.

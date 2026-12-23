@@ -1,5 +1,6 @@
 """Read project-level metadata from selected RVT records, without the API."""
 
+from revit_records.decode.view_filters import definitions
 import io
 import math
 import struct
@@ -34,6 +35,8 @@ CATALOG = {
 }
 TAGS = {
     *CATALOG,
+    "620c",
+    "2a0f",
     "1e11",
     "6504",
     "cc08",
@@ -371,6 +374,7 @@ def decode(data, records, items, builtins):
         ],
         views=list(views.values()),
         templates=list(templates.values()),
+        filters=definitions(records, items),
         sheets=list(sheets.values()),
         viewports=valid,
     )

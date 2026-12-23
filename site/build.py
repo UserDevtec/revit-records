@@ -17,7 +17,7 @@ copyfile(tools / "LICENSE-pyodide.txt", out / "LICENSE-pyodide.txt")
 package = Path("revit_records")
 modules = {
     "": "__init__ reader",
-    "decode": "__init__ builtin_fields family_structure parameters project_info relations semantics settings",
+    "decode": "__init__ builtin_fields family_structure parameters project_info relations semantics settings view_filters",
     "geometry": "__init__ analytical flights measure mesh primitives ruled stair_profiles surface",
     "reports": "__init__ model webgl",
 }
@@ -37,3 +37,4 @@ for name in ("index.html", "worker.js", "app.js", "house.html"):
         copyfile(Path("site") / name, out / name)
 for name in ("Nested", "Bay"):
     copyfile(Path("examples/webgl") / (name + ".html"), out / (name + ".html"))
+copyfile(Path("examples/filters/Filters.html"), out / "Filters.html")

@@ -1,5 +1,6 @@
 """Revit 2026 project formats and per-view graphics from type 102 payloads."""
 
+from revit_records.decode.view_filters import graphics_header, view_overrides
 import math
 import struct
 from revit_records.decode.semantics import read_text
@@ -76,13 +77,14 @@ def view_settings(v, anchor, end, row):
         offset = 41
     if start >= 0:
         try:
-            row["visibility"] = visibility(v, start + offset)
+            header = graphics_header(v, start + offset - 25)
+            row["visibility"] = visibility(v, header[0], header)
         except (ValueError, struct.error):
             # Unsupported maps must not appear as a view with no overrides.
             pass
 
 
-def visibility(v, pos):
+def visibility(v, pos, header=None):
     """Decode consecutive category maps. Offsets after each map depend on its count."""
     overrides = {}
 
@@ -139,6 +141,16 @@ def visibility(v, pos):
         if not 0 <= value <= 100:
             raise ValueError("Invalid transparency")
         put(key, "transparency", value)
-    pos += 20
+    pos += 8
+    hidden_elements = [key for key, _ in entries("")]
+    pos += 8
     hidden = [key for key, _ in entries("")]
-    return dict(hidden=hidden, overrides=list(overrides.values()))
+    result = dict(hidden=hidden, overrides=list(overrides.values()))
+    if hidden_elements:
+        result["hidden_elements"] = hidden_elements
+    if header:
+        try:
+            view_overrides(v, header, pos, result)
+        except (ValueError, struct.error):
+            result["incomplete_overrides"] = True
+    return result
