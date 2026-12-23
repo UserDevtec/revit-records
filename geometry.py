@@ -164,6 +164,7 @@ def profiles(v):
     if len(positions) < 3 or any(q - p != 84 for p, q in zip(positions, positions[1:])):
         return
     edges = {}
+    traced = []
     for pos in positions:
         key = struct.unpack_from("<q", v, pos - 8)[0]
         ends = segment(v, pos)
@@ -173,12 +174,19 @@ def profiles(v):
         if abs(a[2] - b[2]) > 1e-6:
             return
         lo, hi = struct.unpack_from("<dd", v, pos + 4)
+        traced.append((a, b))
         if abs(lo) < 1e-7:
             edges[key] = (a, b)
         elif abs(hi) < 1e-7:
             edges[key] = (b, a)
         else:
-            return
+            edges[key] = (a, b)
+    # Trimmed Revit sketch curves can use arbitrary parameter intervals.
+    # Their storage order may be continuous even if the numeric IDs are not.
+    if all(
+        math.dist(x[1], y[0]) < 1e-6 for x, y in zip(traced, traced[1:] + traced[:1])
+    ):
+        edges = dict(enumerate(traced))
     loops = []
     ring = []
     z = edges[0][0][2]
@@ -235,8 +243,15 @@ def profiles(v):
     return result
 
 
-def transform(v):
+def transform_marker(v):
     marker = v.find(bytes.fromhex("ffffffffca07"))
+    if marker >= 0 and v[marker + 6 : marker + 12] == bytes.fromhex("ffffffff400d"):
+        marker += 6
+    return marker
+
+
+def transform(v):
+    marker = transform_marker(v)
     if marker < 0 or marker + 102 > len(v):
         return
     t = struct.unpack_from("<12d", v, marker + 6)

@@ -23,9 +23,10 @@ footer{padding:0 22px 20px;font-size:12px;color:#536975}
 </style>
 <header><b>REVIT RECORDS</b><h1>Model overview</h1><span id="stats"></span></header>
 <main><section><nav><button id="iso">3D</button><button id="top">Plan</button><button id="front">Front</button><button id="fit">Fit</button>
-<select aria-label="Filter by category" id="category"><option value="">All categories</option></select>
+<select aria-label="Filter by category" id="category"><option value="">Physical categories</option></select>
 <select aria-label="Filter by level" id="level"><option value="">All levels</option></select>
-<label><input id="boxes" type="checkbox" checked>Missing geometry bounds</label></nav>
+<select aria-label="Geometry status" id="status"><option value="">All records</option><option value="drawn">Drawn geometry</option><option value="bounds">Bounds only</option><option value="none">Data only</option></select>
+<label><input id="boxes" type="checkbox">Show bounds for missing meshes</label><label><input id="shell" type="checkbox">Hide walls and roofs</label><button id="focus" disabled>Isolate</button><button id="reset">Reset</button></nav>
 <canvas id="view" aria-label="Interactive geometry"></canvas>
 <p class="caption">Drag to orbit · Scroll to zoom · Click to inspect · Dashed boxes show bounds only. Orange frames mark openings.</p></section>
 <aside><h2 id="count"></h2><input placeholder="Find an ID, family or parameter" aria-label="Search elements" id="query"><div id="list"></div><div id="props"></div></aside></main>
@@ -33,7 +34,7 @@ footer{padding:0 22px 20px;font-size:12px;color:#536975}
 <script id="data" type="application/json">__MODEL__</script>
 <script>
 const $=id=>document.getElementById(id),{counts,candidates,meshes}=JSON.parse($('data').textContent);
-const canvas=$('view'),ctx=canvas.getContext('2d'),colors={Wall:'#24758a',Floor:'#68c5af',Grid:'#6388aa',ModelLine:'#314e75',FamilyInstance:'#e78947',Extrusion:'#33898a',Ceiling:'#c9a854',FootPrintRoof:'#bf6761',Pipe:'#3d9d97',CableTray:'#6394c4',Duct:'#8a70ba',Conduit:'#8d694a'};
+const canvas=$('view'),ctx=canvas.getContext('2d'),colors={Doors:'#b96a31',Windows:'#6fc5ea',StairsRun:'#8967ba',StairsSupport:'#7554a5',Railing:'#414660',StairsLanding:'#9b71cf',Wall:'#24758a',Floor:'#68c5af',Grid:'#6388aa',ModelLine:'#314e75',FamilyInstance:'#e78947',Extrusion:'#33898a',Ceiling:'#c9a854',FootPrintRoof:'#bf6761',Pipe:'#3d9d97',CableTray:'#6394c4',Duct:'#8a70ba',Conduit:'#8d694a'};
 $('stats').textContent=counts.matched_ids.toLocaleString()+' matched IDs  /  '+counts.drawn_objects+' drawn objects  /  Offline';
 let visible=[],selected=null,az=-.48,el=.62,zoom=1,center=[0,0,0],radius=1,drag=null,faces=[];
 const sorted=[...new Set(candidates.map(o=>o.category||o.kind))].sort();
@@ -93,7 +94,7 @@ function draw(){
    }
  }
  faces.forEach(({q,r},index)=>{
-    const shade=r.id===selected?.id?'#ffbf63':colors[r.kind]||'#7b9ba6';
+    const shade=r.id===selected?.id?'#ffbf63':colors[r.category]||colors[r.kind]||'#7b9ba6';
     for(let i=1;i<q.length-1;i++)triangle(q[0],q[i],q[i+1],shade,index)
  });
  ctx.putImageData(buffer,0,0);
@@ -111,13 +112,20 @@ function draw(){
  if(!faces.length){ctx.fillStyle='#426174';ctx.textAlign='center';ctx.fillText('No supported geometry in this selection',w/2,h/2)}
 }
 function select(r){
- selected=r;const panel=$('props');panel.replaceChildren();
+ selected=r;$('focus').disabled=!r;const panel=$('props');panel.replaceChildren();
  function add(tag,txt){let e=document.createElement(tag);e.textContent=txt;panel.append(e)}
  function row(label,value){let div=document.createElement('div'),k=document.createElement('span'),v=document.createElement('strong');k.textContent=label;v.textContent=value;div.append(k,v);panel.append(div)}
  if(r){
  add('h2',r.kind+' '+r.id);
+ row('Geometry',({drawn:'Drawn',bounds:'Bounds only',none:'Data only'})[statusOf(r)]);
+ if(r.category)row('Category',r.category);
+ if(r.level!=null){let level=candidates.find(x=>x.kind==='Level'&&x.id===r.level);if(level)row('Storey',level.name||level.id)}
+ for(const k of ['host','parent','run_id'])if(r[k]!=null){
+ let parent=candidates.find(x=>x.id===r[k]);
+ if(parent){let b=document.createElement('button');b.textContent='Inspect '+parent.kind+' '+parent.id;b.onclick=()=>{if(!visible.includes(parent))$('reset').click();select(parent)};panel.append(b)}
+ }
  for(let [k,v] of Object.entries(r)){
- if(['kind','id','local_extrusions','instance_parameters','type_parameters','outline_mm','holes_mm','basis_rows','parameter_keys','circles'].includes(k)||v==null)continue;
+ if(['kind','id','category','local_extrusions','instance_parameters','type_parameters','outline_mm','boundary_mm','holes_mm','basis_rows','parameter_keys','circles'].includes(k)||v==null)continue;
  row(k.replaceAll('_',' '),Array.isArray(v)?v.join(', '):v)
  }
  for(let group of ['instance_parameters','type_parameters'])if(r[group]){
@@ -127,11 +135,12 @@ function select(r){
  for(let b of $('list').children)b.classList.toggle('active',b.dataset.id===String(r?.id));
  draw()
 }
+function statusOf(r){return meshes[r.id]||r.corners_mm?'drawn':r.bounds_3d_mm?'bounds':'none'}
 function filter(){
  let q=$('query').value.toLowerCase(),k=$('category').value,l=$('level').value;
- visible=candidates.filter(r=>(!k||(r.category||r.kind)===k)&&(!l||String(r.level)===l||String(r.id)===l)&&(!q||JSON.stringify(r).toLowerCase().includes(q)));
+ visible=candidates.filter(r=>(k||r.category!=="Analytical Surfaces")&&(!$('shell').checked||!['Wall','FootPrintRoof'].includes(r.kind))&&(!$('status').value||statusOf(r)===$('status').value)&&(!k||(r.category||r.kind)===k)&&(!l||String(r.level)===l||String(r.id)===l)&&(!q||JSON.stringify(r).toLowerCase().includes(q)));
  $('count').textContent=visible.length+' element candidates';$('list').replaceChildren();
- for(const r of visible){let b=document.createElement('button'),t=document.createElement('span'),n=document.createElement('small');b.dataset.id=r.id;t.textContent=r.kind+' '+names(r);n.textContent=r.id;b.append(t,n);b.onclick=()=>select(r);$('list').append(b)}
+ for(const r of visible){let b=document.createElement('button'),t=document.createElement('span'),n=document.createElement('small');b.dataset.id=r.id;t.textContent=(r.category||r.kind)+' '+names(r);n.textContent=r.id;b.append(t,n);b.onclick=()=>select(r);$('list').append(b)}
  select(null);fit()
 }
 canvas.onpointerdown=e=>{drag=[e.offsetX,e.offsetY,az,el];canvas.setPointerCapture(e.pointerId)};
@@ -142,6 +151,10 @@ canvas.onpointerup=e=>{if(drag&&Math.hypot(drag[0]-e.offsetX,drag[1]-e.offsetY)<
 canvas.onpointercancel=()=>drag=null;
 canvas.onwheel=e=>{e.preventDefault();zoom=Math.max(.15,Math.min(30,zoom*Math.exp(-e.deltaY*.001)));draw()};
 $('query').oninput=filter;$('category').onchange=$('level').onchange=filter;$('boxes').onchange=fit;
+$('status').onchange=()=>{if($('status').value==='bounds')$('boxes').checked=true;filter()};
 $('top').onclick=()=>{az=0;el=Math.PI/2;fit()};$('front').onclick=()=>{az=el=0;fit()};$('iso').onclick=()=>{az=-.48;el=.62;fit()};$('fit').onclick=fit;
+$('shell').onchange=filter;
+$('focus').onclick=()=>{if(!selected)return;visible=[selected];$('list').replaceChildren(...Array.from($('list').children).filter(b=>b.dataset.id===String(selected.id)));$('count').textContent='One isolated element';fit()};
+$('reset').onclick=()=>{for(const k of ['category','level','query','status'])$(k).value='';$('shell').checked=false;$('boxes').checked=false;filter()};
 window.onresize=draw;filter();
 </script></html>

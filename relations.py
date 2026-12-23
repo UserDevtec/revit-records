@@ -3,11 +3,27 @@
 from collections import defaultdict
 import re, struct
 from semantics import interpret, metadata, read_text
-from geometry import mm
+from geometry import mm, transform_marker
 from parameters import definition, entries
 from surface import surface_mesh
 
 CATEGORIES = {
+    -2000014: "Windows",
+    -2000023: "Doors",
+    -2000120: "Stairs",
+    -2000170: "Curtain Panels",
+    -2000171: "Curtain Wall Mullions",
+    -2001120: "Lighting Fixtures",
+    -2001160: "Plumbing Fixtures",
+    -2000948: "Rail Supports",
+    -2001350: "Specialty Equipment",
+    -2000127: "Balusters",
+    -2000100: "Columns",
+    -2001360: "Planting",
+    -2008186: "Analytical Surfaces",
+    -2000919: "Stair Runs",
+    -2000123: "Stair Supports",
+    -2000126: "Railings",
     -2000240: "Levels",
     -2000080: "Furniture",
     -2001000: "Casework",
@@ -32,7 +48,7 @@ CATEGORIES = {
 def family_name(v):
     # A counted UTF-16 family name precedes a counted source directory.
     # Do not copy the path into the report.
-    for i in range(120, min(1200, len(v) - 12)):
+    for i in range(110, min(1200, len(v) - 12)):
         n = struct.unpack_from("<I", v, i)[0]
         if not 0 < n <= 255:
             continue
@@ -64,6 +80,8 @@ class Document:
         self.instances = {}
         self.families = {}
         self.names = {}
+        self.wall_symbols = set()
+        self.stair_records = {}
         self.widths = {}
         self.groups = {}
         self.forms = defaultdict(list)
@@ -83,6 +101,9 @@ class Document:
             self.cached[ident] = v
         if kind != 102:
             return
+        if tag in ("ac0f", "e90f", "d10f", "c70f", "da0f", "4302", "c40f", "e30f"):
+            self.stair_records[ident] = v
+            return
         if tag in ("500c", "4f0c"):
             spec = definition(v)
             if spec:
@@ -96,17 +117,41 @@ class Document:
             return
         offset = {"5b02": 316, "4108": 153, "0f09": 192}.get(tag)
         if offset is not None:
+            if tag == "5b02":
+                self.wall_symbols.add(ident)
+                pos = v.find(bytes.fromhex("ffffffffbe10"), 150, 550)
+                if pos >= 0:
+                    offset = pos + 6
             label = read_text(v, offset)
             if label and label.isprintable():
                 self.names[ident] = label
                 pos = offset + 14 + len(label.encode("utf-16le"))
                 if tag == "5b02" and len(v) >= pos + 8:
-                    width = struct.unpack_from("<d", v, pos)[0]
-                    if 0.001 < width < 50:
-                        self.widths[ident] = mm(width)
+                    n = struct.unpack_from("<I", v, pos - 4)[0]
+                    if not (1 <= n <= 128 and pos + 41 * n <= len(v)):
+                        return
+                    layers = [
+                        struct.unpack_from("<d", v, pos + j * 41)[0] for j in range(n)
+                    ]
+                    if all(0 <= d < 50 for d in layers) and 0.001 < sum(layers) < 50:
+                        self.widths[ident] = mm(sum(layers))
             return
-        obj = interpret(v, ident)
+        if (
+            tag in ("2706", "1a06")
+            and self.headers.get(ident, {}).get("category_id") == -2008186
+        ):
+            from analytical import read_surface
+
+            obj = read_surface(v)
+        else:
+            obj = interpret(v, ident)
         if obj:
+            if obj["kind"] == "Wall":
+                anchor = v.find(bytes.fromhex("fd0201000000"), 30, 70)
+                obj["_type_candidates"] = [
+                    struct.unpack_from("<q", v, j)[0]
+                    for j in range(anchor + 150, anchor + 215, 2)
+                ]
             self.items[ident] = dict(id=ident, partition=part, **obj)
             if tag == "c507":
                 self.instances[ident] = v
@@ -122,6 +167,10 @@ class Document:
                     self.names[ident] = name
             if pos >= 0 and name is not None:
                 start = pos + 10 + len(name.encode("utf-16le"))
+                if v[start : start + 5] == bytes.fromhex("0004000000") and all(
+                    v[j : j + 2] == b"\x8b\x07" for j in range(start + 9, start + 29, 6)
+                ):
+                    start += 29
                 self.symbol_rows[ident] = entries(v, start, self.definitions)
             if family is not None:
                 symbols[ident] = family
@@ -137,8 +186,9 @@ class Document:
         shapes = {}
         for ident, v in self.instances.items():
             obj = self.items[ident]
-            marker = v.find(bytes.fromhex("ffffffffca07"))
-            if marker + 110 <= len(v):
+            marker = transform_marker(v)
+            geometry_id = None
+            if marker >= 0 and marker + 110 <= len(v):
                 geometry_id = struct.unpack_from("<q", v, marker + 102)[0]
                 obj["geometry_id"] = geometry_id
                 if geometry_id in self.cached:
@@ -169,6 +219,22 @@ class Document:
                         and ident in self.items[parent]["children"]
                     ):
                         obj["parent"] = parent
+            cat = self.headers.get(ident, {}).get("category_id")
+            if cat in (-2000014, -2000023) and type_id in self.symbols:
+                hosted(obj, v, self.symbols[type_id], self.items, cat)
+                if geometry_id in self.symbol_rows:
+                    direct = {p["id"] for p in values}
+
+                    overrides = [
+                        p
+                        for p in self.symbol_rows[geometry_id]
+                        if p["id"] not in direct and p["instance_slot"]
+                    ]
+                    if overrides:
+                        obj["instance_parameters"] = values + overrides
+        from flights import resolve_stairs
+
+        resolve_stairs(self.stair_records, self.items, self.headers)
         for ident, obj in self.items.items():
             obj.update(self.headers.get(ident, {}))
             if obj.get("category_id") in CATEGORIES:
@@ -179,7 +245,15 @@ class Document:
                     for k in obj["children"]
                     if self.items.get(k, {}).get("parent") == ident
                 ]
-            if obj["kind"] == "Wall" and obj["type_id"] in self.widths:
+            if obj["kind"] == "Wall":
+                candidates = self.wall_symbols.intersection(
+                    obj.pop("_type_candidates", [])
+                )
+                if len(candidates) == 1:
+                    obj["type_id"] = candidates.pop()
+                elif obj.get("type_id") not in self.wall_symbols:
+                    obj.pop("type_id", None)
+            if obj["kind"] == "Wall" and obj.get("type_id") in self.widths:
                 obj["width_mm"] = self.widths[obj["type_id"]]
             if obj.get("type_id") in self.names:
                 obj["type_name"] = self.names[obj["type_id"]]
@@ -188,3 +262,36 @@ class Document:
             for r in self.items.values()
             if r["kind"] != "ModelLine" or r.get("category_id") == -2000051
         ]
+
+
+def hosted(obj, v, symbol, items, cat):
+    anchor = v.find(bytes.fromhex("fd0201000000"), 30, 70)
+    if (
+        anchor < 0
+        or anchor + 107 > len(v)
+        or v[anchor + 77 : anchor + 79] != bytes.fromhex("9f09")
+    ):
+        return
+    host = struct.unpack_from("<q", v, anchor + 99)[0]
+    if items.get(host, {}).get("kind") != "Wall":
+        return
+    obj["host"] = host
+    sill = struct.unpack_from("<d", v, anchor + 83)[0]
+    if abs(sill) < 10000:
+        obj["sill_mm"] = mm(sill)
+    for key, pid in [("width_mm", -1001301), ("height_mm", -1001300)]:
+        pos = symbol.find(b"\xff" * 8 + struct.pack("<q", pid))
+        if pos >= 8:
+            value = struct.unpack_from("<d", symbol, pos - 8)[0]
+            if 0.01 < value < 100:
+                obj[key] = mm(value)
+    if cat == -2000023 and not obj.get("mark"):
+        for m in re.finditer(rb"\x02\x00\x00\x00", v[max(0, len(v) - 540) :]):
+            pos = max(0, len(v) - 540) + m.end()
+            label = read_text(v, pos)
+            if (
+                label
+                and label.isprintable()
+                and pos + 4 + len(label.encode("utf-16le")) == len(v) - 9
+            ):
+                obj["mark"] = label

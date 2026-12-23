@@ -76,7 +76,7 @@ public static class Extractor
         if (element is Opening op && op.IsRectBoundary)
             return new { host = op.Host?.Id.Value, corners = op.BoundaryRect.Cast<XYZ>().Select(Point).ToArray() };
         if (element is FamilyInstance fi)
-            return new { origin = Point(fi.GetTransform().Origin), parent = fi.SuperComponent?.Id.Value,
+            return new { origin = Point(fi.GetTransform().Origin), host = fi.Host?.Id.Value, parent = fi.SuperComponent?.Id.Value,
                          children = fi.GetSubComponentIds().Select(e => e.Value).ToArray(), family = fi.Symbol.Family.Name };
         Curve? c = element is Grid g ? g.Curve : (element.Location as LocationCurve)?.Curve;
         if (c != null && c.IsBound)

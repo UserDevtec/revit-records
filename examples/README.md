@@ -1,5 +1,7 @@
 # Revit 2026 example gallery
 
+**[Open the new multi-storey examples](buildings/README.md)** with hosted doors, windows, stairs, railings and per-element C# comparisons.
+
 [Explore 29 more examples in 3D, including curved walls, openings, nested families and services](advanced/README.md)
 
 Choose a drawing to open a project. Each preview shows the intended ground plan and front elevation at independent scales. The reports compare Python’s output with geometry supplied to Revit and IDs assigned by its API.

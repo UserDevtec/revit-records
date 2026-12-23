@@ -78,15 +78,28 @@ def wall(r, cuts):
         return []
     u, v, _ = r["end_mm"]
     dx, dy = (u - x) / length, (v - y) / length
-    loops = [[(0, 0), (length, 0), (length, h), (0, h)]]
+    lo, hi = r.get("joined_span_mm", [0, length])
+    loops = [[(lo, 0), (hi, 0), (hi, h), (lo, h)]]
     for cut in cuts:
         (x1, y1, z1), (x2, y2, z2) = cut["corners_mm"]
         lo, hi = sorted([(x1 - x) * dx + (y1 - y) * dy, (x2 - x) * dx + (y2 - y) * dy])
         if lo >= 0 and hi <= length and z <= z1 < z2 <= z + h:
             loops.append([(lo, z1 - z), (hi, z1 - z), (hi, z2 - z), (lo, z2 - z)])
+    # Split the lower edge around doorways so no sill spans the opening.
+    ground = sorted((ring[0][0], ring[1][0]) for ring in loops[1:] if ring[0][1] == 0)
+    faces = extrude(loops, -w, w)
+    if ground:
+        faces = [face for face in faces if not all(pt[1] == 0 for pt in face)]
+        cursor = loops[0][0][0]
+        for left, right in ground + [(loops[0][1][0], loops[0][1][0])]:
+            if left > cursor:
+                faces.append(
+                    [(cursor, 0, -w), (left, 0, -w), (left, 0, w), (cursor, 0, w)]
+                )
+            cursor = right
     return [
         [(x + t * dx + d * dy, y + t * dy - d * dx, z + e) for t, e, d in face]
-        for face in extrude(loops, -w, w)
+        for face in faces
     ]
 
 
@@ -152,6 +165,35 @@ def family_mesh(r):
             continue
         compatible.append(placed)
         result.extend(placed)
+    if (
+        compatible
+        and r.get("category") == "Generic Models"
+        and any(
+            p["storage"] == "Integer"
+            and p["name"] in ("Picture Frame", "Sill")
+            and p["value"] == 1
+            for p in r.get("type_parameters", [])
+        )
+        and len(components) > 1
+    ):
+        # A labelled visibility switch may select one of several trim solids.
+        switches = [p for p in r["type_parameters"] if p["storage"] == "Integer"]
+        if (
+            {p["name"] for p in switches} == {"Picture Frame", "Sill"}
+            and len(switches) == 2
+            and sum(p["value"] for p in switches) == 1
+            and len(components) == 4
+        ):
+            if (
+                next((p["value"] for p in switches if p["name"] == "Picture Frame"), 0)
+                == 1
+            ):
+                result = compatible[0]
+            else:
+                result = [f for c in compatible[1:] for f in c]
+            if result:
+                r["geometry_source"] = "cached trim variant"
+                return result
     if result and box and cache:
         # Some types cache alternative representations, with the same
         # footprint and thickness. Prefer the first representation when
@@ -184,6 +226,13 @@ def family_mesh(r):
 
 def make(r, cuts):
     kind = r["kind"]
+    if kind in ("StairsRun", "StairsSupport", "Railing"):
+        from flights import stair_mesh
+
+        return stair_mesh(r)
+    if kind in ("EnergyAnalysisSurface","EnergyAnalysisOpening"):
+        from analytical import faces
+        return faces(r["boundary_mm"])
     if kind == "Wall":
         return wall(r, cuts)
     if kind == "Floor" and "thickness_mm" in r:
@@ -204,10 +253,53 @@ def make(r, cuts):
 
 
 def export(out, items):
+    joins = defaultdict(list)
+    for wall_row in items:
+        if (
+            wall_row["kind"] == "Wall"
+            and wall_row.get("width_mm")
+            and wall_row.get("bounds_3d_mm")
+            and not wall_row.get("radius_mm")
+        ):
+            for j, key in enumerate(("start_mm", "end_mm")):
+                joins[tuple(wall_row[key])].append((wall_row, j))
+    for point, pair in joins.items():
+        if len(pair) != 2:
+            continue
+        for (r, j), (other, k) in [pair, pair[::-1]]:
+            a, b = r["start_mm"], r["end_mm"]
+            axis = 0 if a[1] == b[1] else 1 if a[0] == b[0] else None
+            if axis is None or other["start_mm"][axis] != other["end_mm"][axis]:
+                continue
+            sign = 1 if b[axis] > a[axis] else -1
+            side = j if sign > 0 else 1 - j
+            diff = abs(r["bounds_3d_mm"][side][axis] - point[axis])
+            half = other["width_mm"] / 2
+            if min(diff, abs(diff - half)) > 0.01:
+                continue
+            span = r.setdefault("joined_span_mm", [0, r["length_mm"]])
+            span[j] += (1 if j else -1) * (half if diff > 0.01 else -half)
     cuts = defaultdict(list)
     for r in items:
         if r["kind"] == "Opening":
             cuts[r["host"]].append(r)
+        if (
+            r.get("host")
+            and r.get("category") in ("Doors", "Windows")
+            and all(r.get(k) != None for k in ("sill_mm", "width_mm", "height_mm"))
+        ):
+            x, y, z = r["origin_mm"]
+            u, v, _ = [axis[0] for axis in r["basis_rows"]]
+            half = r["width_mm"] / 2
+            z += r["sill_mm"]
+            cuts[r["host"]].append(
+                dict(
+                    corners_mm=[
+                        [x - u * half, y - v * half, z],
+                        [x + u * half, y + v * half, z + r["height_mm"]],
+                    ]
+                )
+            )
     meshes = {}
     with (out / "geometry.obj").open("w", encoding="ascii") as f:
         f.write("# Offline geometry, millimetres, experimental. No bounding proxies.\n")

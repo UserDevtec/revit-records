@@ -1,5 +1,7 @@
 # Revit Records
 
+**[Open the new multi-storey examples](examples/buildings/README.md)** with hosted doors, windows, stairs, railings and per-element C# comparisons.
+
 Read selected geometry and parameters from trusted Revit 2026 RVT and RFA files offline. The reader needs no Revit installation, API export or Ghidra session.
 
 **[Explore 29 new examples](examples/advanced/README.md)** | [24 building plans](examples/README.md) | [Binary format notes](FORMAT.md) | [C# reference exporter](native/README.md)

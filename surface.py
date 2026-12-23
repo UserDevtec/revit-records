@@ -19,6 +19,9 @@ def frames(v):
         offset = pos + 78
         if v[pos + 61 : pos + 65] == b"\x04\x00\x08\x00":
             offset += 102
+        elif v[pos + 61 : pos + 65] == bytes.fromhex("04800800"):
+            # Extended face header found on the inside faces of frames.
+            offset += 226
         if offset + 72 > len(v) or v[offset - 1] != 1:
             continue
         data = struct.unpack_from("<9d", v, offset)

@@ -69,7 +69,7 @@ def entries(v, pos, definitions):
             "Double": number,
             "ElementId": ref,
         }[spec["storage"]]
-        row = dict(id=key, **spec, value=value)
+        row = dict(id=key, **spec, value=value, instance_slot=v[pos - 2] == 1)
         if (spec.get("spec") or "").startswith("autodesk.spec.aec:length-") and abs(
             number
         ) < 1e8:

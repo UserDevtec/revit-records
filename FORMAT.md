@@ -44,3 +44,13 @@ The cache can contain overlapping representation variants. When multiple compati
 Import layout.bin as raw bytes at base zero using a little-endian 64-bit language. Disable automatic code analysis. The file concatenates the first 512 container bytes, decoded element table and normalized partitions. Its addresses differ from physical RVT offsets. See layout.csv for partition bases.
 
 Run RfaLayout.java with a writable report filename as its first script argument in Ghidra headless mode. The script defines table rows and block headers and independently checks the gzip data in this reconstructed layout. Compare each line with the ghidra, kind and decoded_size columns of blocks.csv.
+
+## Multi-storey projects and larger models
+
+- Wall types tagged 5b 02 can carry a counted name after ff ff ff ff be 10. The layer count precedes a series of 41-byte entries. Sum their initial doubles to get the nominal thickness. The mesh models simple orthogonal joins and rectangular openings. Curved host cuts and complex joins remain unresolved.
+- In the tested hosted c5 07 records, the wall ID is at anchor + 99 and the sill offset at + 83. Width and height precede the signed built-in IDs by 16 bytes in the selected symbol. Some type names are followed by four references and then a value array. Geometry-specific symbols can supply additional instance slots. The trim visibility rule is specific to the tested English library variants.
+- A placement can insert ff ff ff ff 40 0d before the transform. Finding this extra header enabled decoding of railing supports. An extra 04 80 08 00 header in cached face records moves the frame data to offset 304 relative to the face ID.
+- ac 0f identifies a tested stair assembly and c7 0f its run. The assembly supplies rise, tread depth, riser count and levels. The run type supplies tread and riser thickness. The reader approximates straight flights rising along positive X, paired supports and simple rectangular rails. Rotated flights, landings, multiple runs and other stair types need separate tests.
+- 27 06 and 1a 06 can contain counted XYZ polygons for energy analysis. The viewer separates these surfaces from physical objects. The planar fill may miss internal openings and split surfaces.
+
+See [building comparisons](examples/buildings/README.md) for reproduction and coverage scripts.

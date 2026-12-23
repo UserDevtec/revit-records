@@ -151,8 +151,8 @@ def interpret(v, ident=None):
             )
     if tag in ("020f", "b701"):
         shape = wall_path(v, tag == "b701")
-        h = dimension(-1001105)
-        if shape and h and 0 < h < 3048000 and h == dimension(-1001101):
+        h = dimension(-1001101) or dimension(-1001105)
+        if shape and h and 0 < h < 3048000:
             return dict(
                 kind="Wall",
                 **common,

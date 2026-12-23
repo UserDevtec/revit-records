@@ -1,0 +1,520 @@
+{
+  "passed": {
+    "category": 2743,
+    "element": 70,
+    "name": 4,
+    "type": 66,
+    "level": 68,
+    "area": 3,
+    "comments": 30,
+    "perimeter": 3,
+    "offset_mm": 3,
+    "thickness_mm": 3,
+    "mark": 30,
+    "mesh extent": 66,
+    "start": 12,
+    "end": 12,
+    "radius_mm": 12,
+    "length_mm": 12,
+    "height_mm": 27,
+    "custom_Double": 206,
+    "origin": 51,
+    "parent": 51,
+    "children": 51,
+    "family": 51,
+    "host": 51,
+    "type name": 51,
+    "custom_Integer": 64,
+    "custom_ElementId": 222,
+    "custom_String": 20,
+    "sill_mm": 15,
+    "width_mm": 17,
+    "tread_depth_mm": 4,
+    "risers": 4,
+    "riser_height_mm": 4,
+    "top_level": 2,
+    "treads": 2
+  },
+  "errors": [],
+  "mesh_categories": {
+    "Floors": 3,
+    "Walls": 12,
+    "Doors": 3,
+    "Windows": 12,
+    "Generic Models": 36,
+    "Stairs": 2,
+    "Runs": 2,
+    "Supports": 4,
+    "Railings": 4
+  },
+  "observations": [
+    {
+      "id": 9228,
+      "category": "Floors",
+      "extent_error_mm": 9.1552734375e-05,
+      "area_error_percent": 1.5258788788052868e-06
+    },
+    {
+      "id": 9233,
+      "category": "Walls",
+      "extent_error_mm": 0.0001983642578125,
+      "area_error_percent": 1.8138321955518677e-07
+    },
+    {
+      "id": 9240,
+      "category": "Doors",
+      "extent_error_mm": 9.231567355527659e-05,
+      "area_error_percent": 1.0137932937581695e-05
+    },
+    {
+      "id": 9241,
+      "category": "Windows",
+      "extent_error_mm": 0.00023803710882930318,
+      "area_error_percent": 8.9763303012802e-06
+    },
+    {
+      "id": 9245,
+      "category": "Generic Models",
+      "extent_error_mm": 0.00023803710973879788,
+      "area_error_percent": 0.0010176766516156732
+    },
+    {
+      "id": 9246,
+      "category": "Generic Models",
+      "extent_error_mm": 0.00012969970703125,
+      "area_error_percent": 7.988321912844043e-05
+    },
+    {
+      "id": 9247,
+      "category": "Generic Models",
+      "extent_error_mm": 0.0002578735347924521,
+      "area_error_percent": 8.433603234658804e-05
+    },
+    {
+      "id": 9251,
+      "category": "Walls",
+      "extent_error_mm": 0.0003814697265625,
+      "area_error_percent": 2.9345211616238487e-05
+    },
+    {
+      "id": 9252,
+      "category": "Windows",
+      "extent_error_mm": 0.0003814697265625,
+      "area_error_percent": 0.00015398523809384557
+    },
+    {
+      "id": 9253,
+      "category": "Generic Models",
+      "extent_error_mm": 0.00039367675708490424,
+      "area_error_percent": 0.0013726176087969222
+    },
+    {
+      "id": 9254,
+      "category": "Generic Models",
+      "extent_error_mm": 0.0003814697265625,
+      "area_error_percent": 0.00018304364221011227
+    },
+    {
+      "id": 9255,
+      "category": "Generic Models",
+      "extent_error_mm": 0.0002960205074487021,
+      "area_error_percent": 0.000521517689089368
+    },
+    {
+      "id": 9256,
+      "category": "Walls",
+      "extent_error_mm": 0.0003814697265625,
+      "area_error_percent": 4.775943274193395e-06
+    },
+    {
+      "id": 9257,
+      "category": "Windows",
+      "extent_error_mm": 0.00025177001953125,
+      "area_error_percent": 2.3174673935422163e-05
+    },
+    {
+      "id": 9258,
+      "category": "Generic Models",
+      "extent_error_mm": 0.0002517700186217553,
+      "area_error_percent": 0.00022413332221304927
+    },
+    {
+      "id": 9259,
+      "category": "Generic Models",
+      "extent_error_mm": 0.00023040771429805318,
+      "area_error_percent": 0.00018304364223231673
+    },
+    {
+      "id": 9260,
+      "category": "Generic Models",
+      "extent_error_mm": 0.0002655029302331968,
+      "area_error_percent": 0.0005215176901329777
+    },
+    {
+      "id": 9261,
+      "category": "Walls",
+      "extent_error_mm": 0.00023040771429805318,
+      "area_error_percent": 2.172053981119859e-06
+    },
+    {
+      "id": 9262,
+      "category": "Windows",
+      "extent_error_mm": 2.6702880859375e-05,
+      "area_error_percent": 8.976330190257897e-06
+    },
+    {
+      "id": 9263,
+      "category": "Generic Models",
+      "extent_error_mm": 2.6702880859375e-05,
+      "area_error_percent": 0.0005937213819251497
+    },
+    {
+      "id": 9264,
+      "category": "Generic Models",
+      "extent_error_mm": 9.918212890625e-05,
+      "area_error_percent": 7.988321901741813e-05
+    },
+    {
+      "id": 9265,
+      "category": "Generic Models",
+      "extent_error_mm": 4.653930636777659e-05,
+      "area_error_percent": 8.43360325131215e-05
+    },
+    {
+      "id": 9269,
+      "category": "Floors",
+      "extent_error_mm": 9.1552734375e-05,
+      "area_error_percent": 3.835743145330639e-06
+    },
+    {
+      "id": 9278,
+      "category": "Walls",
+      "extent_error_mm": 0.0001983642578125,
+      "area_error_percent": 1.526462289902497e-07
+    },
+    {
+      "id": 9288,
+      "category": "Doors",
+      "extent_error_mm": 0.00025177001953125,
+      "area_error_percent": 2.340503193476451e-05
+    },
+    {
+      "id": 9289,
+      "category": "Windows",
+      "extent_error_mm": 0.00023803710882930318,
+      "area_error_percent": 2.3842898200232554e-05
+    },
+    {
+      "id": 9290,
+      "category": "Generic Models",
+      "extent_error_mm": 0.00023803710973879788,
+      "area_error_percent": 0.001189054733419237
+    },
+    {
+      "id": 9291,
+      "category": "Generic Models",
+      "extent_error_mm": 0.0001307128909502353,
+      "area_error_percent": 2.1599977595432307e-05
+    },
+    {
+      "id": 9292,
+      "category": "Generic Models",
+      "extent_error_mm": 0.0002578735347924521,
+      "area_error_percent": 0.0001677554496093414
+    },
+    {
+      "id": 9293,
+      "category": "Walls",
+      "extent_error_mm": 0.0003814697265625,
+      "area_error_percent": 2.9563768277895974e-05
+    },
+    {
+      "id": 9294,
+      "category": "Windows",
+      "extent_error_mm": 0.0003814697265625,
+      "area_error_percent": 0.00013911861631576983
+    },
+    {
+      "id": 9295,
+      "category": "Generic Models",
+      "extent_error_mm": 0.00039367675708490424,
+      "area_error_percent": 0.0012012314883680375
+    },
+    {
+      "id": 9296,
+      "category": "Generic Models",
+      "extent_error_mm": 0.0003814697265625,
+      "area_error_percent": 0.00012476053209420357
+    },
+    {
+      "id": 9297,
+      "category": "Generic Models",
+      "extent_error_mm": 0.0002960205074487021,
+      "area_error_percent": 0.0006049363353799464
+    },
+    {
+      "id": 9298,
+      "category": "Walls",
+      "extent_error_mm": 0.0003814697265625,
+      "area_error_percent": 4.6298730516092235e-06
+    },
+    {
+      "id": 9299,
+      "category": "Windows",
+      "extent_error_mm": 0.00025177001953125,
+      "area_error_percent": 8.30810380492153e-06
+    },
+    {
+      "id": 9300,
+      "category": "Generic Models",
+      "extent_error_mm": 0.0002517700186217553,
+      "area_error_percent": 5.275104546509368e-05
+    },
+    {
+      "id": 9301,
+      "category": "Generic Models",
+      "extent_error_mm": 0.00023040771429805318,
+      "area_error_percent": 0.00012476053208310134
+    },
+    {
+      "id": 9302,
+      "category": "Generic Models",
+      "extent_error_mm": 0.0002655029302331968,
+      "area_error_percent": 0.0006049363364013516
+    },
+    {
+      "id": 9303,
+      "category": "Walls",
+      "extent_error_mm": 0.00023040771429805318,
+      "area_error_percent": 2.3961711281828e-06
+    },
+    {
+      "id": 9304,
+      "category": "Windows",
+      "extent_error_mm": 0.00018615722638060106,
+      "area_error_percent": 2.3842898144721403e-05
+    },
+    {
+      "id": 9305,
+      "category": "Generic Models",
+      "extent_error_mm": 0.00018615722729009576,
+      "area_error_percent": 0.0004223377768619585
+    },
+    {
+      "id": 9306,
+      "category": "Generic Models",
+      "extent_error_mm": 0.0001307128909502353,
+      "area_error_percent": 2.1599977517716695e-05
+    },
+    {
+      "id": 9307,
+      "category": "Generic Models",
+      "extent_error_mm": 0.00020599365234375,
+      "area_error_percent": 0.00016775544977587487
+    },
+    {
+      "id": 9311,
+      "category": "Floors",
+      "extent_error_mm": 0.0002456665033605532,
+      "area_error_percent": 1.3603167836606644e-05
+    },
+    {
+      "id": 9320,
+      "category": "Walls",
+      "extent_error_mm": 0.00021972656213620212,
+      "area_error_percent": 9.534211198314324e-06
+    },
+    {
+      "id": 9330,
+      "category": "Doors",
+      "extent_error_mm": 9.231567355527659e-05,
+      "area_error_percent": 1.0137932959786156e-05
+    },
+    {
+      "id": 9331,
+      "category": "Windows",
+      "extent_error_mm": 0.00023803710882930318,
+      "area_error_percent": 2.0816937207346342e-05
+    },
+    {
+      "id": 9332,
+      "category": "Generic Models",
+      "extent_error_mm": 0.00023803710973879788,
+      "area_error_percent": 0.0008625257207905968
+    },
+    {
+      "id": 9333,
+      "category": "Generic Models",
+      "extent_error_mm": 0.00025482177625235636,
+      "area_error_percent": 0.00013163791912074174
+    },
+    {
+      "id": 9334,
+      "category": "Generic Models",
+      "extent_error_mm": 0.0002578735347924521,
+      "area_error_percent": 0.00012420030816029382
+    },
+    {
+      "id": 9335,
+      "category": "Walls",
+      "extent_error_mm": 0.0003814697265625,
+      "area_error_percent": 3.852458341224718e-05
+    },
+    {
+      "id": 9336,
+      "category": "Windows",
+      "extent_error_mm": 0.0003814697265625,
+      "area_error_percent": 0.00014214459789219092
+    },
+    {
+      "id": 9337,
+      "category": "Generic Models",
+      "extent_error_mm": 0.00039367675708490424,
+      "area_error_percent": 0.0015277762971388498
+    },
+    {
+      "id": 9338,
+      "category": "Generic Models",
+      "extent_error_mm": 0.0003814697265625,
+      "area_error_percent": 0.00023479824654559778
+    },
+    {
+      "id": 9339,
+      "category": "Generic Models",
+      "extent_error_mm": 0.0002960205074487021,
+      "area_error_percent": 0.0005613816147276296
+    },
+    {
+      "id": 9340,
+      "category": "Walls",
+      "extent_error_mm": 0.0003814697265625,
+      "area_error_percent": 4.280416532331799e-06
+    },
+    {
+      "id": 9341,
+      "category": "Windows",
+      "extent_error_mm": 0.00025177001953125,
+      "area_error_percent": 1.1334064664580978e-05
+    },
+    {
+      "id": 9342,
+      "category": "Generic Models",
+      "extent_error_mm": 0.0002517700186217553,
+      "area_error_percent": 0.00037928835374678727
+    },
+    {
+      "id": 9343,
+      "category": "Generic Models",
+      "extent_error_mm": 0.00025482177625235636,
+      "area_error_percent": 0.00023479824656780224
+    },
+    {
+      "id": 9344,
+      "category": "Generic Models",
+      "extent_error_mm": 0.0002655029302331968,
+      "area_error_percent": 0.0005613816157934437
+    },
+    {
+      "id": 9345,
+      "category": "Walls",
+      "extent_error_mm": 0.00023040771429805318,
+      "area_error_percent": 1.1360857743447639e-05
+    },
+    {
+      "id": 9346,
+      "category": "Windows",
+      "extent_error_mm": 0.00023651123046875,
+      "area_error_percent": 2.081693714073296e-05
+    },
+    {
+      "id": 9347,
+      "category": "Generic Models",
+      "extent_error_mm": 0.00023651123046875,
+      "area_error_percent": 0.0007488776844644107
+    },
+    {
+      "id": 9348,
+      "category": "Generic Models",
+      "extent_error_mm": 0.00025482177625235636,
+      "area_error_percent": 0.00013163791905412836
+    },
+    {
+      "id": 9349,
+      "category": "Generic Models",
+      "extent_error_mm": 0.00025634765552240424,
+      "area_error_percent": 0.00012420030831572504
+    },
+    {
+      "id": 9353,
+      "category": "Stairs",
+      "extent_error_mm": 0.00019610595700214617,
+      "area_error_percent": 2.119591546723143e-05
+    },
+    {
+      "id": 9354,
+      "category": "Runs",
+      "extent_error_mm": 0.00013885498083254788,
+      "area_error_percent": 1.5111791373811911e-06
+    },
+    {
+      "id": 9356,
+      "category": "Supports",
+      "extent_error_mm": 0.00019610595700214617,
+      "area_error_percent": 9.177690496464663e-05
+    },
+    {
+      "id": 9357,
+      "category": "Supports",
+      "extent_error_mm": 0.00019610595700214617,
+      "area_error_percent": 2.271118686447693e-05
+    },
+    {
+      "id": 9360,
+      "category": "Railings",
+      "extent_error_mm": 0.0001678466796875,
+      "area_error_percent": 0.0024156768358318814
+    },
+    {
+      "id": 9364,
+      "category": "Railings",
+      "extent_error_mm": 0.0001678466796875,
+      "area_error_percent": 0.0024156768354988145
+    },
+    {
+      "id": 9370,
+      "category": "Stairs",
+      "extent_error_mm": 0.00015106201135495212,
+      "area_error_percent": 9.745931839333366e-06
+    },
+    {
+      "id": 9371,
+      "category": "Runs",
+      "extent_error_mm": 0.00019226074255129788,
+      "area_error_percent": 6.147946673973337e-06
+    },
+    {
+      "id": 9373,
+      "category": "Supports",
+      "extent_error_mm": 0.0001220703125,
+      "area_error_percent": 7.33848100509249e-05
+    },
+    {
+      "id": 9374,
+      "category": "Supports",
+      "extent_error_mm": 0.0001220703125,
+      "area_error_percent": 4.319117796747207e-06
+    },
+    {
+      "id": 9375,
+      "category": "Railings",
+      "extent_error_mm": 0.00023651123046875,
+      "area_error_percent": 0.0023488769925528175
+    },
+    {
+      "id": 9379,
+      "category": "Railings",
+      "extent_error_mm": 0.00023651123046875,
+      "area_error_percent": 0.0023488769921753416
+    }
+  ]
+}
