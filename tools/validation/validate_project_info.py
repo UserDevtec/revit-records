@@ -19,9 +19,9 @@ def check(base, folder):
         counts[group] += 1
 
     def index(key):
-        return {r["id"]: r for r in info[key]}
+        return {r["id"]: r for r in info.get(key, [])}
 
-    views = {**index("views"), **index("sheets")}
+    views = {**index("views"), **index("sheets"), **index("templates")}
     for r in reference["views"]:
         v = views[r["id"]]
         for field in ("name", "scale"):
@@ -150,7 +150,13 @@ def check(base, folder):
             ]:
                 if cls == name:
                     for pid, field in mapping.items():
-                        eq(name, index(group)[k].get(field), params[pid])
+                        record = (views if group == "views" else index(group))[k]
+                        expected = (
+                            params.get(pid)
+                            if record.get("is_template")
+                            else params[pid]
+                        )
+                        eq(name, record.get(field), expected)
     return counts
 
 

@@ -182,3 +182,12 @@ The reader writes `project_info.json` and embeds it in the WebGL report. Select 
 Build the native extractor and set REVIT_FIXTURES to a new, empty directory. Run `pyrevit run tools/revit/generate_project_info.py --revit=2026`. For each of Blank, Harbour and North, run `python reader.py <fixtures>/<name>.rvt <reports>/<name>`. Then run `python -m tools.validation.validate_project_info <fixtures> <reports>`. Only the validator reads the C# exports.
 
 The three metric Revit 2026 examples cover a blank project and two variations with a wall, a plan on a sheet, a revision and changed project and site properties. The checks compare selected values by element ID. They do not measure total coverage. Layouts are version-sensitive. Missing entries may indicate unsupported records. Sheet rendering, arbitrary view types, annotations and complete graphics overrides remain outside this report.
+
+## Project unit formats and view settings
+
+The [settings experiments](../examples/settings/README.md) vary the inputs in 16 Revit 2026 projects. The decoder reads RVT payloads independently of C#.
+
+- Type 102 tag 1e11 has a format count at offset 105. Each row has three length-prefixed UTF-16LE Forge identifiers for quantity, symbol and unit followed by 18 bytes including a double accuracy and flags. The final 16 bytes include decimal and grouping preferences. Accuracy is in display units. The reported rounding code was zero throughout these probes. Alternative rounding modes remain unverified.
+- For plan tag 7804 and 3D tag 6504, the end of the name is the reference point. The template ID is at +206 and the template flag at +235. The 6d11 block before the name records excluded parameter IDs. The reader links templates to assigned views by ID.
+- The view graphics payload contains consecutive category maps for projection and cut lines, foreground and background fills, visibility flags, halftone, transparency and hidden categories. The start differs between plans and 3D views. Unsupported layouts can omit the visibility object. An absent override represents the default within a decoded map.
+- Project information displays the stored settings. It does not evaluate the combined effect of view filters, linked models, per-element hiding, disciplines or phases. Complete template-controlled parameter lists, sections, elevations and rendering overrides need separate experiments.

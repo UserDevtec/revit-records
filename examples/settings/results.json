@@ -1,0 +1,971 @@
+{
+  "Default": {
+    "checks": 491,
+    "units": [
+      {
+        "spec": "autodesk.spec.aec:area-2.0.0",
+        "symbol": "autodesk.unit.symbol:mSup2-1.0.1",
+        "unit": "autodesk.unit.unit:squareMeters-1.0.1",
+        "accuracy": 0.01,
+        "rounding": 0,
+        "zeros": false,
+        "grouping": false
+      },
+      {
+        "spec": "autodesk.spec.aec:length-2.0.1",
+        "symbol": "",
+        "unit": "autodesk.unit.unit:millimeters-1.0.1",
+        "accuracy": 1.0,
+        "rounding": 0,
+        "zeros": false,
+        "grouping": false
+      }
+    ],
+    "views": [
+      {
+        "name": "Entry plan",
+        "id": 1979,
+        "is_template": false,
+        "template_id": null,
+        "scale": 50,
+        "excluded_parameters": null,
+        "hidden_count": 41,
+        "overrides": []
+      }
+    ]
+  },
+  "Template": {
+    "checks": 604,
+    "units": [
+      {
+        "spec": "autodesk.spec.aec:area-2.0.0",
+        "symbol": "autodesk.unit.symbol:mSup2-1.0.1",
+        "unit": "autodesk.unit.unit:squareMeters-1.0.1",
+        "accuracy": 0.01,
+        "rounding": 0,
+        "zeros": false,
+        "grouping": false
+      },
+      {
+        "spec": "autodesk.spec.aec:length-2.0.1",
+        "symbol": "",
+        "unit": "autodesk.unit.unit:millimeters-1.0.1",
+        "accuracy": 1.0,
+        "rounding": 0,
+        "zeros": false,
+        "grouping": false
+      }
+    ],
+    "views": [
+      {
+        "name": "Entry plan",
+        "id": 1979,
+        "is_template": false,
+        "template_id": null,
+        "scale": 50,
+        "excluded_parameters": null,
+        "hidden_count": 41,
+        "overrides": []
+      },
+      {
+        "name": "Presentation 1",
+        "id": 2798,
+        "is_template": true,
+        "template_id": null,
+        "scale": 25,
+        "excluded_parameters": [],
+        "hidden_count": 41,
+        "overrides": []
+      }
+    ]
+  },
+  "Direct": {
+    "checks": 491,
+    "units": [
+      {
+        "spec": "autodesk.spec.aec:area-2.0.0",
+        "symbol": "autodesk.unit.symbol:mSup2-1.0.1",
+        "unit": "autodesk.unit.unit:squareMeters-1.0.1",
+        "accuracy": 0.01,
+        "rounding": 0,
+        "zeros": false,
+        "grouping": false
+      },
+      {
+        "spec": "autodesk.spec.aec:length-2.0.1",
+        "symbol": "",
+        "unit": "autodesk.unit.unit:millimeters-1.0.1",
+        "accuracy": 1.0,
+        "rounding": 0,
+        "zeros": false,
+        "grouping": false
+      }
+    ],
+    "views": [
+      {
+        "name": "Entry plan",
+        "id": 1979,
+        "is_template": false,
+        "template_id": null,
+        "scale": 50,
+        "excluded_parameters": null,
+        "hidden_count": 42,
+        "overrides": [
+          {
+            "id": -2000011,
+            "weight": 3,
+            "color": "#17499c",
+            "cut_weight": 9,
+            "cut_color": "#b43559",
+            "transparency": 20
+          }
+        ]
+      }
+    ]
+  },
+  "Assigned": {
+    "checks": 604,
+    "units": [
+      {
+        "spec": "autodesk.spec.aec:area-2.0.0",
+        "symbol": "autodesk.unit.symbol:mSup2-1.0.1",
+        "unit": "autodesk.unit.unit:squareMeters-1.0.1",
+        "accuracy": 0.01,
+        "rounding": 0,
+        "zeros": false,
+        "grouping": false
+      },
+      {
+        "spec": "autodesk.spec.aec:length-2.0.1",
+        "symbol": "",
+        "unit": "autodesk.unit.unit:meters-1.0.0",
+        "accuracy": 0.001,
+        "rounding": 0,
+        "zeros": true,
+        "grouping": false
+      }
+    ],
+    "views": [
+      {
+        "name": "Entry plan",
+        "id": 1979,
+        "is_template": false,
+        "template_id": 2798,
+        "scale": 75,
+        "excluded_parameters": null,
+        "hidden_count": 42,
+        "overrides": [
+          {
+            "id": -2000011,
+            "weight": 4,
+            "color": "#18499c",
+            "cut_weight": 9,
+            "cut_color": "#b43659",
+            "halftone": true,
+            "transparency": 30
+          }
+        ]
+      },
+      {
+        "name": "Presentation 3",
+        "id": 2798,
+        "is_template": true,
+        "template_id": null,
+        "scale": 75,
+        "excluded_parameters": [],
+        "hidden_count": 42,
+        "overrides": [
+          {
+            "id": -2000011,
+            "weight": 4,
+            "color": "#18499c",
+            "cut_weight": 9,
+            "cut_color": "#b43659",
+            "halftone": true,
+            "transparency": 30
+          }
+        ]
+      }
+    ]
+  },
+  "Units": {
+    "checks": 491,
+    "units": [
+      {
+        "spec": "autodesk.spec.aec:area-2.0.0",
+        "symbol": "",
+        "unit": "autodesk.unit.unit:squareFeet-1.0.1",
+        "accuracy": 0.125,
+        "rounding": 0,
+        "zeros": false,
+        "grouping": false
+      },
+      {
+        "spec": "autodesk.spec.aec:length-2.0.1",
+        "symbol": "",
+        "unit": "autodesk.unit.unit:meters-1.0.0",
+        "accuracy": 0.01,
+        "rounding": 0,
+        "zeros": false,
+        "grouping": true
+      }
+    ],
+    "views": [
+      {
+        "name": "Entry plan",
+        "id": 1979,
+        "is_template": false,
+        "template_id": null,
+        "scale": 50,
+        "excluded_parameters": null,
+        "hidden_count": 41,
+        "overrides": []
+      }
+    ]
+  },
+  "Imperial": {
+    "checks": 604,
+    "units": [
+      {
+        "spec": "autodesk.spec.aec:area-2.0.0",
+        "symbol": "autodesk.unit.symbol:sf-1.0.1",
+        "unit": "autodesk.unit.unit:squareFeet-1.0.1",
+        "accuracy": 0.01,
+        "rounding": 0,
+        "zeros": false,
+        "grouping": false
+      },
+      {
+        "spec": "autodesk.spec.aec:length-2.0.1",
+        "symbol": "",
+        "unit": "autodesk.unit.unit:feetFractionalInches-1.0.0",
+        "accuracy": 0.0026041666666666665,
+        "rounding": 0,
+        "zeros": false,
+        "grouping": false
+      }
+    ],
+    "views": [
+      {
+        "name": "Entry plan",
+        "id": 1979,
+        "is_template": false,
+        "template_id": 2796,
+        "scale": 125,
+        "excluded_parameters": null,
+        "hidden_count": 42,
+        "overrides": [
+          {
+            "id": -2000011,
+            "weight": 6,
+            "color": "#1a499c",
+            "cut_weight": 9,
+            "cut_color": "#b43859",
+            "halftone": true,
+            "transparency": 50
+          }
+        ]
+      },
+      {
+        "name": "Presentation 5",
+        "id": 2796,
+        "is_template": true,
+        "template_id": null,
+        "scale": 125,
+        "excluded_parameters": [],
+        "hidden_count": 42,
+        "overrides": [
+          {
+            "id": -2000011,
+            "weight": 6,
+            "color": "#1a499c",
+            "cut_weight": 9,
+            "cut_color": "#b43859",
+            "halftone": true,
+            "transparency": 50
+          }
+        ]
+      }
+    ]
+  },
+  "Excluded": {
+    "checks": 604,
+    "units": [
+      {
+        "spec": "autodesk.spec.aec:area-2.0.0",
+        "symbol": "",
+        "unit": "autodesk.unit.unit:squareFeet-1.0.1",
+        "accuracy": 0.125,
+        "rounding": 0,
+        "zeros": false,
+        "grouping": false
+      },
+      {
+        "spec": "autodesk.spec.aec:length-2.0.1",
+        "symbol": "",
+        "unit": "autodesk.unit.unit:centimeters-1.0.1",
+        "accuracy": 0.01,
+        "rounding": 0,
+        "zeros": true,
+        "grouping": false
+      }
+    ],
+    "views": [
+      {
+        "name": "Entry plan",
+        "id": 1979,
+        "is_template": false,
+        "template_id": 2798,
+        "scale": 150,
+        "excluded_parameters": null,
+        "hidden_count": 43,
+        "overrides": [
+          {
+            "id": -2000032,
+            "weight": 7,
+            "color": "#1b499c",
+            "cut_weight": 9,
+            "cut_color": "#b43959",
+            "transparency": 60
+          }
+        ]
+      },
+      {
+        "name": "Presentation 6",
+        "id": 2798,
+        "is_template": true,
+        "template_id": null,
+        "scale": 150,
+        "excluded_parameters": [
+          -1005150
+        ],
+        "hidden_count": 43,
+        "overrides": [
+          {
+            "id": -2000032,
+            "weight": 7,
+            "color": "#1b499c",
+            "cut_weight": 9,
+            "cut_color": "#b43959",
+            "transparency": 60
+          }
+        ]
+      }
+    ]
+  },
+  "Multiple": {
+    "checks": 491,
+    "units": [
+      {
+        "spec": "autodesk.spec.aec:area-2.0.0",
+        "symbol": "autodesk.unit.symbol:mSup2-1.0.1",
+        "unit": "autodesk.unit.unit:squareMeters-1.0.1",
+        "accuracy": 0.01,
+        "rounding": 0,
+        "zeros": false,
+        "grouping": false
+      },
+      {
+        "spec": "autodesk.spec.aec:length-2.0.1",
+        "symbol": "",
+        "unit": "autodesk.unit.unit:millimeters-1.0.1",
+        "accuracy": 1.0,
+        "rounding": 0,
+        "zeros": false,
+        "grouping": false
+      }
+    ],
+    "views": [
+      {
+        "name": "Entry plan",
+        "id": 1979,
+        "is_template": false,
+        "template_id": null,
+        "scale": 50,
+        "excluded_parameters": null,
+        "hidden_count": 41,
+        "overrides": [
+          {
+            "id": -2000014,
+            "weight": 12,
+            "pattern": 77
+          },
+          {
+            "id": -2000011,
+            "color": "#5c007c",
+            "cut_weight": 4,
+            "halftone": true,
+            "transparency": 83
+          }
+        ]
+      }
+    ]
+  },
+  "Surface": {
+    "checks": 491,
+    "units": [
+      {
+        "spec": "autodesk.spec.aec:area-2.0.0",
+        "symbol": "autodesk.unit.symbol:mSup2-1.0.1",
+        "unit": "autodesk.unit.unit:squareMeters-1.0.1",
+        "accuracy": 0.01,
+        "rounding": 0,
+        "zeros": false,
+        "grouping": false
+      },
+      {
+        "spec": "autodesk.spec.aec:length-2.0.1",
+        "symbol": "",
+        "unit": "autodesk.unit.unit:millimeters-1.0.1",
+        "accuracy": 1.0,
+        "rounding": 0,
+        "zeros": false,
+        "grouping": false
+      }
+    ],
+    "views": [
+      {
+        "name": "Entry plan",
+        "id": 1979,
+        "is_template": false,
+        "template_id": null,
+        "scale": 50,
+        "excluded_parameters": null,
+        "hidden_count": 41,
+        "overrides": [
+          {
+            "id": -2000014,
+            "weight": 12,
+            "pattern": 77
+          },
+          {
+            "id": -2000011,
+            "color": "#5c007c",
+            "cut_weight": 4,
+            "halftone": true,
+            "transparency": 83
+          },
+          {
+            "id": -2000032,
+            "surface_fill": 70,
+            "surface_color": "#01172d"
+          }
+        ]
+      }
+    ]
+  },
+  "Cut": {
+    "checks": 491,
+    "units": [
+      {
+        "spec": "autodesk.spec.aec:area-2.0.0",
+        "symbol": "autodesk.unit.symbol:mSup2-1.0.1",
+        "unit": "autodesk.unit.unit:squareMeters-1.0.1",
+        "accuracy": 0.01,
+        "rounding": 0,
+        "zeros": false,
+        "grouping": false
+      },
+      {
+        "spec": "autodesk.spec.aec:length-2.0.1",
+        "symbol": "",
+        "unit": "autodesk.unit.unit:millimeters-1.0.1",
+        "accuracy": 1.0,
+        "rounding": 0,
+        "zeros": false,
+        "grouping": false
+      }
+    ],
+    "views": [
+      {
+        "name": "Entry plan",
+        "id": 1979,
+        "is_template": false,
+        "template_id": null,
+        "scale": 50,
+        "excluded_parameters": null,
+        "hidden_count": 41,
+        "overrides": [
+          {
+            "id": -2000014,
+            "weight": 12,
+            "pattern": 77
+          },
+          {
+            "id": -2000011,
+            "color": "#5c007c",
+            "cut_weight": 4,
+            "halftone": true,
+            "transparency": 83
+          },
+          {
+            "id": -2000032,
+            "surface_fill": 70,
+            "cut_fill": 70,
+            "surface_color": "#01172d",
+            "cut_fill_color": "#4c3620"
+          }
+        ]
+      }
+    ]
+  },
+  "Backdrop": {
+    "checks": 717,
+    "units": [
+      {
+        "spec": "autodesk.spec.aec:area-2.0.0",
+        "symbol": "autodesk.unit.symbol:mSup2-1.0.1",
+        "unit": "autodesk.unit.unit:squareMeters-1.0.1",
+        "accuracy": 0.01,
+        "rounding": 0,
+        "zeros": false,
+        "grouping": false
+      },
+      {
+        "spec": "autodesk.spec.aec:length-2.0.1",
+        "symbol": "",
+        "unit": "autodesk.unit.unit:millimeters-1.0.1",
+        "accuracy": 1.0,
+        "rounding": 0,
+        "zeros": false,
+        "grouping": false
+      }
+    ],
+    "views": [
+      {
+        "name": "Entry plan",
+        "id": 1979,
+        "is_template": false,
+        "template_id": 2800,
+        "scale": 50,
+        "excluded_parameters": null,
+        "hidden_count": 42,
+        "overrides": [
+          {
+            "id": -2000011,
+            "surface_background": 70,
+            "surface_background_color": "#0b0c0d"
+          }
+        ]
+      },
+      {
+        "name": "Coordination",
+        "id": 2798,
+        "is_template": true,
+        "template_id": null,
+        "scale": 50,
+        "excluded_parameters": [],
+        "hidden_count": 42,
+        "overrides": [
+          {
+            "id": -2000011,
+            "surface_background": 70,
+            "surface_background_color": "#0b0c0d"
+          }
+        ]
+      },
+      {
+        "name": "Alternative",
+        "id": 2800,
+        "is_template": true,
+        "template_id": null,
+        "scale": 50,
+        "excluded_parameters": [],
+        "hidden_count": 42,
+        "overrides": [
+          {
+            "id": -2000011,
+            "surface_background": 70,
+            "surface_background_color": "#0b0c0d"
+          }
+        ]
+      }
+    ]
+  },
+  "Mixed": {
+    "checks": 717,
+    "units": [
+      {
+        "spec": "autodesk.spec.aec:area-2.0.0",
+        "symbol": "autodesk.unit.symbol:mSup2-1.0.1",
+        "unit": "autodesk.unit.unit:squareMeters-1.0.1",
+        "accuracy": 0.01,
+        "rounding": 0,
+        "zeros": false,
+        "grouping": false
+      },
+      {
+        "spec": "autodesk.spec.aec:length-2.0.1",
+        "symbol": "",
+        "unit": "autodesk.unit.unit:millimeters-1.0.1",
+        "accuracy": 1.0,
+        "rounding": 0,
+        "zeros": false,
+        "grouping": false
+      }
+    ],
+    "views": [
+      {
+        "name": "Entry plan",
+        "id": 1979,
+        "is_template": false,
+        "template_id": 2800,
+        "scale": 50,
+        "excluded_parameters": null,
+        "hidden_count": 42,
+        "overrides": [
+          {
+            "id": -2000011,
+            "cut_pattern": 77,
+            "surface_background": 70,
+            "cut_background": 70,
+            "surface_background_color": "#0b0c0d",
+            "cut_background_color": "#0e0f10"
+          }
+        ]
+      },
+      {
+        "name": "Coordination",
+        "id": 2798,
+        "is_template": true,
+        "template_id": null,
+        "scale": 50,
+        "excluded_parameters": [],
+        "hidden_count": 42,
+        "overrides": [
+          {
+            "id": -2000011,
+            "cut_pattern": 77,
+            "surface_background": 70,
+            "cut_background": 70,
+            "surface_background_color": "#0b0c0d",
+            "cut_background_color": "#0e0f10"
+          }
+        ]
+      },
+      {
+        "name": "Alternative",
+        "id": 2800,
+        "is_template": true,
+        "template_id": null,
+        "scale": 50,
+        "excluded_parameters": [],
+        "hidden_count": 42,
+        "overrides": [
+          {
+            "id": -2000011,
+            "cut_pattern": 77,
+            "surface_background": 70,
+            "cut_background": 70,
+            "surface_background_color": "#0b0c0d",
+            "cut_background_color": "#0e0f10"
+          }
+        ]
+      }
+    ]
+  },
+  "Visibility": {
+    "checks": 717,
+    "units": [
+      {
+        "spec": "autodesk.spec.aec:area-2.0.0",
+        "symbol": "autodesk.unit.symbol:mSup2-1.0.1",
+        "unit": "autodesk.unit.unit:squareMeters-1.0.1",
+        "accuracy": 0.01,
+        "rounding": 0,
+        "zeros": false,
+        "grouping": false
+      },
+      {
+        "spec": "autodesk.spec.aec:length-2.0.1",
+        "symbol": "",
+        "unit": "autodesk.unit.unit:millimeters-1.0.1",
+        "accuracy": 1.0,
+        "rounding": 0,
+        "zeros": false,
+        "grouping": false
+      }
+    ],
+    "views": [
+      {
+        "name": "Entry plan",
+        "id": 1979,
+        "is_template": false,
+        "template_id": 2800,
+        "scale": 50,
+        "excluded_parameters": null,
+        "hidden_count": 42,
+        "overrides": [
+          {
+            "id": -2000011,
+            "cut_pattern": 77,
+            "surface_visible": false,
+            "cut_visible": false,
+            "surface_background": 70,
+            "cut_background": 70,
+            "surface_background_color": "#0b0c0d",
+            "cut_background_color": "#0e0f10",
+            "surface_background_visible": false,
+            "cut_background_visible": false
+          }
+        ]
+      },
+      {
+        "name": "Coordination",
+        "id": 2798,
+        "is_template": true,
+        "template_id": null,
+        "scale": 50,
+        "excluded_parameters": [],
+        "hidden_count": 42,
+        "overrides": [
+          {
+            "id": -2000011,
+            "cut_pattern": 77,
+            "surface_visible": false,
+            "cut_visible": false,
+            "surface_background": 70,
+            "cut_background": 70,
+            "surface_background_color": "#0b0c0d",
+            "cut_background_color": "#0e0f10",
+            "surface_background_visible": false,
+            "cut_background_visible": false
+          }
+        ]
+      },
+      {
+        "name": "Alternative",
+        "id": 2800,
+        "is_template": true,
+        "template_id": null,
+        "scale": 50,
+        "excluded_parameters": [],
+        "hidden_count": 42,
+        "overrides": [
+          {
+            "id": -2000011,
+            "cut_pattern": 77,
+            "surface_visible": false,
+            "cut_visible": false,
+            "surface_background": 70,
+            "cut_background": 70,
+            "surface_background_color": "#0b0c0d",
+            "cut_background_color": "#0e0f10",
+            "surface_background_visible": false,
+            "cut_background_visible": false
+          }
+        ]
+      }
+    ]
+  },
+  "Axon": {
+    "checks": 716,
+    "units": [
+      {
+        "spec": "autodesk.spec.aec:area-2.0.0",
+        "symbol": "autodesk.unit.symbol:mSup2-1.0.1",
+        "unit": "autodesk.unit.unit:squareMeters-1.0.1",
+        "accuracy": 0.01,
+        "rounding": 0,
+        "zeros": false,
+        "grouping": false
+      },
+      {
+        "spec": "autodesk.spec.aec:length-2.0.1",
+        "symbol": "",
+        "unit": "autodesk.unit.unit:millimeters-1.0.1",
+        "accuracy": 1.0,
+        "rounding": 0,
+        "zeros": false,
+        "grouping": false
+      }
+    ],
+    "views": [
+      {
+        "name": "Entry plan",
+        "id": 1979,
+        "is_template": false,
+        "template_id": null,
+        "scale": 50,
+        "excluded_parameters": null,
+        "hidden_count": 41,
+        "overrides": []
+      },
+      {
+        "name": "Axonometric",
+        "id": 2800,
+        "is_template": false,
+        "template_id": 2809,
+        "scale": 100,
+        "excluded_parameters": null,
+        "hidden_count": 42,
+        "overrides": []
+      },
+      {
+        "name": "3D review",
+        "id": 2809,
+        "is_template": true,
+        "template_id": null,
+        "scale": 100,
+        "excluded_parameters": [],
+        "hidden_count": 42,
+        "overrides": []
+      }
+    ]
+  },
+  "Single": {
+    "checks": 717,
+    "units": [
+      {
+        "spec": "autodesk.spec.aec:area-2.0.0",
+        "symbol": "autodesk.unit.symbol:mSup2-1.0.1",
+        "unit": "autodesk.unit.unit:squareMeters-1.0.1",
+        "accuracy": 0.01,
+        "rounding": 0,
+        "zeros": false,
+        "grouping": false
+      },
+      {
+        "spec": "autodesk.spec.aec:length-2.0.1",
+        "symbol": "",
+        "unit": "autodesk.unit.unit:millimeters-1.0.1",
+        "accuracy": 1.0,
+        "rounding": 0,
+        "zeros": false,
+        "grouping": false
+      }
+    ],
+    "views": [
+      {
+        "name": "Entry plan",
+        "id": 1979,
+        "is_template": false,
+        "template_id": 2800,
+        "scale": 50,
+        "excluded_parameters": null,
+        "hidden_count": 42,
+        "overrides": [
+          {
+            "id": -2000011,
+            "cut_pattern": 77,
+            "surface_visible": false,
+            "surface_background": 70,
+            "cut_background": 70,
+            "surface_background_color": "#0b0c0d",
+            "cut_background_color": "#0e0f10",
+            "cut_background_visible": false
+          }
+        ]
+      },
+      {
+        "name": "Coordination",
+        "id": 2798,
+        "is_template": true,
+        "template_id": null,
+        "scale": 50,
+        "excluded_parameters": [],
+        "hidden_count": 42,
+        "overrides": [
+          {
+            "id": -2000011,
+            "cut_pattern": 77,
+            "surface_visible": false,
+            "surface_background": 70,
+            "cut_background": 70,
+            "surface_background_color": "#0b0c0d",
+            "cut_background_color": "#0e0f10",
+            "cut_background_visible": false
+          }
+        ]
+      },
+      {
+        "name": "Alternative",
+        "id": 2800,
+        "is_template": true,
+        "template_id": null,
+        "scale": 50,
+        "excluded_parameters": [],
+        "hidden_count": 42,
+        "overrides": [
+          {
+            "id": -2000011,
+            "cut_pattern": 77,
+            "surface_visible": false,
+            "surface_background": 70,
+            "cut_background": 70,
+            "surface_background_color": "#0b0c0d",
+            "cut_background_color": "#0e0f10",
+            "cut_background_visible": false
+          }
+        ]
+      }
+    ]
+  },
+  "AxonStyle": {
+    "checks": 716,
+    "units": [
+      {
+        "spec": "autodesk.spec.aec:area-2.0.0",
+        "symbol": "autodesk.unit.symbol:mSup2-1.0.1",
+        "unit": "autodesk.unit.unit:squareMeters-1.0.1",
+        "accuracy": 0.01,
+        "rounding": 0,
+        "zeros": false,
+        "grouping": false
+      },
+      {
+        "spec": "autodesk.spec.aec:length-2.0.1",
+        "symbol": "",
+        "unit": "autodesk.unit.unit:millimeters-1.0.1",
+        "accuracy": 1.0,
+        "rounding": 0,
+        "zeros": false,
+        "grouping": false
+      }
+    ],
+    "views": [
+      {
+        "name": "Entry plan",
+        "id": 1979,
+        "is_template": false,
+        "template_id": null,
+        "scale": 50,
+        "excluded_parameters": null,
+        "hidden_count": 41,
+        "overrides": []
+      },
+      {
+        "name": "Axonometric",
+        "id": 2800,
+        "is_template": false,
+        "template_id": 2809,
+        "scale": 100,
+        "excluded_parameters": null,
+        "hidden_count": 42,
+        "overrides": [
+          {
+            "id": -2000014,
+            "weight": 4,
+            "transparency": 31
+          }
+        ]
+      },
+      {
+        "name": "3D review",
+        "id": 2809,
+        "is_template": true,
+        "template_id": null,
+        "scale": 100,
+        "excluded_parameters": [],
+        "hidden_count": 42,
+        "overrides": [
+          {
+            "id": -2000014,
+            "weight": 4,
+            "transparency": 31
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -17,7 +17,7 @@ copyfile(tools / "LICENSE-pyodide.txt", out / "LICENSE-pyodide.txt")
 package = Path("revit_records")
 modules = {
     "": "__init__ reader",
-    "decode": "__init__ builtin_fields family_structure parameters project_info relations semantics",
+    "decode": "__init__ builtin_fields family_structure parameters project_info relations semantics settings",
     "geometry": "__init__ analytical flights measure mesh primitives ruled stair_profiles surface",
     "reports": "__init__ model webgl",
 }

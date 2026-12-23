@@ -27,6 +27,7 @@ summary{cursor:pointer;font-weight:600;margin:7px 0}#list{max-height:34vh;overfl
 #projectBody{overflow:auto;padding:0 22px 18px;max-height:48dvh}
 #projectBody dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:0 20px}
 #projectBody dt{grid-row:auto;margin-top:8px}#projectBody dd{white-space:pre-wrap;min-height:24px}
+#projectBody select{padding:9px 14px;max-width:100%;margin-top:14px;background:white;color:inherit;border:1px solid #aebfc6;border-radius:6px}
 #projectBody table{border-collapse:collapse;width:100%;text-align:left;font-size:13px}
 #projectBody th,#projectBody td{padding:9px 10px;border-bottom:1px solid #e4ebee;vertical-align:top;min-width:60px}
 #projectBody th{white-space:nowrap;position:sticky;top:0;background:white;color:#507182}
@@ -128,7 +129,8 @@ if(info.project){
    for(const key of keys){
     let value=record[key];if(key==="scale"&&value)value="1:"+value;
     if(Array.isArray(value))value=value.join(", ");
-    el("td",value==null?"-":String(value),tr);
+    const cell=el("td",value==null?"-":String(value),tr);
+    if(key==="value"&&/^#[a-f0-9]{6}$/i.test(value)){cell.style.borderLeft="12px solid "+value}
    }
   }
  }
@@ -145,7 +147,56 @@ if(info.project){
  const sections=[
  ["Overview",()=>{cards("Project information",data.information);cards("File",data.file);cards("Decoded records",{"Levels":data.levels.length,"Phases":data.phases.length,"Views":data.views.length,"Sheets":data.sheets.length,"Revisions":data.revisions.length})}],
  ["Levels & phases",()=>{el("h3","Levels",body);grid(data.levels,["name","elevation_mm","id"]);el("h3","Phases",body);grid(data.phases,["name","id"])}],
- ["Views",()=>grid(data.views,["name","kind","scale","level","phase","sheets","id"])],
+ ["Views",()=>grid(data.views,["name","kind","template","scale","level","phase","sheets","id"])],
+ ["View Templates",()=>{
+  const names=new Map(data.views.map(r=>[r.id,r.name+" #"+r.id]));
+  grid((data.templates||[]).map(t=>({...t,detail:["","Coarse","Medium","Fine"][t.detail_level],
+    applied_to:t.applied_to?.map(i=>names.get(i)),
+    exclusions:t.excluded_parameters?.map(i=>i===-1005150?"View scale":i)})),
+    ["name","kind","scale","detail","applied_to","exclusions","id"]);
+ }],
+ ["Visibility/Graphics",()=>{
+  const choices=[...data.views,...(data.templates||[])].filter(r=>r.visibility);
+  if(!choices.length){el("p","No supported graphics maps decoded.",body);return}
+  choices.sort((a,b)=>b.visibility.overrides.length-a.visibility.overrides.length);
+  const select=el("select","",body);select.setAttribute("aria-label","View or template");
+  for(const v of choices)el("option",(v.is_template?"Template · ":"")+v.name+" · "+v.kind+" #"+v.id,select);
+  const target=el("div","",body);
+  const patterns=new Map(data.library.filter(r=>r.kind.endsWith("pattern")).map(r=>[r.id,r.name]));
+  const label=i=>info.categories[i]||"Category";
+  function show(){
+   const v=choices[select.selectedIndex],g=v.visibility;
+   target.replaceChildren();
+   if(v.template)el("p","Assigned template · "+v.template,target);
+   el("h3","Category overrides",target);
+   const fields=[];
+   for(const o of g.overrides)for(const [field,value] of Object.entries(o)){
+    if(field==="id")continue;
+    const pattern=/(pattern|fill|background)$/.test(field)&&patterns.get(value);
+    fields.push({category:label(o.id),id:o.id,setting:field.replaceAll("_"," "),
+      value:pattern?pattern+" #"+value:field==="transparency"?value+"%":value});
+   }
+   if(fields.length)grid(fields,["category","id","setting","value"],target);
+   else el("p","No category overrides in this map.",target);
+   el("h3","Hidden categories ("+g.hidden.length+")",target);
+   el("p","Stored category flags only. Filters, element visibility and other view rules may also affect the drawing.",target);
+   grid(g.hidden.slice().reverse().map(id=>({category:label(id),id})),["category","id"],target);
+  }
+  select.onchange=show;show();
+ }],
+ ["Project Units",()=>{
+  const u=data.units;
+  if(!u){el("p","No supported project unit table decoded.",body);return}
+  const short=s=>s.split(":").pop().split("-")[0];
+  const title=s=>short(s).replace(/([a-z])([A-Z])/g,"$1 $2").replace(/^./,c=>c.toUpperCase());
+  const common=["length","area","volume","angle","slope"];
+  const rank=s=>common.includes(short(s))?common.indexOf(short(s)):99;
+  el("p","Decimal separator · "+(u.decimal_symbol||"unknown")+"   /   Grouping · "+(u.grouping_symbol||"unknown")+"   /   Digits · "+(u.group_amount||"unknown"),body);
+  catalog(u.formats.slice().sort((a,b)=>rank(a.spec)-rank(b.spec)).map(f=>({
+   quantity:title(f.spec),unit:title(f.unit),accuracy:f.accuracy,symbol:short(f.symbol),
+   trim_zeros:f.zeros,group_digits:f.grouping,rounding:f.rounding,spec:f.spec})),
+   ["quantity","unit","accuracy","symbol","trim_zeros","group_digits","rounding","spec"]);
+ }],
  ["Sheets",()=>{grid(data.sheets,["number","name","views","issue_date","drawn_by","checked_by","designed_by","approved_by","id"]);if(data.viewports.length){el("h3","Viewports",body);grid(data.viewports,["id","sheet_id","view_id","detail_number"])}}],
  ["Revisions",()=>grid(data.revisions,["number","description","date","issued_by","issued_to","id"])],
  ["Materials",()=>catalog(data.materials,["name","color","transparency","smoothness","shininess","id"])],

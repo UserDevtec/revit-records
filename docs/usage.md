@@ -31,7 +31,7 @@ python reader.py building.rvt output/building
 
 Open **output/building/index.html** to explore the decoded model. **geometry.obj** uses millimetres and names objects by element ID. It omits missing geometry bounds. **family_values.csv** and **parameter_definitions.csv** appear when supported definitions are present. Join owner IDs to instance or type IDs. Values are in internal units with a separate millimetre field for recognized lengths. **metadata.csv** lists categories, key candidates and bounds. **parameters.csv** is separate PartAtom data when present.
 
-- **project_info.json** contains project properties, views, sheets, materials and other supported RVT records. Select **Project information** in **webgl.html** to explore them.
+- **project_info.json** contains project properties, views, sheets, materials and other supported RVT records. Select **Project information** in **webgl.html** to inspect **View Templates**, **Visibility/Graphics** and **Project Units**. See [settings examples](../examples/settings/README.md).
 - **properties.csv** lists fields by element ID, including available Mark and Comments values.
 - **model.json** contains tentative classifications and coordinates. Treat these as research results. Check all quantities in Revit.
 - **elements.csv** lists global IDs. These include internal objects. A matched ID says nothing about whether its geometry was decoded.

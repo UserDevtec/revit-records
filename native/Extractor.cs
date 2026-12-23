@@ -152,6 +152,52 @@ public static class Extractor
         };
     }
 
+    public static void WriteSettings(Document doc, string path)
+    {
+        using var units = doc.GetUnits();
+        var formats = UnitUtils.GetAllMeasurableSpecs().Select(spec => {
+            using var f = units.GetFormatOptions(spec);
+            return new {
+                spec = spec.TypeId, unit = f.GetUnitTypeId().TypeId, accuracy = f.Accuracy,
+                symbol = f.GetSymbolTypeId().TypeId, rounding = (int)f.RoundingMethod,
+                zeros = f.SuppressTrailingZeros, grouping = f.UseDigitGrouping
+            };
+        }).ToArray();
+        using var collector = new FilteredElementCollector(doc);
+        var categories = new[] {BuiltInCategory.OST_Walls, BuiltInCategory.OST_Doors,
+            BuiltInCategory.OST_Windows, BuiltInCategory.OST_Floors, BuiltInCategory.OST_Furniture};
+        static string? RGB(Color c) => c.IsValid ? $"#{c.Red:x2}{c.Green:x2}{c.Blue:x2}" : null;
+        using var styles = new FilteredElementCollector(doc);
+        var all = styles.OfClass(typeof(GraphicsStyle)).Cast<GraphicsStyle>()
+            .Select(g => g.GraphicsStyleCategory.Id).Distinct().ToArray();
+        var views = collector.OfClass(typeof(View)).Cast<View>().Where(v => v is ViewPlan || v is View3D).Select(v => new {
+            id = v.Id.Value, name = v.Name, template = v.IsTemplate, assigned = v.ViewTemplateId.Value,
+            scale = v.Scale, detail = (int)v.DetailLevel,
+            excluded = v.IsTemplate ? v.GetNonControlledTemplateParameterIds().Select(i => i.Value).ToArray() : null,
+            hidden = all.Where(i => v.GetCategoryHidden(i)).Select(i => i.Value).ToArray(),
+            categories = categories.Select(b => {
+                var id = new ElementId(b);
+                using var g = v.GetCategoryOverrides(id);
+                return new { id = id.Value, hidden = v.GetCategoryHidden(id),
+                    weight = g.ProjectionLineWeight, color = RGB(g.ProjectionLineColor),
+                    cut_weight = g.CutLineWeight, cut_color = RGB(g.CutLineColor),
+                    transparency = g.Transparency, halftone = g.Halftone,
+                    pattern = g.ProjectionLinePatternId.Value, cut_pattern = g.CutLinePatternId.Value,
+                    surface_fill = g.SurfaceForegroundPatternId.Value, surface_color = RGB(g.SurfaceForegroundPatternColor),
+                    cut_fill = g.CutForegroundPatternId.Value, cut_fill_color = RGB(g.CutForegroundPatternColor),
+                    surface_background = g.SurfaceBackgroundPatternId.Value, surface_background_color = RGB(g.SurfaceBackgroundPatternColor),
+                    cut_background = g.CutBackgroundPatternId.Value, cut_background_color = RGB(g.CutBackgroundPatternColor),
+                    surface_visible = g.IsSurfaceForegroundPatternVisible, cut_visible = g.IsCutForegroundPatternVisible,
+                    surface_background_visible = g.IsSurfaceBackgroundPatternVisible, cut_background_visible = g.IsCutBackgroundPatternVisible
+                };
+            }).ToArray()
+        }).ToArray();
+        using var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write);
+        JsonSerializer.Serialize(stream, new { formats, views, decimalSymbol = units.DecimalSymbol.ToString(),
+            grouping = units.DigitGroupingSymbol.ToString(), groupAmount = units.DigitGroupingAmount.ToString() });
+    }
+
+
     public static void WriteProject(Document document, string path)
     {
         if (document.IsFamilyDocument) throw new ArgumentException("Expected a project");

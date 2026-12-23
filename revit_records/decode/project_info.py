@@ -6,6 +6,7 @@ import struct
 import zipfile
 import xml.etree.ElementTree as ET
 from revit_records.decode.semantics import read_text
+from revit_records.decode.settings import project_units, view_settings
 
 FIELDS = {
     -1019008: "Organization Name",
@@ -33,6 +34,8 @@ CATALOG = {
 }
 TAGS = {
     *CATALOG,
+    "1e11",
+    "6504",
     "cc08",
     "fe07",
     "130d",
@@ -49,6 +52,7 @@ TAGS = {
 }
 VIEWS = {
     "7804": "Plan",
+    "6504": "3D",
     "6e04": "Sheet",
     "7c04": "Project browser",
     "6f0d": "System browser",
@@ -161,6 +165,8 @@ def view(v, tag, key):
             value = struct.unpack_from("<" + fmt, v, j + 8)[0]
             if value >= 0:
                 row[label] = value
+    if tag in ("7804", "6504"):
+        view_settings(v, anchor, end, row)
     if tag == "6e04":
         vals = strings(v, end + 250, 6)
         if vals and vals[0] and all(x.isprintable() or not x for x in vals):
@@ -266,6 +272,10 @@ def decode(data, records, items, builtins):
             entry = catalog_record(k, tag, v)
             if entry:
                 library.append(entry)
+        if tag == "1e11":
+            units = project_units(v)
+            if units:
+                data["units"] = units
         if tag == "cc08":
             style = graphic(k, v)
             if style:
@@ -327,7 +337,12 @@ def decode(data, records, items, builtins):
                     }
                 )
             locations[k] = row
-    for row in views.values():
+    templates = {k: views.pop(k) for k in list(views) if views[k].get("is_template")}
+    for row in [*views.values(), *templates.values()]:
+        template = templates.get(row.get("template_id"))
+        if template:
+            row["template"] = template["name"]
+            template.setdefault("applied_to", []).append(row["id"])
         level = levels.get(row.get("level_id"))
         if level:
             row["level"] = level.get("name")
@@ -355,6 +370,7 @@ def decode(data, records, items, builtins):
             for r in levels.values()
         ],
         views=list(views.values()),
+        templates=list(templates.values()),
         sheets=list(sheets.values()),
         viewports=valid,
     )
