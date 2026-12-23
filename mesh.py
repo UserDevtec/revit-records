@@ -239,7 +239,11 @@ def family_mesh(r):
             for ends, ref in zip(extents(result), zip(*box))
             for x, y in zip(ends, ref)
         ):
-            return []
+            if r.get("category") != "Plumbing Fixtures":
+                return []
+            # Keep independent in-bounds faucet and basin components when
+            # an optional drain assembly extends outside the instance.
+            r["partial_geometry"] = True
     if result:
         r["geometry_source"] = "cached surfaces" if cache else "embedded profile"
     return result
@@ -330,11 +334,19 @@ def export(out, items):
         count = 0
         for r in items:
             faces = make(r, cuts[r["id"]])
+            light = r.pop("_photometric", None)
+            if light:
+                extra = family_mesh(dict(r, _faces=[light]))
+                if extra:
+                    r["photometric_start"] = len(faces)
+                    faces = faces + extra
             if not faces:
                 continue
             vertices = {}
             elements = []
-            for face in faces:
+            for index, face in enumerate(faces):
+                if index == r.get("photometric_start"):
+                    r["photometric_start_index"] = len(elements)
                 ids = []
                 for pt in face:
                     key = tuple(round(x, 4) for x in pt)

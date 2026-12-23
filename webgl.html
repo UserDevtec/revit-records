@@ -10,7 +10,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}canvas
 h2{font-size:17px;margin:0 0 10px}h3{font-size:11px;text-transform:uppercase;letter-spacing:1px;margin:18px 0 8px;color:#527080}
 button,input,select{font:inherit;color:inherit;border:1px solid #cfdbdf;background:#fff;border-radius:6px;padding:7px 10px;max-width:100%}button{cursor:pointer}button:hover,.on{background:#e2f5ef;color:#075c54}button:disabled{opacity:.5;cursor:default}
 input[type=search],select{width:100%;margin-bottom:9px}input{accent-color:#07786a}small{color:#516f7a}
-nav,footer{position:absolute;display:flex;gap:6px;flex-wrap:wrap;left:15px;right:15px;align-items:center}nav{top:15px}footer{bottom:15px;pointer-events:none;justify-content:space-between}footer span,nav label{background:#ffffffeb;border-radius:7px;padding:7px 10px;font-size:12px;box-shadow:0 1px 5px #16374413}nav label{display:flex;align-items:center;gap:5px}input[type=range]{width:90px;padding:0}
+nav,footer{position:absolute;display:flex;gap:6px;flex-wrap:wrap;left:15px;right:15px;align-items:center}nav{top:15px}footer{bottom:15px;pointer-events:none;justify-content:space-between}footer span,nav label{background:#ffffffeb;border-radius:7px;padding:7px 10px;font-size:12px;box-shadow:0 1px 5px #16374413}nav label[hidden]{display:none}nav label{display:flex;align-items:center;gap:5px}input[type=range]{width:90px;padding:0}
 .cat,.row{width:100%;display:flex;align-items:center;gap:7px;border:0;text-align:left;padding:7px 5px;border-bottom:1px solid #edf1f3;border-radius:0;font-size:13px}.cat span,.row span{flex:1;overflow-wrap:anywhere}.cat i{width:10px;height:10px;border-radius:3px;flex-shrink:0}.row small{font-size:11px}
 dl{margin:4px 0}dt{font-size:12px;color:#567380}dd{margin:2px 0 7px;overflow-wrap:anywhere;border-bottom:1px solid #e8edef;padding-bottom:5px}
 #details{overflow-wrap:anywhere}#notice{position:absolute;left:10%;right:10%;top:32%;background:white;border-radius:10px;box-shadow:0 6px 25px #19374617;padding:20px}
@@ -24,7 +24,7 @@ summary{cursor:pointer;font-weight:600;margin:7px 0}#list{max-height:34vh;overfl
 <select id="scope" aria-label="Record scope"><option value="physical">Physical geometry</option><option value="volumes">Rooms and spaces</option><option value="analysis">Analytical geometry</option><option value="all">All geometry</option><option value="bounds">Bounds only</option><option value="records">Records without geometry</option></select>
 <div id="controls"><button id="all">All categories</button> <button id="reset">Reset</button></div><small id="summary"></small><div id="cats"></div>
 <h3>Coverage</h3><div id="counts"></div><small>Records can include types, views and annotations. A record without a mesh is not necessarily a missing solid.</small></aside>
-<section><canvas id="canvas"></canvas><nav><button id="iso">3D</button><button id="top">Plan</button><button id="front">Front</button><button id="fit">Fit</button><label>Cut height <input id="clip" type="range" min="0" max="100" value="100" aria-label="Cut height"></label></nav>
+<section><canvas id="canvas"></canvas><nav><button id="iso">3D</button><button id="top">Plan</button><button id="front">Front</button><button id="fit">Fit</button><label>Cut height <input id="clip" type="range" min="0" max="100" value="100" aria-label="Cut height"></label><label id="lightControl" hidden><input type="checkbox" id="light">Light distribution</label></nav>
 <div id="notice" hidden></div><footer><span id="stats"></span><span>Drag to orbit · Shift + drag to pan · Wheel to zoom</span></footer></section>
 <aside><h2>Elements</h2><div id="list"></div><div id="details"></div><div id="family"></div></aside></main>
 <script type="application/json" id="info">__INFO__</script>
@@ -140,7 +140,9 @@ for(let r of rows.values()){
  r._t=t;r._l=l;
  if(g){
   for(let p of g[0]){vertex(p,col,r._i);for(let i=0;i<3;i++){lo[i]=Math.min(lo[i],p[i]);hi[i]=Math.max(hi[i],p[i])}}
+  let faceNumber=0;
   for(let f of g[1]){
+   if(faceNumber++===r.photometric_start_index){r._light=t;$("lightControl").hidden=false}
    if(f.length===2){indices[--l]=start+f[0];indices[--l]=start+f[1];continue}
    for(let j=2;j<f.length;j++){indices[t++]=start+f[0];indices[t++]=start+f[j-1];indices[t++]=start+f[j]}
   }
@@ -181,7 +183,7 @@ let scheduled=false;
 function paint(){if(!scheduled){scheduled=true;requestAnimationFrame(()=>{scheduled=false;draw()})}}
 function updateGeometry(){
  tri=0;lin=0;
- for(let r of visible)if(r._box){active.set(indices.subarray(r._t,r._te),tri);tri+=r._te-r._t}
+ for(let r of visible)if(r._box){let end=$("light").checked?r._te:(r._light??r._te);active.set(indices.subarray(r._t,end),tri);tri+=end-r._t}
  for(let r of visible)if(r._box){active.set(indices.subarray(r._ls,r._l),tri+lin);lin+=r._l-r._ls}
  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,active.subarray(0,tri+lin),gl.DYNAMIC_DRAW);
  let box=bounds(visible);
@@ -236,6 +238,7 @@ $("scope").onchange=$("level").onchange=$("all").onclick=refresh;
 let timer;$("query").oninput=()=>{clearTimeout(timer);timer=setTimeout(refresh,160)};
 $("reset").onclick=()=>{$("query").value="";$("scope").value=initial;$("level").value="";$("clip").value=100;az=-.63;tilt=.52;refresh()};
 $("clip").oninput=paint;
+$("light").onchange=updateGeometry;
 for(let [id,a,b] of [["iso",-.63,.52],["top",0,Math.PI/2],["front",0,0]])$(id).onclick=()=>{az=a;tilt=b;fit()};
 $("fit").onclick=()=>fit();
 let drag;

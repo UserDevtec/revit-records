@@ -111,3 +111,26 @@ On the tested 2026 curtain wall mullions, the E4 82 08 00 edge marker applies to
 An analytical surface (27 06) has a counted UTF-16 label following its XYZ loop, then a 32-bit opening count and signed 64-bit opening IDs. Resolve these against 1A 06 opening records. Project the coplanar loops into the host plane and use even-odd fill. Keep the openings as separate selectable elements. An opening touching two host edges still differs from the reference triangulation in one test case.
 
 The Snowdon architectural comparison went from 10,002 to 10,684 matches out of 12,266 reference elements with triangles. All 1,425 mullions and 3,040 of 3,041 analytical surfaces passed the comparison. The check measures extrema within 0.1 mm and total triangle area within 1%. It does not validate topology, individual materials or full view visibility.
+
+## Indexed meshes and bent tubes
+
+In the tested 2026 type caches (group 0, kind 103, prefix 9E 08), some meshes have no paired surface edges. Search for 02 followed by 15 zero bytes, then read a little-endian uint32 triangle count, 12 bytes per triangle, a uint32 vertex count and that many float32 XYZ triples in feet. The triangle count repeats before zero-based uint16 index triples. Validate the repeated count, coordinates, indices and instance bounds before using a mesh. Some records contain multiple meshes.
+
+The C# fine-detail reference includes light distribution geometry. In WebGL, **Light distribution** toggles the indexed portion of lighting fixtures separately from their physical surfaces. The default hides that portion. OBJ and the geometry audit include both. The category heuristic may misclassify other embedded meshes.
+
+For bent furniture tubes, resolve torus radii and axial offsets from adjacent cylinder seams before traversing the complete edge list. Sample between the stored trim curves for oblique cuts. For plumbing rims, two section rings can determine the circular profile. Validate both against the adjoining faces. Unsupported spline surfaces can leave gaps even when the complete object bounds match.
+
+### Placement studies
+
+Run the following in a separate pyRevit batch instance after building the [C# exporter](native/README.md). Set REVIT_INPUT to a local 2026 architectural sample and choose a new output directory.
+
+~~~powershell
+$env:REVIT_FIXTURES = "$PWD\fixtures\placement"
+pyrevit run "$PWD\generate_placements.py" --revit=2026
+foreach ($name in "Furniture","Lights","Plumbing") {
+    python reader.py "fixtures/placement/$name.rvt" "output/study/$name"
+    python project_coverage.py "output/study/$name" "fixtures/placement/$name.jsonl"
+}
+~~~
+
+The generator loads editable families into three new projects, places pairs with different rotations and assigns instance comments. Check each local log for families that could not be placed. The studies reuse families from the source project, so they test placement changes within that library. Keep the projects and exported data local.

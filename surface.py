@@ -196,7 +196,9 @@ def repair_frames(v, planes, pattern):
         valid.update(found)
 
 
-def surface_mesh(v, wall=False, embedded=False, repair=False, mullion=False):
+def surface_mesh(
+    v, wall=False, embedded=False, repair=False, mullion=False, plumbing=False
+):
     planes = wall_frames(v) if wall else frames(v)
     if not planes:
         return []
@@ -211,6 +213,7 @@ def surface_mesh(v, wall=False, embedded=False, repair=False, mullion=False):
         pattern = rb"[\x04\xe4]\x02\x08\x00"
     if repair:
         repair_frames(v, planes, pattern)
+    seams = []
     for m in re.finditer(pattern, v):
         j = m.start()
         if j + 96 > len(v):
@@ -227,6 +230,7 @@ def surface_mesh(v, wall=False, embedded=False, repair=False, mullion=False):
         if not all(abs(x) < 1e5 for t in points for x in t):
             continue
 
+        seams.append((a, b, points, j))
         # Infer the signed minor radius of a toroidal bend from a shared
         # circular edge on a cylinder. Validate the entire seam before use.
         for first, second, idx in ((a, b, 0), (b, a, 2)):
@@ -249,7 +253,15 @@ def surface_mesh(v, wall=False, embedded=False, repair=False, mullion=False):
                     (val / 304.8 - o) * (aa * math.cos(x) + bb * math.sin(x))
                     for val, o, aa, bb in zip(adj, origin, u, w)
                 ) - minor * math.cos(y)
-                trial = origin, u, w, (*extra[:3], major, minor)
+                axial = sum(
+                    (val / 304.8 - o) * c for val, o, c in zip(adj, origin, extra)
+                ) - minor * math.sin(y)
+                center = (
+                    origin
+                    if plumbing
+                    else tuple(o + axial * c for o, c in zip(origin, extra))
+                )
+                trial = center, u, w, (*extra[:3], major, minor)
                 if major > abs(minor) and all(
                     math.dist(
                         project(trial, q[idx : idx + 2]),
@@ -260,6 +272,8 @@ def surface_mesh(v, wall=False, embedded=False, repair=False, mullion=False):
                 ):
                     planes[first] = trial
                     break
+    fitted = fit_rims(planes, seams) if plumbing else set()
+    for a, b, points, j in seams:
         if any(
             planes[k][-1] and len(planes[k][-1]) == 5 and not planes[k][-1][3]
             for k in (a, b)
@@ -330,6 +344,14 @@ def surface_mesh(v, wall=False, embedded=False, repair=False, mullion=False):
                     and abs(planes[k][2][2]) < 1e-8
                 )
             }
+        if fitted.intersection(group):
+            # A neighbouring spline may be unsupported. Keep only faces
+            # with closed boundaries, never bridge the missing spline.
+            group = {
+                k: edges
+                for k, edges in group.items()
+                if rings([list(e) for e in edges])
+            }
         faces = component_mesh(planes, group, modes)
         if faces:
             components.append(faces)
@@ -351,6 +373,50 @@ def component_mesh(planes, paths, modes):
                 or max(ys) - min(ys) > math.tau + 0.01
             ):
                 return []
+            # Use stored trim samples on both sides of a bent tube.
+            low, high = min(ys), max(ys)
+            if max(xs) - min(xs) < 2 and high - low > 3:
+                left, right = [], []
+                for x, y in loops[0]:
+                    if abs(x - min(xs)) < 1e-6:
+                        left.append((y, x))
+                    elif abs(x - max(xs)) < 0.04:
+                        right.append((y, x))
+                left.sort()
+                right.sort()
+                if (
+                    len(left) >= 3
+                    and len(right) >= 3
+                    and all(
+                        abs(side[0][0] - low) < 1e-6 and abs(side[-1][0] - high) < 1e-6
+                        for side in [left, right]
+                    )
+                ):
+                    import bisect
+
+                    def edge_at(side, y):
+                        i = max(1, min(len(side) - 1, bisect.bisect_left(side, (y,))))
+                        (a, b), (c, d) = side[i - 1 : i + 1]
+                        return b + (d - b) * (y - a) / (c - a) if c > a else b
+
+                    def sample(t, y):
+                        return project(
+                            frame,
+                            ((1 - t) * edge_at(left, y) + t * edge_at(right, y), y),
+                        )
+
+                    yy = sorted({y for y, x in left + right} | {(low + high) / 2})
+                    for lo, hi in zip(yy, yy[1:]):
+                        for j in range(5):
+                            result.append(
+                                [
+                                    sample(j / 5, lo),
+                                    sample((j + 1) / 5, lo),
+                                    sample((j + 1) / 5, hi),
+                                    sample(j / 5, hi),
+                                ]
+                            )
+                    continue
             if not all(
                 min(
                     abs(x - min(xs)),
@@ -401,3 +467,87 @@ def component_mesh(planes, paths, modes):
         for face in faces:
             result.append([project(frame, point[:2], modes[key]) for point in face])
     return result
+
+
+def indexed_mesh(v):
+    """Read the indexed light distribution from a cached mesh record."""
+    result = []
+    for match in re.finditer(rb"\x02\x00{15}", v):
+        pos = match.end()
+        if pos + 4 > len(v):
+            continue
+        count = struct.unpack_from("<I", v, pos)[0]
+        offset = pos + 4 + 12 * count
+        if not 1 <= count <= 100000 or offset + 4 > len(v):
+            continue
+        n = struct.unpack_from("<I", v, offset)[0]
+        end = offset + 4 + n * 12
+        if (
+            not 3 <= n <= 65536
+            or end + 4 + count * 6 > len(v)
+            or struct.unpack_from("<I", v, end)[0] != count
+        ):
+            continue
+        points = [
+            [x * 304.8 for x in pt]
+            for pt in struct.iter_unpack("<3f", v[offset + 4 : end])
+        ]
+        if not all(abs(x) < 1e7 for p in points for x in p):
+            continue
+        indices = list(struct.iter_unpack("<3H", v[end + 4 : end + 4 + count * 6]))
+        if max(map(max, indices)) < n:
+            result.extend([points[j] for j in tri] for tri in indices)
+    return result
+
+
+def fit_rims(planes, seams):
+    # Recover a circular profile from two parallel section rings. Each ring
+    # supplies a radius and an axial height from the neighbouring surface.
+    fitted = set()
+    sections = defaultdict(list)
+    for a, b, points, _ in seams:
+        for key, other, i in ((a, b, 0), (b, a, 2)):
+            o, u, w, c = planes[key]
+            side = planes[other][-1]
+            if not c or len(c) != 5 or (side and len(side) != 4):
+                continue
+            if len(points) < 3 or any(
+                abs(q[i + 1] - points[0][i + 1]) > 1e-6 for q in points
+            ):
+                continue
+            samples = []
+            for q in points:
+                x, y = q[i : i + 2]
+                adj = project(planes[other], q[2 - i : 4 - i])
+                delta = [val / 304.8 - origin for val, origin in zip(adj, o)]
+                radius = sum(
+                    d * (a1 * math.cos(x) + a2 * math.sin(x))
+                    for d, a1, a2 in zip(delta, u, w)
+                )
+                z = sum(d * t for d, t in zip(delta, c))
+                samples.append((x, y, radius, z, adj))
+            sections[key].append(samples)
+    for key, rows in sections.items():
+        if len(rows) != 2:
+            continue
+        o, u, w, c = planes[key]
+        (_, a, r, z, _), (_, b, s, h, _) = rows[0][0], rows[1][0]
+        if abs(math.cos(a) - math.cos(b)) < 1e-5:
+            continue
+        minor = (r - s) / (math.cos(a) - math.cos(b))
+        major = r - minor * math.cos(a)
+        shift = z - minor * math.sin(a)
+        center = tuple(v + shift * t for v, t in zip(o, c))
+        trial = center, u, w, (*c[:3], major, minor)
+        if (
+            abs(minor) < 100
+            and abs(major) > 1e-6
+            and all(
+                math.dist(project(trial, (x, y)), adj) < 0.05
+                for row in rows
+                for x, y, _, _, adj in row
+            )
+        ):
+            planes[key] = trial
+            fitted.add(key)
+    return fitted

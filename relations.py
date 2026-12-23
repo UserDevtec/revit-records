@@ -11,7 +11,7 @@ from parameters import (
     project_definition,
     instance_entries,
 )
-from surface import surface_mesh
+from surface import surface_mesh, indexed_mesh
 
 CATEGORIES = {
     -2000181: "Wall Sweeps",
@@ -125,7 +125,11 @@ class Document:
         if kind == 101:
             self.headers[ident] = metadata(v)
             return
-        if kind == 103 and tag == "9e08" and b"\x04\x82\x08\x00" in v:
+        if (
+            kind == 103
+            and tag == "9e08"
+            and (b"\x04\x82\x08\x00" in v or b"\x02" + bytes(15) in v)
+        ):
             self.cached[ident] = v
         if kind != 102:
             return
@@ -282,6 +286,7 @@ class Document:
             ]
             if len(found) == 1:
                 embedded[fid] = self.forms[found[0]]
+        lights = {}
         shapes = {}
         for ident, v in self.instances.items():
             obj = self.items[ident]
@@ -292,11 +297,25 @@ class Document:
                 obj["geometry_id"] = geometry_id
                 if geometry_id in self.cached:
                     mullion = self.headers.get(ident, {}).get("category_id") == -2000171
-                    shape_key = (geometry_id, mullion)
+                    category = self.headers.get(ident, {}).get("category_id")
+                    shape_key = (geometry_id, category)
                     if shape_key not in shapes:
                         shapes[shape_key] = surface_mesh(
-                            self.cached[geometry_id], mullion=mullion
+                            self.cached[geometry_id],
+                            mullion=mullion,
+                            plumbing=category == -2001160,
                         )
+                    if self.headers.get(ident, {}).get("category_id") == -2001120:
+                        if geometry_id not in lights:
+                            lights[geometry_id] = indexed_mesh(self.cached[geometry_id])
+                        if lights[geometry_id]:
+                            obj["_photometric"] = lights[geometry_id]
+                    if not shapes[shape_key] and self.headers.get(ident, {}).get(
+                        "category_id"
+                    ) in (-2001360, -2001260, -2001370):
+                        triangles = indexed_mesh(self.cached[geometry_id])
+                        if triangles:
+                            shapes[shape_key] = [triangles]
                     if shapes[shape_key]:
                         obj["_faces"] = shapes[shape_key]
             values = instance_entries(v, marker + 118, self.definitions)
