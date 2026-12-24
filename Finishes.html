@@ -98,7 +98,7 @@ footer{padding:5px 14px;border-top:1px solid var(--border);gap:16px;font-size:11
 <dialog id="projectDialog" aria-labelledby="projectTitle"><div id="projectBar"><h2 id="projectTitle">Project information</h2><button id="projectSave">Export JSON</button><button id="projectClose" aria-label="Close project information">Close</button></div><div id="projectTabs"></div><div id="projectBody"></div><small id="projectHint">Read locally from the RVT. Saved reports can contain project addresses and coordinates.</small></dialog>
 <main><aside id="browser">
 <div class="paneTitle" data-icon="browser"><h2>Model browser</h2><button id="browserClose" data-icon="left" title="Hide model browser"></button></div>
-<div id="atlas" hidden></div><div class="search" data-icon="search"><input id="query" type="search" placeholder="ID, family, type or mark" aria-label="Search model"></div>
+<div id="atlas" hidden></div><div class="search" data-icon="search"><input id="query" type="search" placeholder="ID, type, mark or parameter" aria-label="Search model"></div>
 <div id="graphicsPanel" hidden><label for="graphicsView">View graphics</label><select id="graphicsView"><option value="">All model geometry</option></select><small id="graphicsHint"></small></div>
 <div id="datumControls" hidden style="display:flex;flex-wrap:wrap;gap:8px;margin:12px 0"><label><input id="showGrids" type="checkbox"> Grids <small></small></label><label><input id="showLevels" type="checkbox"> Levels <small></small></label></div>
 <div id="finishPanel" hidden><label for="appearanceMode">Visual style</label><select id="appearanceMode"><option value="shaded">Shaded</option><option value="flat">Consistent colors</option><option id="assetOption" value="asset">Appearance · preview</option><option value="categories">Category colors</option></select>
@@ -239,6 +239,7 @@ function updateStage(){
 $("stage").onchange=()=>{updateStage();$("level").onchange();finishChange()};
 for(let [id,category_id,tag,box,ws,created,removed,opt] of info.inventory){
  let r=rows.get(id);if(!r){r={id,category_id,kind:"Record"};rows.set(id,r)}
+ if(scene.record_parameters?.[id])Object.assign(r,scene.record_parameters[id]);
  if(worksetMap.has(ws)){
   const w=worksetMap.get(ws);r.workset_id=ws;r.workset=w.name;
   if(w.owner_snapshot)r.workset_owner_snapshot=w.owner_snapshot
@@ -320,7 +321,7 @@ for(let r of rows.values()){
  if(r.kind==="Level"&&!r.nested_datum)levels.set(r.id,r.name||String(r.id));
  let mesh=scene.meshes[r.id];
  r._group=r.annotation_local?"annotations":r.construction_operand?"operands":traces.has(r.id)?"references":mesh?(/Analytical/.test(r.category)?"analysis":["Rooms","Spaces"].includes(r.category)?"volumes":"physical"):r.bounds_3d_mm?"bounds":"records";
- r._i=byIndex.length;byIndex.push(r);r._search=[r.id,r.category,r.name,r.family,r.type_name,r.mark,r.kind,r.comments,r.workset,r.design_option,r.phase_created,r.phase_demolished,r.geometry_source].join(" ").toLowerCase();
+ r._i=byIndex.length;byIndex.push(r);r._search=[r.id,r.category,r.name,r.family,r.type_name,r.mark,r.kind,r.comments,r.workset,r.design_option,r.phase_created,r.phase_demolished,r.geometry_source,...[...(r.builtin_parameters||[]),...(r.type_builtin_parameters||[]),...(r.type_parameters||[]),...(r.instance_parameters||[])].map(p=>[p.id,p.name,p.display??p.value,p.value_mm].join(" "))].join(" ").toLowerCase();
  groups.set(r._group,(groups.get(r._group)||0)+1);
 }
 for(let [id,name] of levels){const a=el("option",name,$("level"));a.value=id}
@@ -1020,6 +1021,15 @@ function select(r){
   properties(style,Object.entries(r._style).filter(([key])=>key!=="id"));
  }
  let acts=el("div","",d);acts.className="actions";
+ if(r.type_id&&rows.get(r.type_id)?.type_builtin_parameters){
+  button("Type #"+r.type_id,acts,()=>select(rows.get(r.type_id)))
+ }
+ if(r.kind==="Record"&&r.type_builtin_parameters){
+  const instances=scene.candidates.filter(x=>x.type_id===r.id&&scene.meshes[x.id]);
+  if(instances.length)button("Show instances ("+instances.length+")",acts,()=>{
+   isolate=new Set(instances.map(x=>x.id));filter();fit();select(r)
+  })
+ }
  if(r._box){button("Focus",acts,()=>fit([r]));button("Isolate",acts,()=>{isolate=r;filter();select(r)})}
  const members=(r.member_ids||[]).filter(i=>scene.meshes[i]);
  if(members.length)button("Show members ("+members.length+")",acts,()=>{
@@ -1056,8 +1066,8 @@ function select(r){
   ...(r.opening_ids||[]).map(i=>["Opening",i])]){
   if(rows.has(id))button(key+" "+id,acts,()=>{let x=rows.get(id);select(x);if(atlas&&isolate&&x._box){isolate=x;filter();select(x)}else if(x._box&&!isolate)fit([x])})
  }
- for(let [key,title] of [["routing_rules","Routing preferences · part IDs"],["steel_parameters","Steel components"],["reference_parameters","C# reference parameters"],["builtin_parameters","Built-in parameters"],["instance_parameters","Instance parameters"],["type_parameters","Type parameters"]]){
-  if(r[key]?.length){let h=section(d,title+" · "+r[key].length);h.open=key==="steel_parameters"||key==="routing_rules"||key==="instance_parameters"||key==="reference_parameters"||r.kind.startsWith("Steel");properties(h,r[key].map(p=>[p.name,p.value_mm!=null?p.value_mm+" mm":p.value]))}
+ for(let [key,title] of [["routing_rules","Routing preferences · part IDs"],["steel_parameters","Steel components"],["reference_parameters","C# reference parameters"],["builtin_parameters","Built-in parameters"],["type_builtin_parameters","Built-in type parameters"],["instance_parameters","Instance parameters"],["type_parameters","Type parameters"]]){
+  if(r[key]?.length){let h=section(d,title+" · "+r[key].length);h.open=key==="steel_parameters"||key==="routing_rules"||key==="instance_parameters"||key==="reference_parameters"||r.kind.startsWith("Steel");properties(h,r[key].map(p=>[p.name,p.display??(p.value_mm!=null?p.value_mm+" mm":p.value)]))}
  }
  properties(d,Object.entries(r).filter(([k,v])=>!k.startsWith("_")&&typeof v!=="object"));
  if(r._box)properties(d,[["Bounds in mm",r._box.map(p=>p.map(x=>+x.toFixed(2)).join(", ")).join(" → ")]])
