@@ -1295,60 +1295,66 @@ function createFamilyPreview(f, scene) {
     }
     return {parts,values,changed,copies,...solveReferences(values)}
   }
-  // Invert only single-input affine paths. Evaluate unit movement through
-  // the existing datum solver so reversed normals, symmetric offsets and
-  // locks on a line endpoint use exactly the same rules as typed edits.
-  function referenceDrivers(){
-    const result=new Map(),ambiguous=new Set();
+  // Retain every independent length which can move a reference. A two-input
+  // formula is only inverted after the user picks which length may change.
+  function referenceOptions(current=base){
+    const choices=new Map(),limits=new Map(),memo=new Map();
     function register(id,end,driver){
       const token=id+":"+end;
-      if(ambiguous.has(token))return;
-      if(result.has(token)){
-        result.delete(token);ambiguous.add(token);return;
-      }
-      result.set(token,{id,end,...driver});
+      if(!choices.has(token))choices.set(token,[]);
+      choices.get(token).push({id,end,...driver});
     }
-    const memo=new Map(),limits=new Map();
-    function source(id,depth=0){
+    const union=sets=>new Set(sets.flatMap(s=>[...s]));
+    function sources(id,depth=0){
       if(memo.has(id))return memo.get(id);
       const p=params.get(id);
       if(!p||depth>32||p.reporting)return null;
-      if(controls.has(id))return p.values.some(v=>v.value_mm!=null)?id:null;
-      if(p.inputs?.length!==1||!p.calculation?.length)return null;
-      // Some cable families limit an editable diameter before deriving
-      // radius and centre height. Only invert the identity interval.
+      if(controls.has(id))return new Set(p.values.some(v=>v.value_mm!=null)?[id]:[]);
+      if(!p.calculation?.length)return p.storage==="Integer"&&!p.formula?new Set():null;
+      const refs=p.calculation.filter(([op])=>op==="ref").map(([,key])=>key);
+      if(!p.inputs?.length||p.inputs.some(k=>!refs.includes(k))||refs.some(k=>!p.inputs.includes(k)))return null;
       const input=p.inputs[0],lo=p.calculation[1]?.[1],hi=p.calculation[5]?.[1];
       if(controls.has(input)&&lo>0&&hi>lo&&p.calculation.length===11&&
         [["ref",input],["number",lo],["<",2],["number",lo],["ref",input],
          ["number",hi],[">",2],["number",hi],["ref",input],["if",3],["if",3]]
           .every(([op,n],i)=>p.calculation[i][0]===op&&p.calculation[i][1]===n)){
-        limits.set(input,[lo,hi]);return source(input,depth+1);
+        limits.set(input,[lo,hi]);return sources(input,depth+1);
       }
-      // Track degree in the one free variable. Exclude products of two
-      // variable terms, division by a variable and all branch operations.
+      // Only a constant factor or divisor is allowed. A switch may choose
+      // between affine branches when its condition is independent of length.
       const stack=[];
+      memo.set(id,null);
       for(const [op,num] of p.calculation){
-        if(op==="number")stack.push(0);
-        else if(op==="ref"&&num===p.inputs[0])stack.push(1);
-        else if((op==="neg"||op==="()")&&stack.length)continue;
-        else if(["+","-","*","/"].includes(op)&&stack.length>=2){
-          const b=stack.pop(),a=stack.pop();
-          if(op==="*"&&a*b||op==="/"&&b)return null;
-          stack.push(Math.max(a,b));
-        }else return null;
+        if(op==="number"){stack.push(new Set());continue}
+        if(op==="ref"){
+          const child=sources(num,depth+1);
+          if(!child)return null;
+          stack.push(child);continue;
+        }
+        if(!Number.isInteger(num)||num<=0||num>stack.length)return null;
+        const args=stack.splice(-num),[a,b]=args;
+        if(!["()","neg","+","-","*","/","if"].includes(op)){
+          if(args.some(s=>s.size)||!["<",">","=","not","and","or"].includes(op))return null;
+        }
+        if(op==="*"&&a.size&&b.size||op==="/"&&b.size||op==="if"&&a.size)return null;
+        stack.push(union(args));
       }
-      if(stack.length!==1||stack[0]!==1)return null;
-      const key=source(p.inputs[0],depth+1);
-      memo.set(id,key);return key;
+      if(stack.length!==1)return null;
+      memo.set(id,stack[0]);return stack[0];
     }
-    const keys=new Set(spans.filter(s=>s.labelled).map(s=>source(s.key)));
-    const anchored=new Set();
-    for(const span of spans)if(span.labelled&&source(span.key)!=null){
-      anchored.add(span.a);anchored.add(span.b);
+    const anchored=new Map();
+    for(const span of spans){
+      if(!span.labelled)continue;
+      for(const key of sources(span.key)||[]){
+        if(!anchored.has(key))anchored.set(key,new Set());
+        anchored.get(key).add(span.a);anchored.get(key).add(span.b);
+      }
     }
-    for(const key of keys){
-      if(key==null||!Number.isFinite(base.get(key)))continue;
-      const values=new Map(base),range=limits.get(key);
+    // Probe the forward datum solver, holding all other inputs at their
+    // current values. This handles paired planes and compound endpoint locks.
+    for(const [key,allowed] of anchored){
+      if(!Number.isFinite(current.get(key)))continue;
+      const values=new Map(current),range=limits.get(key);
       let moved,zero;
       try{
         if(range)calculate(values,{[key]:range[0]});
@@ -1356,7 +1362,6 @@ function createFamilyPreview(f, scene) {
         calculate(values,{[key]:values.get(key)+1});
         moved=solveReferences(values).traces;
       }catch{continue}
-      // A reference with inconsistent competing constraints is read-only.
       if(spans.some(s=>{
         const pt=id=>moved.get(id)?.[0]||origins.get(id);
         const length=Math.abs(dot(minus(pt(s.a),pt(s.b)),s.normal));
@@ -1364,7 +1369,8 @@ function createFamilyPreview(f, scene) {
       }))continue;
       for(const [id,pair] of moved){
         const plane=planes.has(id);
-        if(plane&&!anchored.has(id)||!plane&&(!locks.has(id)||angleLines.has(id)))continue;
+        if(plane&&!allowed.has(id))continue;
+        if(!plane&&(angleLines.has(id)||!locks.get(id)?.some(ref=>allowed.has(ref))))continue;
         for(const end of plane?[-1]:[0,1]){
           const j=Math.max(end,0),motion=minus(pair[j],zero.get(id)[j]);
           if(Math.hypot(...motion)>1e-6)register(id,end,{key,motion,range});
@@ -1375,7 +1381,12 @@ function createFamilyPreview(f, scene) {
       if(!controls.has(key))continue;
       for(const end of [0,1])register(id,end,{key,mid,sign});
     }
-    return result;
+    return choices;
   }
-  return {types,initial,unique,controls,counts,params,normals,solve,referenceDrivers};
+  function referenceDrivers(current){
+    const drivers=new Map();
+    for(const [key,list] of referenceOptions(current))if(list.length===1)drivers.set(key,list[0]);
+    return drivers;
+  }
+  return {types,initial,unique,controls,counts,params,normals,solve,referenceDrivers,referenceOptions};
 }

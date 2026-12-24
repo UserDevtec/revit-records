@@ -74,7 +74,7 @@ PAGES = {
     ),
     "Plate": (
         "Parametric mounting plate",
-        "Change hole spacing, diameter and plate thickness in 3D. Switch between a blank and two drilling patterns in this synthetic family example.",
+        "Drag a bolt centre line or hole edge in 3D. Choose which dimension changes and see how a synthetic mounting plate responds.",
     ),
     "Rail": (
         "Reference lines and dimensions",

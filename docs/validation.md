@@ -133,7 +133,28 @@ The [browser test](../tools/validation/drag_preview.py) used real pointer moveme
 
 All 703 datum checks passed, including 192 changed observations. The checks covered 342 plane traces, 7 line traces and 354 labelled dimensions. The largest bounding coordinate difference was below 0.001 mm and the largest relative surface area difference was 0.859%. Counts include unchanged and hidden parts. These cases test individual edits to the saved types. They do not establish that every type or constraint can be driven by dragging.
 
-Single-input linear formulas, symmetric half offsets and a recognized diameter clamp are supported. Multi-input formulas, arbitrary nonlinear expressions and indeterminate motions remain read-only. A grip is unavailable when its direction projects to a point or its rotation plane is edge-on. The browser needs no Revit installation. Reproducing the comparison requires an independent export with a single input per edit, Playwright and Node. Run `python -m tools.validation.drag_preview viewer/webgl.html reference-folder` on a trusted local report.
+The viewer supports linear formulas, symmetric half offsets and a recognized diameter clamp. A grip is unavailable when its direction projects to a point or its rotation plane is edge-on. The browser needs no Revit installation. Reproducing the comparison requires an independent export, Playwright and Node. Run `python -m tools.validation.drag_preview viewer/webgl.html reference-folder` on a trusted local report.
+
+### Choosing which dimension changes
+
+The [synthetic plate](https://userdevtec.github.io/revit-records/parametric-plate/) demonstrates why position alone is insufficient. The span between the outside edges of two holes equals the centre spacing plus the diameter. Increasing either input by 10 mm moves each outer edge outwards by 5 mm. Only the spacing edit moves the centres. A reference line locked to the centres and top face can also move with the plate thickness.
+
+The viewer walks the decoded formula instructions to find independent length inputs. It probes each eligible input through the forward reference solver, with all other inputs fixed. The resulting displacement includes the sign of the measured offset, half-span factors, and endpoint locks. For multiple choices the **Drag changes** menu identifies the active input. The properties panel lists linked values. Changing types refreshes the available choices. Products of variable lengths, variable divisors, length-dependent branches outside the recognized clamp, and inconsistent spans remain unsupported.
+
+The additional Revit 2026 run used eight private family copies. Chrome dragged a reference for each of 38 single edits. Of these, 33 used a reference with a choice of two to four inputs. Thirteen used fine motion. All 414 object comparisons and 1,887 datum comparisons met the tolerances, including 543 changed observations. The largest bounding difference was under 0.001 mm and the largest relative surface area difference was 0.905%. The public synthetic example is excluded from those counts.
+
+| Private family group | Single edits passed | Object checks |
+|---|---:|---:|
+| Two mounting plates | 11 / 11 | 23 / 23 |
+| Hollow rail with a locked endpoint | 3 / 3 | 6 / 6 |
+| Steel post and bracket offset | 4 / 4 | 240 / 240 |
+| Anchor bolt | 6 / 6 | 24 / 24 |
+| Two steel profiles | 9 / 9 | 9 / 9 |
+| Cable basket | 5 / 5 | 112 / 112 |
+
+A second run applied 26 drags in ten sequences across seven of these families. All ten final states passed, with 160 object checks and 498 datum checks. The browser also verified that later drags preserved earlier inputs. For example, changing a post's tube diameter and then its bracket correction produced the same final offset as the C# regeneration.
+
+Use the optional `--prefer-linked` flag to exercise multi-input references first. When a C# state contains several inputs, the test drags each one in succession and checks that every requested input retains its target value before comparing the final mesh. The counts include unchanged and hidden objects. They do not measure how many arbitrary Revit constraints are supported.
 
 ### Nested steel supports
 

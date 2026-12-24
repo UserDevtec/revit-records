@@ -38,6 +38,50 @@ test("drag projection removes camera tilt and rejects an edge-on rotation",()=>{
   assert.equal(projectDrag({motion:[0,0,1]},([x,y])=>[x,y]),undefined);
 });
 
+test("the same outer hole plane can move through pitch or diameter without guessing",()=>{
+  const pitch=length(1,260,350),diameter=length(2,42,48),outside=length(3,302,398);
+  Object.assign(outside,{inputs:[1,2],calculation:[["ref",1],["ref",2],["+",2]]});
+  const f={parameters:[pitch,diameter,outside],planes:[-151,151].map((x,i)=>({
+    id:10+i,start:[x,0,0],end:[x,1,0],cut_vector:[0,0,1]})),
+    dimensions:[{id:20,kind:"Linear",references:[10,11],label_id:3,value_mm:302}]};
+  const scene={candidates:[],meshes:{}},solver=create(f,scene);
+  assert.equal(solver.referenceDrivers().size,0);
+  const options=solver.referenceOptions();
+  assert.deepEqual(Array.from(options.get("11:-1"),d=>[d.key,d.motion[0]]),[[1,.5],[2,.5]]);
+  const a=solver.solve("A",{1:270}),b=solver.solve("A",{2:52});
+  assert.equal(a.values.get(2),42);
+  assert.equal(b.values.get(1),260);
+  for(const s of [a,b]){
+    assert.equal(s.traces.get(10)[0][0],-156);
+    assert.equal(s.traces.get(11)[0][0],156);
+  }
+  outside.calculation[2]=["*",2];
+  assert.equal(create(f,scene).referenceOptions().size,0);
+});
+
+test("a line endpoint locked to three planes offers three independent directions",()=>{
+  const planes=[],dimensions=[],parameters=[];
+  for(let j=0;j<3;j++){
+    const pair=[10+2*j,11+2*j],offset=20+j*10;
+    for(let i=0;i<2;i++){
+      const start=[0,0,0],cut_vector=[0,0,0];
+      start[j]=i*offset;
+      const end=start.slice();end[(j+1)%3]=10;cut_vector[(j+2)%3]=1;
+      planes.push({id:pair[i],start,end,cut_vector});
+    }
+    parameters.push(length(1+j,offset,offset+5));
+    dimensions.push({id:20+j,kind:"Linear",references:pair,label_id:1+j,value_mm:offset},
+      {id:30+j,kind:"Constraint",references:[pair[1],40],locked:true});
+  }
+  const lines=[{id:40,start:[0,30,40],end:[20,30,40]}];
+  const solver=create({planes,lines,dimensions,parameters},{candidates:[],meshes:{}});
+  assert.deepEqual(Array.from(solver.referenceOptions().get("40:1"),d=>d.key),[1,2,3]);
+  assert.deepEqual(Array.from(solver.referenceOptions().get("40:0"),d=>d.key),[2,3]);
+  const moved=solver.solve("B",{3:55}).traces.get(40);
+  assert.deepEqual([...moved[0]],[0,35,55]);
+  assert.deepEqual([...moved[1]],[25,35,55]);
+});
+
 test("paired offsets share one editable diameter with a bounded working range",()=>{
   const diameter=length(1,100,150),effective=length(2,100,150),half=length(3,50,75);
   Object.assign(effective,{inputs:[1],calculation:[["ref",1],["number",100],["<",2],["number",100],

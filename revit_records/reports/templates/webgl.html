@@ -108,6 +108,8 @@ footer{padding:5px 14px;border-top:1px solid var(--border);gap:16px;font-size:11
 #refTools select{width:100%;margin-top:8px;font-size:12px}
 #refTools small{display:block;margin-top:6px}
 #refUndo{width:100%;margin-top:7px;font-size:12px}
+#refDriverBox{margin-top:8px;padding:8px;background:#edf5ff;border-radius:6px;color:#164b94}
+#refDriverBox select{background-color:white;margin-top:5px}
 #refReadout{position:absolute;left:50%;top:12%;transform:translateX(-50%);border-radius:7px;background:#123667;color:white;font-size:13px;font-weight:600;box-shadow:0 2px 6px #15336424;padding:7px 12px;pointer-events:none;z-index:5;max-width:90%}
 #refReadout.bad{background:#962e17}
 #refLayers{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
@@ -188,6 +190,8 @@ footer{padding:5px 14px;border-top:1px solid var(--border);gap:16px;font-size:11
 <label><input id="refDims" type="checkbox" checked>Dimensions</label>
 </div>
 <select id="refDimension" aria-label="Focus on a family reference"><option value="">Overview</option></select>
+<div id="refDriverBox" hidden><label for="refDriver">Drag changes</label>
+<select id="refDriver"></select></div>
 <small id="refHint">Click a plane edge or dimension to inspect it.</small>
 <button id="refUndo" type="button" hidden>Undo drag</button></div>
 </div>
@@ -1344,7 +1348,7 @@ function drawReferenceOverlay(project,svg,badge){
    });
  }
  const point=(p,color)=>svg("circle",{cx:p[0],cy:p[1],r:3.4,stroke:color,"stroke-width":1.5,fill:"white"});
- const shown=new Set(),dimensions=[],all=f.dimensions||[];
+ const shown=new Set(),dimensions=[],all=f.dimensions||[],labels=[];
  const guides=new Map();
  for(const plane of f.planes){
    const [start,end]=referenceState?.traces.get(plane.id)??[plane.start,plane.end];
@@ -1396,17 +1400,17 @@ function drawReferenceOverlay(project,svg,badge){
    const edge=svg("polygon",{points,stroke:"transparent","stroke-width":7,fill:"none",
      "pointer-events":"stroke",style:"cursor:pointer"},group);
    svg("title",{},edge).textContent=name+" · #"+id;
-   edge.onclick=()=>select(rows.get(id));
+   edge.onclick=()=>referenceEdit?referenceEdit.pick(id):select(rows.get(id));
    const mids=xy.map((p,j)=>p.map((x,k)=>(x+xy[(j+1)%4][k])/2));
    const away=p=>Math.hypot(...sub(p,project(mid)));
    grip(id,-1,mids.sort((p,q)=>away(q)-away(p)),edge);
    if(activeId===id&&!referenceDrag){
      for(const p of xy)point(p,color);
-     const [x,y]=xy.reduce((best,p)=>p[1]<best[1]?p:best);
-     badge(x,y-11,name+" · #"+id,color,rows.get(id));
+     const [x,y]=xy.reduce((best,p)=>p[1]>best[1]?p:best);
+     labels.push([x,y+14,name+" · #"+id,color,rows.get(id)]);
    }
  }
- const seen=new Set(),labels=[];
+ const seen=new Set();
  const lanes=[];
  if(measure)for(const {a,b,d,length} of dimensions){
    const id=d.builtin_label_id??d.label_id;
@@ -1461,7 +1465,7 @@ function drawReferenceOverlay(project,svg,badge){
      const edge=svg("line",{"data-reference-line":ref.id,x1:u[0],y1:u[1],x2:v[0],y2:v[1],
        stroke:"transparent","stroke-width":8,"pointer-events":"stroke",style:"cursor:pointer"});
      svg("title",{},edge).textContent="Reference line · #"+ref.id;
-     edge.onclick=()=>select(rows.get(ref.id));
+     edge.onclick=()=>referenceEdit?referenceEdit.pick(ref.id):select(rows.get(ref.id));
      grip(ref.id,0,[u],null,a);
      grip(ref.id,1,[v],edge,b);
      if(activeId===ref.id)labels.push([v[0],v[1]-16,"Line · "+Number(Math.hypot(...sub(b,a)).toFixed(2))+" mm",color,rows.get(ref.id)]);
@@ -1639,6 +1643,7 @@ function select(r){
       [["Length",Number(Math.hypot(...end.map((x,j)=>x-start[j])).toFixed(3))+" mm"]]);
    properties(h,[["Start",fmt(start)+" mm"],["End",fmt(end)+" mm"]]);
    if(face)el("small","The dashed frame is sized for this view. The trace coordinates define the plane with its cut vector.",h);
+   referenceEdit?.inspect(r.id,d);
  }
  if(r._previewValues){
   const h=section(d,"3D preview");h.open=true;properties(h,r._previewValues);
@@ -1984,7 +1989,7 @@ function installPreview(){
   let state;
   try{state=solveInputs()}
   catch(e){showMessage(e.message+" Previous geometry retained.",true);return}
-  clearUndo();displayState(state.preview,state.edited);
+  clearUndo();displayState(state.preview,state.edited);refreshDrivers();
  }
  function displayState(state,edited,keepCamera=false){
   const [changed,hidden]=updateMeshes(state,keepCamera);
@@ -2021,7 +2026,7 @@ function installPreview(){
    $("flexComputed").hidden=true;originalNote();
   }
  }
- undo.onclick=()=>{if(previous&&!referenceDrag){restoreDrag(previous);clearUndo()}};
+ undo.onclick=()=>{if(previous&&!referenceDrag){restoreDrag(previous);clearUndo();refreshDrivers()}};
  function startReference(e,driver,control){
    if(e.button!==0||!e.isPrimary||referenceDrag||drag||hand)return;
    const {key,id,range,mid}=driver,input=inputs.get(key)?.input;
@@ -2030,6 +2035,9 @@ function installPreview(){
    const original=input.valueAsNumber;
    const clamp=x=>range?Math.min(range[1],Math.max(range[0],x)):x;
    const start=clamp(original);
+   // Latch the gain on pointer-down so releasing Shift mid-drag cannot
+   // suddenly change the model by an order of magnitude.
+   const precision=e.shiftKey&&!mid;
    const session={id,key,original,before:referenceState,edited:displayedEdit,
      pointer:e.pointerId,frame:referenceFrame,x:e.clientX,y:e.clientY};
    referenceDrag=session;
@@ -2038,8 +2046,9 @@ function installPreview(){
    const drawMove=()=>{
      request=0;
      const {dx,dy,fine}=latest;
-     const step=fine ? .1 : 1;
-     let value=Math.round((start+control.change(dx,dy))/step)*step;
+     const step=precision||fine ? .1 : 1;
+     const travel=control.change(dx,dy)*(precision ? .1 : 1);
+     let value=Math.round((start+travel)/step)*step;
      value=Number(value.toFixed(3));
      if(mid)value=Number(((value%360+360)%360).toFixed(3));
      else value=clamp(Math.max(.1,value));
@@ -2052,7 +2061,7 @@ function installPreview(){
        displayState(state.preview,state.edited,true);
        accepted=true;
        readout.classList.remove("bad");
-       readout.textContent=params.get(key).name+" · "+value+(mid?"°":" mm");
+       readout.textContent=params.get(key).name+" · "+value+(mid?"°":" mm")+(precision?" · Fine":"");
      }catch(error){
        syncInput(key,last);
        readout.classList.add("bad");readout.textContent=error.message;
@@ -2077,7 +2086,8 @@ function installPreview(){
      readout.hidden=true;
      if(cancel&&accepted)restoreDrag(session);
      else if(accepted){previous=session;undo.hidden=false}
-     else if(!moved&&!cancel)select(rows.get(id));
+     else if(!moved&&!cancel)pick(id);
+     if(accepted)refreshDrivers();
      paint();
    }
    const abort=()=>finish(true);
@@ -2092,13 +2102,72 @@ function installPreview(){
    };
    overlay.onpointercancel=overlay.onlostpointercapture=event=>{if(event.pointerId===session.pointer)abort()};
  }
- const drivers=engine.referenceDrivers();
- if(drivers.size){
-   referenceEdit={drivers,start:startReference,enabled:key=>inputs.has(key)};
-   $("refHint").textContent="Drag an arrow to resize or rotate. Shift for fine steps. Esc cancels."+
-     (f.planes.length>8?" Choose All references to see every plane.":"");
+ const picker=$("refDimension"),choice=$("refDriver");
+ const drivers=new Map();
+ let choices=new Map(),focus="",linked=new Set();
+ const pick=id=>{
+   if(linked.has(id)&&picker.value!=="ref:"+id){
+     picker.value="ref:"+id;picker.dispatchEvent(new Event("change"));
+     if(compact.matches)panel("browser",true);
+   }else select(rows.get(id));
+ };
+ function chooseDriver(){
+   const token=picker.value;
+   const focused=token.startsWith("ref:")?Number(token.slice(4)):null;
+   const keep=token===focus?choice.value:"";
+   focus=token;
+   const candidates=new Set();
+   for(const list of choices.values())if(list[0].id===focused&&list.length>1){
+     for(const driver of list)if(inputs.has(driver.key))candidates.add(driver.key);
+   }
+   $("refDriverBox").hidden=!candidates.size;
+   choice.replaceChildren(new Option("Choose a parameter",""));
+   for(const key of candidates)choice.add(new Option(params.get(key).name,String(key)));
+   if(candidates.has(+keep))choice.value=keep;
+   drivers.clear();
+   for(const [name,list] of choices){
+     const active=list.length===1?list[0]:list.find(d=>d.id===focused&&choice.value===String(d.key));
+     if(active)drivers.set(name,active);
+   }
+   if(candidates.size){
+     $("refHint").textContent=choice.value?"Drag an arrow. Other inputs stay fixed. Hold Shift before dragging for fine steps.":"Choose which parameter to change, then drag an arrow.";
+   }else if(choices.size){
+     $("refHint").textContent="Drag an arrow to edit. Shift for fine steps. Esc cancels."+
+       (linked.size?" Select a ◆ reference to choose the input.":f.planes.length>8?" Choose All references to see every plane.":"");
+   }
    paint();
  }
+ function refreshDrivers(){
+   choices=engine.referenceOptions(referenceState?.values);
+   linked=new Set([...choices.values()].filter(list=>list.length>1).map(list=>list[0].id));
+   for(const option of picker.options){
+     if(!option.value.startsWith("ref:"))continue;
+     const id=Number(option.value.slice(4));
+     option.textContent=(linked.has(id)?"◆ ":"")+option.textContent.replace(/^◆ /,"");
+   }
+   chooseDriver();
+ }
+ function inspect(id,container){
+   const keys=new Set([...choices.values()].flat().filter(d=>d.id===id).map(d=>d.key));
+   if(!keys.size)return;
+   const sectionNode=section(container,"Linked inputs");sectionNode.open=true;
+   const values=[...keys].map(key=>{
+    const p=params.get(key),v=p.values.find(v=>v.type===type.value);
+    const degrees=v?.degrees!=null;
+    const value=referenceState?.values.get(key)??v?.value_mm??v?.value;
+    const amount=degrees?value*180/Math.PI:value;
+    return [p.name,Number.isFinite(amount)?Number(amount.toFixed(3))+(degrees?"°":" mm"):"—"];
+   });
+   properties(sectionNode,values);
+   for(const d of f.dimensions||[]){
+    if(d.kind!=="Linear"||!d.references?.includes(id))continue;
+    const p=params.get(d.builtin_label_id??d.label_id);
+    if(p?.formula)el("small",p.name+" = "+p.formula,sectionNode);
+   }
+ }
+ referenceEdit={drivers,get choices(){return choices},start:startReference,enabled:key=>inputs.has(key),pick,inspect};
+ choice.onchange=chooseDriver;
+ picker.addEventListener("change",chooseDriver);
  type.onchange=()=>{buildInputs();applyPreview()};
  $("flexApply").onclick=()=>{for(const {input} of inputs.values())if(!input.reportValidity())return;applyPreview()};
  fields.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();$("flexApply").click()}};
@@ -2107,12 +2176,19 @@ function installPreview(){
  tag.onclick=()=>{panel("browser",true);panelNode.open=true;panelNode.scrollIntoView({block:"nearest"})};
  $("flexRestore").onclick=()=>{
   type.value=engine.initial;buildInputs();displayed=null;
-  tag.hidden=true;$("flexComputed").hidden=true;updateMeshes(null);originalNote();
+  tag.hidden=true;$("flexComputed").hidden=true;updateMeshes(null);originalNote();refreshDrivers();
  };
  function originalNote(){
   showMessage(engine.unique?"Showing the original geometry.":"Showing the original geometry. Several types fit the saved dimensions.")
  }
- buildInputs();originalNote();
+ buildInputs();originalNote();refreshDrivers();
+ if(info.focusReference&&linked.has(info.focusReference)){
+   picker.value="ref:"+info.focusReference;
+   chooseDriver();
+   if(info.dragParameter!=null){
+     choice.value=String(info.dragParameter);chooseDriver();
+   }
+ }
 }
 try{installPreview()}catch(error){console.warn("Family preview unavailable",error)}
 function openElementLink(){

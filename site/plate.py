@@ -35,7 +35,9 @@ def build_plate(template):
             a, b = [-300, -300, 0], [300, 300, 0]
             a[axis] = b[axis] = sign * d
             key = 50 + len(planes)
-            planes.append(dict(id=key, name=p["name"], start=a, end=b))
+            side = (("left", "right"), ("front", "back"))[axis][int(sign > 0)]
+            planes.append(dict(id=key, name=p["name"] + " · " + side,
+                               start=a, end=b, cut_vector=[0, 0, 1]))
         dimension(p, [key - 1, key], "Linear")
 
     span(0, parameter(1, "Width", [360, 460, 300]))
@@ -48,6 +50,22 @@ def build_plate(template):
     centre = parameter(7, "Centre hole", [0, 1, 0], True)
     diameter = parameter(8, "Hole diameter", [42, 48, 36])
     bore = parameter(9, "Centre diameter", [94, 110, 82])
+
+    # The span across the outside rims can be changed through the bolt
+    # pitch or the drill diameter. Use the same records as a decoded RFA.
+    outside = parameter(10, "Outside span", [302, 398, 236])
+    outside.update(formula="Horizontal spacing + Hole diameter", inputs=[3, 8],
+                   calculation=[["ref", 3], ["ref", 8], ["+", 2]])
+    span(0, outside)
+    for key, z, name in [(60, 0, "Mounting face"), (61, 24, "Top face")]:
+        planes.append(dict(id=key, name=name, start=[-240, 0, z], end=[240, 0, z],
+                           cut_vector=[0, 1, 0]))
+    dimension(thickness, [60, 61], "Linear")
+    # Both line ends lie on the plate top and the back row of centres.
+    line = dict(id=70, name="Bolt centre line", start=[-130, 65, 24], end=[130, 65, 24])
+    for plane in (54, 55, 57, 61):
+        dimensions.append(dict(id=100 + len(dimensions), label_id=-1, kind="Constraint",
+                               references=[plane, line["id"]], locked=True))
 
     outer = [[-180, -110], [180, -110], [180, 110], [-180, 110]]
     sections = {11: dict(curves=[], loops=[[dict(at=p) for p in outer]])}
@@ -65,7 +83,7 @@ def build_plate(template):
             mesh.append([[round(x + r * math.cos(j * math.pi / 12), 6),
                           round(y + r * math.sin(j * math.pi / 12), 6)] for j in range(24)])
 
-    family = dict(planes=planes, lines=[], dimensions=dimensions, parameters=params,
+    family = dict(planes=planes, lines=[line], dimensions=dimensions, parameters=params,
                   sections=sections, combinations={10: dict(solid=11, cutters=list(range(12, 17)))})
     extrude = run_path("revit_records/geometry/mesh.py")["extrude"]
     points, faces = [], []
@@ -76,5 +94,6 @@ def build_plate(template):
                category_id=-2000151, parameter_keys=[], display_color="#5489ae")
     scene = dict(counts=dict(drawn_objects=1), candidates=[row], meshes={10: [points, faces]})
     info = dict(name="Mounting plate · synthetic example", categories={"-2000151": "Generic Models"},
-                inventory=[[10, -2000151, "bc07", "Mounting plate"]], family=family)
+                inventory=[[10, -2000151, "bc07", "Mounting plate"]], family=family, showReferences=True,
+                focusReference=70, dragParameter=3)
     return template.replace("__SCENE__", json.dumps(scene), 1).replace("__INFO__", json.dumps(info), 1)

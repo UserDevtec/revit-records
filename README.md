@@ -18,7 +18,9 @@
 
 [Open the family preview](https://userdevtec.github.io/revit-records/reference-planes/). Under **3D preview**, select **Standard** to see the extrusion shrink. Enter **835** for **LabDepth** and select **Update 3D**. Open **Calculated values** to see **LabDouble** change to **1,670 mm**. **Restore** brings back the original shape.
 
-Try the [mounting plate](https://userdevtec.github.io/revit-records/parametric-plate/). Choose **Wide · five holes**, change **Hole diameter** to **50 mm** and click **Update 3D**. Select the plate to see the diameter and position of each opening. Choose **Solid blank** to remove the holes. This example uses a synthetic family so you can try the controls without uploading a file.
+Open the [mounting plate](https://userdevtec.github.io/revit-records/parametric-plate/). Drag either end of the **Bolt centre line** to move the holes apart. Under **Drag changes**, choose **Thickness** and pull the same line upwards. Its ends stay attached to the top face. The example uses a synthetic family so you can try the controls without uploading a file.
+
+Choose **Outside span · right** in the reference menu. Select **Hole diameter** to resize the corner holes with their centres fixed, or **Horizontal spacing** to move their centres while keeping the diameter. Select the plate to inspect the resulting openings. Choose **Solid blank** to remove the holes.
 
 ### Follow a dimension through a family
 
@@ -26,7 +28,7 @@ Open the [line-based rail](https://userdevtec.github.io/revit-records/reference-
 
 Turn on **Family references** and drag the blue arrow on the rail’s right plane or the end of the orange line. Watch the length, end plane and rail change together. Try a side plane to change both halves of the width. Hold **Shift** for finer steps, press **Esc** during a drag to cancel, or choose **Undo drag** afterwards. Choose **Restore** to return to the saved shape.
 
-Use the reference menu to pick one plane or line if several overlap. Click its edge to inspect it. The dashed frame fits the model. The **Reference traces** scope shows the saved trace extents. Arrows appear where the viewer can trace movement to one editable input. Switch to **Plan** for a horizontal rotation or **Front** for a height.
+Use the reference menu to pick one plane or line if several overlap. References marked **◆** offer a choice of inputs. Click the edge to inspect linked values. The dashed frame fits the model. The **Reference traces** scope shows the saved trace extents. Hold **Shift** before starting a linear drag for ten times finer movement. Switch to **Plan** for a horizontal rotation or **Front** for a height.
 
 Try the [adjustable support](https://userdevtec.github.io/revit-records/adjustable-support/). Switch from **Short** to **Tall**, then enter **3400 mm** for **Height** and select **Update 3D**. The post stretches, the top plate follows and the rail gains another pair of parts. This example uses a synthetic model. [See how the reader performed on real assemblies](docs/validation.md#nested-steel-supports).
 
