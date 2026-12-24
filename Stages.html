@@ -316,7 +316,7 @@ function setupAtlas(){
 }
 const byIndex=[null],groups=new Map(),levels=new Map();
 for(let r of rows.values()){
- r.category=r.category||info.categories[r.category_id]||(r.category_id?"Category "+r.category_id:r.kind==="Record"?"Unclassified":r.kind);
+ r.category=r.category||info.categories[r.category_id]||r.family_category||(r.category_id?"Category "+r.category_id:r.kind==="Record"?"Unclassified":r.kind);
  if(r.kind==="Level"&&!r.nested_datum)levels.set(r.id,r.name||String(r.id));
  let mesh=scene.meshes[r.id];
  r._group=r.annotation_local?"annotations":r.construction_operand?"operands":traces.has(r.id)?"references":mesh?(/Analytical/.test(r.category)?"analysis":["Rooms","Spaces"].includes(r.category)?"volumes":"physical"):r.bounds_3d_mm?"bounds":"records";
