@@ -23,6 +23,20 @@ class FamilyShapeTests(unittest.TestCase):
         )
         self.assertEqual(after_constraints(row[:-1], 0, {}), 0)
 
+    def test_builtin_root_with_constraints_before_a_product(self):
+        params = {-1001306: {"values": [0]}}
+        root = bytes.fromhex("ffffffff7708") + bytes(16) + struct.pack("<q", -1001306)
+        square_root = struct.pack("<II", 9, 1) + bytes.fromhex("ffffffff7002")
+        row = struct.pack("<I", 2) + struct.pack("<dqiB", 1.0, 100, -1, 0) * 2 + bytes(8)
+        product = struct.pack("<I", 3) + bytes.fromhex("ffffffff610c") * 2
+        data = root + square_root * 2 + row + product * 2 + struct.pack("<4q", 21, 22, 21, 22)
+        definitions = {21: {"name": "A"}, 22: {"name": "B"}}
+        formulas(data[:-1], params, definitions)
+        self.assertNotIn("calculation", params[-1001306])
+        formulas(data, params, definitions)
+        self.assertEqual(params[-1001306]["calculation"],
+                         [["ref", 21], ["ref", 22], ["*", 2], ["sqrt", 1]])
+
     def test_negated_reference(self):
         params = {5678: {"values": [0]}}
         root = bytes.fromhex("ffffffff1a11") + bytes(16) + struct.pack("<q", 5678)

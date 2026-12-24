@@ -1461,6 +1461,15 @@ function drawReferenceOverlay(project,svg,badge){
    const [a,b]=referenceState?.traces.get(ref.id)??[ref.start,ref.end],u=project(a),v=project(b);
    const color=activeId===ref.id?blue:ink;
    if($("refLines").checked){
+     if(ref.pitch_circle&&activeId===ref.id){
+       const mid=a.map((x,j)=>(x+b[j])/2),r=Math.hypot(...sub(b,a))/2;
+       const points=Array.from({length:96},(_,i)=>{
+         const t=i*Math.PI/48;
+         return project([mid[0]+r*Math.cos(t),mid[1]+r*Math.sin(t),mid[2]]).join(",");
+       }).join(" ");
+       svg("polygon",{points,fill:"none",stroke:"white","stroke-width":2.5,"stroke-opacity":.8,"pointer-events":"none"});
+       svg("polygon",{points,fill:"none",stroke:color,"stroke-width":1.4,"stroke-dasharray":"7 4 2 4","pointer-events":"none"});
+     }
      line(u,v,color,2.2);point(u,color);point(v,color);
      const edge=svg("line",{"data-reference-line":ref.id,x1:u[0],y1:u[1],x2:v[0],y2:v[1],
        stroke:"transparent","stroke-width":8,"pointer-events":"stroke",style:"cursor:pointer"});
@@ -1468,7 +1477,7 @@ function drawReferenceOverlay(project,svg,badge){
      edge.onclick=()=>referenceEdit?referenceEdit.pick(ref.id):select(rows.get(ref.id));
      grip(ref.id,0,[u],null,a);
      grip(ref.id,1,[v],edge,b);
-     if(activeId===ref.id)labels.push([v[0],v[1]-16,"Line · "+Number(Math.hypot(...sub(b,a)).toFixed(2))+" mm",color,rows.get(ref.id)]);
+     if(activeId===ref.id)labels.push([v[0],v[1]-16,(ref.pitch_circle?"Pitch Ø ":"Line · ")+Number(Math.hypot(...sub(b,a)).toFixed(2))+" mm",color,rows.get(ref.id)]);
    }
    if(!measure)continue;
    if(d&&Number.isFinite(referenceState?.values.get(d.label_id)??d.value)){
@@ -2029,7 +2038,7 @@ function installPreview(){
  undo.onclick=()=>{if(previous&&!referenceDrag){restoreDrag(previous);clearUndo();refreshDrivers()}};
  function startReference(e,driver,control){
    if(e.button!==0||!e.isPrimary||referenceDrag||drag||hand)return;
-   const {key,id,range,mid}=driver,input=inputs.get(key)?.input;
+   const {key,id,range,mid,invert,angular}=driver,input=inputs.get(key)?.input;
    if(!input||!Number.isFinite(input.valueAsNumber))return;
    e.preventDefault();e.stopPropagation();
    const original=input.valueAsNumber;
@@ -2048,20 +2057,20 @@ function installPreview(){
      const {dx,dy,fine}=latest;
      const step=precision||fine ? .1 : 1;
      const travel=control.change(dx,dy)*(precision ? .1 : 1);
-     let value=Math.round((start+travel)/step)*step;
-     value=Number(value.toFixed(3));
-     if(mid)value=Number(((value%360+360)%360).toFixed(3));
-     else value=clamp(Math.max(.1,value));
-     if(!Number.isFinite(value))return;
      const last=input.valueAsNumber;
      readout.hidden=false;
      try{
+       const requested=invert?invert(travel):start+travel;
+       let value=Number((Math.round(requested/step)*step).toFixed(3));
+       if(mid)value=Number(((value%360+360)%360).toFixed(3));
+       else if(!angular)value=clamp(Math.max(.1,value));
+       if(!Number.isFinite(value))throw Error("Invalid input.");
        syncInput(key,value);
        const state=solveInputs();
        displayState(state.preview,state.edited,true);
        accepted=true;
        readout.classList.remove("bad");
-       readout.textContent=params.get(key).name+" · "+value+(mid?"°":" mm")+(precision?" · Fine":"");
+       readout.textContent=params.get(key).name+" · "+value+(mid||angular?"°":" mm")+(precision?" · Fine":"");
      }catch(error){
        syncInput(key,last);
        readout.classList.add("bad");readout.textContent=error.message;
@@ -2130,7 +2139,10 @@ function installPreview(){
      if(active)drivers.set(name,active);
    }
    if(candidates.size){
-     $("refHint").textContent=choice.value?"Drag an arrow. Other inputs stay fixed. Hold Shift before dragging for fine steps.":"Choose which parameter to change, then drag an arrow.";
+     const nonlinear=[...drivers.values()].some(d=>d.id===focused&&d.invert);
+     $("refHint").textContent=!choice.value?"Choose which parameter to change, then drag an arrow.":
+       nonlinear?"Drag to solve the formula. Other inputs stay fixed. Hold Shift for fine steps.":
+       "Drag an arrow. Other inputs stay fixed. Hold Shift before dragging for fine steps.";
    }else if(choices.size){
      $("refHint").textContent="Drag an arrow to edit. Shift for fine steps. Esc cancels."+
        (linked.size?" Select a ◆ reference to choose the input.":f.planes.length>8?" Choose All references to see every plane.":"");

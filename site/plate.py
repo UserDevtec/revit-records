@@ -67,6 +67,21 @@ def build_plate(template):
         dimensions.append(dict(id=100 + len(dimensions), label_id=-1, kind="Constraint",
                                references=[plane, line["id"]], locked=True))
 
+    # The pitch circle passes through all four corner centres. A horizontal
+    # diameter has a nonlinear relation to both rectangular pitches.
+    circle = parameter(17, "Bolt circle diameter", [
+        math.hypot(x, y) for x, y in [(260, 130), (350, 160), (200, 120)]
+    ])
+    circle.update(formula="sqrt(Horizontal spacing ^ 2 + Vertical spacing ^ 2)", inputs=[3, 4],
+                  calculation=[["ref", 3], ["number", 2], ["^", 2], ["ref", 4],
+                               ["number", 2], ["^", 2], ["+", 2], ["sqrt", 1]])
+    span(0, circle)
+    radius = circle["values"][0]["value_mm"] / 2
+    gauge = dict(id=71, name="Bolt circle gauge", pitch_circle=True, start=[-radius, 0, 24], end=[radius, 0, 24])
+    for plane in (62, 63, 61):
+        dimensions.append(dict(id=100 + len(dimensions), label_id=-1, kind="Constraint",
+                               references=[plane, gauge["id"]], locked=True))
+
     outer = [[-180, -110], [180, -110], [180, 110], [-180, 110]]
     sections = {11: dict(curves=[], loops=[[dict(at=p) for p in outer]])}
     mesh = [outer]
@@ -83,7 +98,7 @@ def build_plate(template):
             mesh.append([[round(x + r * math.cos(j * math.pi / 12), 6),
                           round(y + r * math.sin(j * math.pi / 12), 6)] for j in range(24)])
 
-    family = dict(planes=planes, lines=[line], dimensions=dimensions, parameters=params,
+    family = dict(planes=planes, lines=[line, gauge], dimensions=dimensions, parameters=params,
                   sections=sections, combinations={10: dict(solid=11, cutters=list(range(12, 17)))})
     extrude = run_path("revit_records/geometry/mesh.py")["extrude"]
     points, faces = [], []
@@ -95,5 +110,5 @@ def build_plate(template):
     scene = dict(counts=dict(drawn_objects=1), candidates=[row], meshes={10: [points, faces]})
     info = dict(name="Mounting plate · synthetic example", categories={"-2000151": "Generic Models"},
                 inventory=[[10, -2000151, "bc07", "Mounting plate"]], family=family, showReferences=True,
-                focusReference=70, dragParameter=3)
+                focusReference=71, dragParameter=3)
     return template.replace("__SCENE__", json.dumps(scene), 1).replace("__INFO__", json.dumps(info), 1)

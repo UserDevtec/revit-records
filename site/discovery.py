@@ -74,7 +74,7 @@ PAGES = {
     ),
     "Plate": (
         "Parametric mounting plate",
-        "Drag a bolt centre line or hole edge in 3D. Choose which dimension changes and see how a synthetic mounting plate responds.",
+        "Drag the bolt circle gauge in 3D. Change the hole spacing on a synthetic plate and see the linked dimensions update.",
     ),
     "Rail": (
         "Reference lines and dimensions",

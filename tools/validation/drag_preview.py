@@ -23,7 +23,8 @@ GESTURE = """([id,end,target])=>{
  const field=document.querySelector('[data-parameter="'+driver.key+'"]');
  const change=target-field.valueAsNumber;
  let delta;
- if(driver.motion)delta=driver.motion.map(x=>x*change);
+ if(driver.offset)delta=driver.offset(target);
+ else if(driver.motion)delta=driver.motion.map(x=>x*change);
  else{
    const line=info.family.lines.find(l=>l.id===id);
    const p=(end?line.end:line.start).map((x,i)=>x-driver.mid[i]);
@@ -50,7 +51,14 @@ def frame(page):
 
 def drag(page, key, target, index, prefer_linked=False):
     choices = page.evaluate("""key=>[...referenceEdit.choices.values()]
-        .filter(list=>list.some(d=>d.key===key)).map(list=>[list[0].id,list[0].end,list.length])""", key)
+        .filter(list=>list.some(d=>d.key===key)).map(list=>{
+          const d=list.find(d=>d.key===key);
+          return [d.id,d.end,list.length,d.angular?Math.hypot(...d.motion):0];
+        })""", key)
+    # A small flange angle can move a trace by less than a screen pixel.
+    # Choose the most sensitive of its equivalent reference planes.
+    sensitivity = max((c[3] for c in choices), default=0)
+    choices = [c[:3] for c in choices if c[3] >= sensitivity * .9]
     if prefer_linked:
         choices = ([c for c in choices if c[2] > 1] or
                    [c for c in choices if c[1] >= 0] or choices)
@@ -70,7 +78,7 @@ def drag(page, key, target, index, prefer_linked=False):
         raise AssertionError(f"Grip {ident} missing")
     x, y = box["x"]+box["width"]/2, box["y"]+box["height"]/2
     dx, dy = page.evaluate(GESTURE, [ident, end, target])
-    fine = end < 0 and math.hypot(dx, dy) < 4
+    fine = (end < 0 or page.evaluate("k=>!!referenceEdit.drivers.get(k)?.motion", f"{ident}:{end}")) and math.hypot(dx, dy) < 4
     if fine:
         page.keyboard.down("Shift")
         dx *= 10

@@ -139,7 +139,7 @@ The viewer supports linear formulas, symmetric half offsets and a recognized dia
 
 The [synthetic plate](https://userdevtec.github.io/revit-records/parametric-plate/) demonstrates why position alone is insufficient. The span between the outside edges of two holes equals the centre spacing plus the diameter. Increasing either input by 10 mm moves each outer edge outwards by 5 mm. Only the spacing edit moves the centres. A reference line locked to the centres and top face can also move with the plate thickness.
 
-The viewer walks the decoded formula instructions to find independent length inputs. It probes each eligible input through the forward reference solver, with all other inputs fixed. The resulting displacement includes the sign of the measured offset, half-span factors, and endpoint locks. For multiple choices the **Drag changes** menu identifies the active input. The properties panel lists linked values. Changing types refreshes the available choices. Products of variable lengths, variable divisors, length-dependent branches outside the recognized clamp, and inconsistent spans remain unsupported.
+The viewer walks the decoded formula instructions to find independent length and angle inputs. It probes each eligible input through the forward reference solver, with all other inputs fixed. The resulting displacement includes the sign of the measured offset, half-span factors, and endpoint locks. For multiple choices the **Drag changes** menu identifies the active input. The properties panel lists linked values. Changing types refreshes the available choices. Inputs that switch a conditional branch outside the recognized clamp and inconsistent spans remain unsupported for dragging.
 
 The additional Revit 2026 run used eight private family copies. Chrome dragged a reference for each of 38 single edits. Of these, 33 used a reference with a choice of two to four inputs. Thirteen used fine motion. All 414 object comparisons and 1,887 datum comparisons met the tolerances, including 543 changed observations. The largest bounding difference was under 0.001 mm and the largest relative surface area difference was 0.905%. The public synthetic example is excluded from those counts.
 
@@ -155,6 +155,30 @@ The additional Revit 2026 run used eight private family copies. Chrome dragged a
 A second run applied 26 drags in ten sequences across seven of these families. All ten final states passed, with 160 object checks and 498 datum checks. The browser also verified that later drags preserved earlier inputs. For example, changing a post's tube diameter and then its bracket correction produced the same final offset as the C# regeneration.
 
 Use the optional `--prefer-linked` flag to exercise multi-input references first. When a C# state contains several inputs, the test drags each one in succession and checks that every requested input retains its target value before comparing the final mesh. The counts include unchanged and hidden objects. They do not measure how many arbitrary Revit constraints are supported.
+
+### Nonlinear dimensions and endpoint locks
+
+The [plate example](https://userdevtec.github.io/revit-records/parametric-plate/) starts with a 260 × 130 mm bolt pattern. Its pitch circle has diameter `sqrt(260² + 130²)` or about 290.69 mm. Drag the gauge with one spacing fixed. The other spacing must satisfy the diagonal relation. **Shift** allows finer movement. This synthetic example is separate from the C# comparison.
+
+The reader includes built-in Length in the formula queue and recognizes constraint rows before a binary child of a square root. The viewer evaluates powers alongside products, quotients, square roots and trigonometric operations. For nonlinear inputs it estimates the local direction of travel, then brackets and bisects the projected displacement with the other inputs held fixed. The mesh is rebuilt after the search. An endpoint constrained to several planes uses independent normal directions so that an oblique lock preserves earlier locks. Synthetic tests cover reversed lock order and conflicting planes.
+
+The inverse is local. It can stop at a turning point, near a singularity, on an invalid square root, or when it cannot bracket a solution. It does not search for every possible root. The viewer retains the previous successful shape on failure. Angle inputs use degrees in the interface and radians inside formulas.
+
+Six private library families were tested on disposable copies in Revit 2026. The channel and plates retained their existing formulas. Three copies received a controlled test formula `sqrt(TestDiagonal ^ 2 - TestRise ^ 2)` for the rail's built-in length, a tube diameter and a nested assembly height. The two inputs were initialized to 1.25 and 0.75 times the original dimension for each type. The files were saved separately, decoded again, and checked against independent C# regeneration. The comparison covers 34 browser drags ending in 27 states and 20 further plate states in the same JavaScript solver, including 14 saved types. It includes a six-hole round plate whose hidden rectangular alternative has two open-sided cutouts.
+
+| Family | States passed | Object checks | Datum checks | Numeric formula values |
+|---|---:|---:|---:|---:|
+| Tapered channel | 5 / 5 | 5 | 220 | 90 |
+| Hollow rail | 5 / 5 | 10 | 45 | 10 |
+| Tubular support | 6 / 6 | 360 | 108 | 84 |
+| Nested support with equipment | 5 / 5 | 238 | 30 | 10 |
+| Rounded base plate | 6 / 6 | 6 | 696 | 246 |
+| Multi-type mounting plate | 20 / 20 | 60 | 1,880 | 620 |
+| **Total** | **47 / 47** | **679** | **2,979** | **1,060** |
+
+The 907 plane traces, five line traces and 2,067 dimensions include 1,615 changed observations. All met their tolerances. The largest object bounds difference was 0.00165 mm or less. The largest relative surface area difference was below 0.86%. Counts include unchanged and hidden parts. These measurements do not establish identical mesh topology or general constraint coverage.
+
+Set both `"datums": true` and `"parameters": true` in a variation case to include `WriteFamily` numeric readouts. The validator checks each numeric formula result for the active type, including values without dimension labels. The tolerance is 0.01 mm for lengths and 0.00001 in internal units otherwise. The browser test uses forward displacement to target a gesture, then independently checks the recovered input, rendered geometry and readouts against the C# snapshots.
 
 ### Nested steel supports
 

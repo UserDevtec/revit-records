@@ -82,7 +82,7 @@ def records(folder):
             yield int(r["id"]), cache[f][j : j + int(r["size"])]
 
 
-def after_constraints(data, pos, defs):
+def after_constraints(data, pos, defs, child=None):
     original = pos
     for _ in range(256):
         if pos == len(data):
@@ -90,6 +90,10 @@ def after_constraints(data, pos, defs):
         if pos + 8 > len(data):
             break
         if struct.unpack_from("<q", data, pos)[0] in defs:
+            return pos
+        # A square root or grouped expression can start its child queue
+        # with a binary operator instead of a parameter reference.
+        if child == b"\x70\x02" and data[pos + 4 : pos + 8] == b"\xff" * 4:
             return pos
         count = struct.unpack_from("<I", data, pos)[0]
         if not 2 <= count <= 64 or pos + 12 + 21 * count > len(data):
@@ -141,11 +145,11 @@ def formulas(data, params, defs):
         operations = {}
         queue = [[tag] for _ in range(copies) for _, _, tag in roots]
         for node_index, node in enumerate(queue):
-            if node_index == copies * len(roots) and node[0].hex() == "610c":
+            if node_index == copies * len(roots) and node[0].hex() in ("610c", "7002"):
                 # Some families serialize constraint rows between root
                 # descriptors and child references. A row is a count,
                 # 21-byte terms (coefficient, ID, flags), and a double.
-                pos = after_constraints(data, pos, defs)
+                pos = after_constraints(data, pos, defs, node[0])
             if len(queue) > 32768 or pos + 8 > len(data):
                 return
             tag = node[0].hex()
@@ -792,11 +796,15 @@ def decode(folder):
     if -1001306 in params:
         result["builtin_controls"] = [params.pop(-1001306)]
     resolve_values(folder, params)
-    formulas(data, params, defs)
-    for p in params.values():
+    # Built-in Length can itself have a formula. Its root participates in
+    # the same breadth-first queue as the user-defined parameters.
+    formula_params = params.copy()
+    formula_params.update((p["id"], p) for p in result.get("builtin_controls", []))
+    formulas(data, formula_params, slots)
+    for p in formula_params.values():
         for key in p.get("inputs", []):
-            if key in params:
-                params[key].setdefault("used_by", []).append(p["id"])
+            if key in formula_params:
+                formula_params[key].setdefault("used_by", []).append(p["id"])
     for dim in result["dimensions"]:
         for part in dim.get("segments", [dim]):
             key = part.get("label_id")

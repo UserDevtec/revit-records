@@ -86,9 +86,22 @@ const stats={types:0,edits:0,states_matched:0,objects:0,matched:0,missing:0,extr
              visibility:0,visibility_matched:0,max_bounds_mm:0,max_area_error:0};
 const issues=[];
 const datumStats={states:0,planes:0,lines:0,dimensions:0,moved:0,matched:0,moved_matched:0,failures:[]};
+const formulaStats={checked:0,matched:0,failures:[]};
 function checkDatums(state,preview){
   datumStats.states++;
   const native=JSON.parse(fs.readFileSync(path.join(folder,state.datums),"utf8").replace(/^\uFEFF/,""));
+  // Compare regenerated readouts as well as labelled dimensions. Revit
+  // exports raw doubles in feet and radians, whereas the viewer uses mm.
+  for(const param of native.parameters||[]){
+    if(!param.formula)continue;
+    const value=param.values.find(v=>v.type===state.type)?.value;
+    if(!Number.isFinite(value))continue;
+    const mm=param.data_type?.startsWith("autodesk.spec.aec:length-");
+    const actual=preview.values?.get(param.id),expected=mm?value*304.8:value;
+    formulaStats.checked++;
+    if(Math.abs(actual-expected)<(mm ? .01:.00001))formulaStats.matched++;
+    else formulaStats.failures.push({state:state.path,id:param.id,expected,actual});
+  }
   for(const kind of ["planes","lines","dimensions"]){
     const stored=new Map(family[kind].map(r=>[r.id,r]));
     for(const target of native[kind]){
@@ -145,8 +158,9 @@ for(const [index,state] of states.entries()){
   catch(e){issues.push({state:state.path,error:e.message});continue}
   const ids=new Set();
   if(state.datums){
-    const n=datumStats.failures.length;
+    const n=datumStats.failures.length,beforeFormulas=formulaStats.failures.length;
     checkDatums(state,preview);
+    if(beforeFormulas!==formulaStats.failures.length)issues.push({state:state.path,error:"Formula mismatch"});
     if(n!==datumStats.failures.length)issues.push({state:state.path,error:"Reference mismatch"});
   }
   const unused=new Set(preview.copies);
@@ -211,5 +225,5 @@ for(const [index,state] of states.entries()){
   if(!ids.size)issues.push({state:state.path,error:"No measurable objects"});
   if(issues.length===before)stats.states_matched++;
 }
-console.log(JSON.stringify({stats,issues,datumStats,controls:engine?[...engine.controls]:[],mode:engine?"interactive":"static"},null,2));
+console.log(JSON.stringify({stats,issues,datumStats,formulaStats,controls:engine?[...engine.controls]:[],mode:engine?"interactive":"static"},null,2));
 if(issues.length||datumStats.failures.length)process.exitCode=1;

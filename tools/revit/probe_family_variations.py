@@ -53,7 +53,11 @@ def probe(doc, folder, case):
             data = dict(path=target, type=kind.Name, edits_mm=edits, saved=saved.Name)
             if case.get("datums"):
                 data["datums"] = str(j) + ".datums.json"
-                Extractor.WriteDatums(doc, os.path.join(folder, data["datums"]), None)
+                datum_path = os.path.join(folder, data["datums"])
+                if case.get("parameters"):
+                    Extractor.WriteFamily(doc, datum_path)
+                else:
+                    Extractor.WriteDatums(doc, datum_path, None)
         except Exception:
             data = dict(error=traceback.format_exc(), type=kind.Name, edits_mm=edits)
         finally:

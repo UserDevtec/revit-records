@@ -103,6 +103,59 @@ test("paired offsets share one editable diameter with a bounded working range",(
   half.inputs.push(1);
   assert.equal(create(f,{candidates:[],meshes:{}}).referenceDrivers().size,0);
 });
+test("a diagonal projects to a locked rail endpoint and either input can be recovered",()=>{
+  const lengthParam=length(-1001306,400,300);
+  Object.assign(lengthParam,{inputs:[1,2],formula:"sqrt(D^2-H^2)",calculation:[
+    ["ref",1],["number",2],["^",2],["ref",2],["number",2],["^",2],["-",2],["sqrt",1]]});
+  const f={parameters:[length(1,500,500),length(2,300,400)],builtin_controls:[lengthParam],
+    planes:[0,400].map((x,i)=>({id:10+i,start:[x,0,0],end:[x,10,0],cut_vector:[0,0,1]})),
+    lines:[{id:12,start:[0,0,0],end:[400,0,0]}],
+    dimensions:[{id:20,kind:"Linear",references:[10,11],builtin_label_id:-1001306,value_mm:400},
+      {kind:"Constraint",references:[11,12],locked:true}]};
+  const solver=create(f,{candidates:[],meshes:{}});
+  const [diagonal,rise]=solver.referenceOptions().get("12:1");
+  const input=(driver,mm)=>driver.invert(mm/driver.motion[0]);
+  assert.ok(Math.abs(input(diagonal,120)-Math.hypot(520,300))<.0001);
+  assert.ok(Math.abs(input(rise,-100)-400)<.0001);
+  assert.throws(()=>input(rise,110),/continuous/);
+  assert.throws(()=>solver.solve("A",{1:299}),/domain/);
+  const updated=solver.solve("A",{2:400});
+  const next=solver.referenceOptions(updated.values).get("11:-1")[0];
+  assert.ok(Math.abs(input(next,100)-Math.hypot(400,400))<.0001);
+  assert.equal(updated.traces.get(12)[1][0],300);
+});
+
+test("oblique endpoint locks hold in both orders and reject conflicting planes",()=>{
+  const planes=[0,20].map((x,i)=>({id:10+i,start:[x,0,0],end:[x,5,0],cut_vector:[0,0,1]}));
+  planes.push({id:12,start:[0,20,0],end:[20,0,0],cut_vector:[0,0,1]});
+  const f={planes,parameters:[length(1,20,35)],lines:[{id:14,start:[0,0,0],end:[20,0,0]}],
+    dimensions:[{kind:"Linear",references:[10,11],label_id:1,value_mm:20},
+      ...[11,12].map(id=>({kind:"Constraint",references:[id,14],locked:true}))]};
+  const solve=()=>create(f,{candidates:[],meshes:{}}).solve("B").traces.get(14)[1];
+  for(let i=0;i<2;i++){
+    const [x,y]=solve();
+    assert.ok(Math.abs(x-35)<1e-8&&Math.abs(y+15)<1e-8);
+    f.dimensions.reverse();
+  }
+  planes.push({...planes[1],id:15});
+  f.dimensions.push({kind:"Constraint",references:[15,14],locked:true});
+  assert.throws(solve,/Incompatible endpoint/);
+});
+
+test("a trig-driven plane converts drag travel to degrees on its local branch",()=>{
+  const angle={id:1,links:[],values:[{type:"A",value:Math.PI/6,degrees:30}]};
+  const projected={id:2,links:[],values:[{type:"A",value_mm:50}],inputs:[1],
+    calculation:[["ref",1],["sin",1],["number",100],["*",2]]};
+  const solver=create({parameters:[angle,projected],planes:[0,50].map((x,i)=>({
+    id:10+i,start:[x,0,0],end:[x,1,0],cut_vector:[0,0,1]})),
+    dimensions:[{kind:"Linear",references:[10,11],label_id:2,value_mm:50}]},
+    {candidates:[],meshes:{}});
+  const driver=solver.referenceDrivers().get("11:-1");
+  assert.ok(driver.angular);
+  assert.ok(Math.abs(driver.invert((Math.sqrt(7500)-50)/driver.motion[0])-60)<.0001);
+  assert.throws(()=>driver.invert(60/driver.motion[0]),/continuous/);
+});
+
 const box=[[0,0,0],[0,2,0],[2,2,0],[2,0,0],[0,0,6],[0,2,6],[2,2,6],[2,0,6]];
 
 test("nested symbol selection composes placements and preserves shared children",()=>{
@@ -213,6 +266,9 @@ test("switched cutters rebuild a closed mesh and honour the two spacing planes",
   });
   assert.ok([...edges.values()].every(n=>n===2));
   assert.equal(engine.solve("B").parts.get(10).holes.length,0);
+  const cut=engine.solve("A",{4:94}).parts.get(10);
+  assert.equal(cut.holes.length,0);
+  assert.ok(cut.contours[0].some(([x,y])=>Math.abs(x-41)<.1&&Math.abs(y)<1));
   assert.throws(()=>engine.solve("A",{5:60}),/edge|Overlapping/);
   assert.throws(()=>engine.solve("A",{6:1.5}),/whole/);
   assert.equal(engine.solve("A").parts.get(10).holes.length,2);

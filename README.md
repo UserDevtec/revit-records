@@ -18,7 +18,9 @@
 
 [Open the family preview](https://userdevtec.github.io/revit-records/reference-planes/). Under **3D preview**, select **Standard** to see the extrusion shrink. Enter **835** for **LabDepth** and select **Update 3D**. Open **Calculated values** to see **LabDouble** change to **1,670 mm**. **Restore** brings back the original shape.
 
-Open the [mounting plate](https://userdevtec.github.io/revit-records/parametric-plate/). Drag either end of the **Bolt centre line** to move the holes apart. Under **Drag changes**, choose **Thickness** and pull the same line upwards. Its ends stay attached to the top face. The example uses a synthetic family so you can try the controls without uploading a file.
+Open the [mounting plate](https://userdevtec.github.io/revit-records/parametric-plate/). The dashed circle passes through the four bolt centres. Drag either end of **Bolt circle gauge** to change the diameter. Under **Drag changes**, switch from **Horizontal spacing** to **Vertical spacing**. The holes now move in the other direction. The browser solves the diagonal formula as you drag.
+
+Select **Bolt centre line**, choose **Thickness** and pull the line upwards. Its ends stay attached to the top face. This synthetic example runs without uploading a file.
 
 Choose **Outside span · right** in the reference menu. Select **Hole diameter** to resize the corner holes with their centres fixed, or **Horizontal spacing** to move their centres while keeping the diameter. Select the plate to inspect the resulting openings. Choose **Solid blank** to remove the holes.
 
