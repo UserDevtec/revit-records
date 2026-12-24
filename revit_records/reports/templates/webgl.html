@@ -1429,7 +1429,7 @@ function filter(){
  for(let [name,n] of [...counts].sort((a,b)=>b[1]-a[1])){
   let b=button("",$("cats"),()=>{cat=cat===name?"":name;filter()});b.className="cat"+(cat===name?" on":"");el("i","",b).style.background=color(name);b.title=name;el("span",name,b);el("small",fmt(n),b)
  }
- $("summary").textContent=fmt(visible.length)+" shown · "+counts.size+" categories";list();select(null);updateGeometry()
+ $("summary").textContent=fmt(visible.length)+" shown · "+counts.size+(counts.size===1?" category":" categories");list();select(null);updateGeometry()
 }
 function refresh(){isolate=null;cat="";filter()}
 $("phaseRule").onchange=()=>{updateStage();refresh();finishChange()};
@@ -1478,6 +1478,17 @@ function installPreview(){
  const result=$("flexResult"),output=$("flexValues"),f=info.family;
  const params=new Map(f.parameters.map(p=>[p.id,p]));
  const saved=new Map(),inputs=new Map(),generated=[];
+ const originalHidden=new Set();
+ for(const p of f.parameters)for(const link of p.links){
+  if(link.id!==-1006205)continue;
+  const row=rows.get(link.owner);
+  if(row?.kind!=="GeomCombination")continue;
+  const local=row.builtin_parameters?.find(b=>b.id===link.id)?.value;
+  if(Number(local??(engine.unique?p.values.find(v=>v.type===engine.initial)?.value:1))===0){
+   originalHidden.add(row.id);row._flexHidden=true;
+  }
+ }
+ if(originalHidden.size)filter();
  let displayed=null;
  const typeLabel=t=>t.trim()||"(blank)";
  panelNode.hidden=false;
@@ -1499,10 +1510,11 @@ function installPreview(){
    const p=params.get(id),v=p.values.find(v=>v.type===type.value);
    if(!v)continue;
    const toggle=v.boolean!=null,count=engine.counts.has(id);
-   const label=el("label",p.name+(toggle||count?"":" (mm)"),fields),input=el("input","",label);
+   const label=el("label",p.name+(toggle||count||p.storage==="Integer"?"":" (mm)"),fields),input=el("input","",label);
    input.dataset.parameter=String(id);input.type=toggle?"checkbox":"number";
    if(toggle)input.checked=v.boolean;
    else if(count){input.step=1;input.min=2;input.max=100;input.value=v.value;input.required=true}
+   else if(p.storage==="Integer"){input.step=1;input.value=v.value;input.required=true}
    else{input.step="any";input.value=v.value_mm;input.required=true}
    input.title=p.description||p.name;
    inputs.set(id,{input,initial:toggle?Number(v.boolean):input.valueAsNumber});
@@ -1516,7 +1528,7 @@ function installPreview(){
   }
   for(const [id,original] of saved){
    scene.meshes[id]=original;
-   const r=rows.get(id);delete r._flexHidden;delete r._measures;delete r._previewType;delete r._previewValues;
+   const r=rows.get(id);r._flexHidden=originalHidden.has(id);delete r._measures;delete r._previewType;delete r._previewValues;
   }
   let changed=0,hidden=0;
   if(state)for(const [id,part] of state.parts){
@@ -1530,6 +1542,13 @@ function installPreview(){
    const selector=params.get(f.type_selectors?.[id]);
    if(selector)r._previewType=selector.values.find(v=>v.type===type.value)?.target_name;
    r._previewValues=[["Family type",typeLabel(type.value)]];
+   if(part.contours){
+    r._previewValues.push(["Openings",part.contours.length-1]);
+    for(const [j,[x,y,radius]] of part.holes.entries()){
+     const mm=x=>Number(x.toFixed(3));
+     r._previewValues.push(["Hole "+(j+1),"Ø"+mm(2*radius)+" mm · ("+mm(x)+", "+mm(y)+") mm"]);
+    }
+   }
    for(const p of f.parameters){
     if(!p.links.some(l=>l.owner===id)||!state.values.has(p.id))continue;
     const val=state.values.get(p.id);
@@ -1575,7 +1594,9 @@ function installPreview(){
    values.push([p.name,text]);
   }
   properties(output,values);$("flexComputed").hidden=!values.length;
-  showMessage(changed+" reshaped or moved · "+hidden+" hidden"+(generated.length?" · "+generated.length+" added":""));
+  const sections=[...state.parts.values()].filter(p=>p.contours&&!p.hidden);
+  const openings=sections.reduce((n,p)=>n+p.contours.length-1,0);
+  showMessage((sections.length?openings+(openings===1?" opening · ":" openings · "):"")+changed+" reshaped or moved · "+hidden+" hidden"+(generated.length?" · "+generated.length+" added":""));
   if(compact.matches)panel("browser",false)
  }
  type.onchange=()=>{buildInputs();applyPreview()};

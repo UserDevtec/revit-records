@@ -19,6 +19,13 @@ class SiteRoutes(unittest.TestCase):
             copyfile(ROOT / "site/index.html", out / "index.html")
             copyfile(ROOT / "site/app.js", out / "app.js")
             for demo in routes["DEMOS"]:
+                if demo == "Plate":
+                    plate = run_path(str(ROOT / "site/plate.py"))["build_plate"]
+                    template = ROOT / "revit_records/reports/templates/webgl.html"
+                    (out / "Plate.html").write_text(
+                        plate(template.read_text(encoding="utf8")), encoding="utf8"
+                    )
+                    continue
                 path = next(
                     p / (demo + ".html")
                     for p in [ROOT / "site", *(ROOT / "examples").iterdir()]
@@ -37,6 +44,7 @@ class SiteRoutes(unittest.TestCase):
             )
             self.assertEqual(data["steel-joints/twelve-bolts"][2], "Twelve bolts")
             self.assertIn("view-filters/clash-review", data)
+            self.assertEqual(data["parametric-plate"][0], "Plate")
             self.assertEqual(
                 data["drawing-set/schedules/wall-lengths"],
                 ["DrawingSet", "Schedules", "Wall lengths"],

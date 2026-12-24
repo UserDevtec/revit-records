@@ -72,6 +72,10 @@ PAGES = {
         "Family reference planes",
         "Try a Revit family in 3D. Change its depth, switch between saved types and see the linked formula update locally in your browser.",
     ),
+    "Plate": (
+        "Parametric mounting plate",
+        "Change hole spacing, diameter and plate thickness in 3D. Switch between a blank and two drilling patterns in this synthetic family example.",
+    ),
 }
 
 

@@ -57,3 +57,59 @@ test("a linear array uses the updated seed spacing and checks its count",()=>{
   assert.throws(()=>solver.solve("B",{2:1e6}),/whole number/);
   assert.equal(solver.solve("A").copies.length,0);
 });
+
+test("switched cutters rebuild a closed mesh and honour the two spacing planes",()=>{
+  const width=length(1,100,120),height=length(2,70,80),depth=length(3,10,20);
+  const spacing=length(4,50,60),diameter=length(5,12,16);
+  depth.links=[{owner:20,id:-1001801}];
+  const toggle={id:6,storage:"Integer",values:[{type:"A",value:1,boolean:true},{type:"B",value:0,boolean:false}],
+    links:[21,22].map(owner=>({owner,id:-1155218}))};
+  const planes=[],dimensions=[];
+  function span(j,id,value){
+    for(const n of [-1,1]){
+      const start=[-100,-100,0],end=[100,100,0];
+      start[j]=end[j]=n*value/2;
+      planes.push({id:planes.length+30,start,end});
+    }
+    dimensions.push({kind:"Linear",references:planes.slice(-2).map(p=>p.id),label_id:id,value_mm:value});
+  }
+  span(0,1,100);span(1,2,70);span(0,4,50);
+  const outline=[[-50,-35],[50,-35],[50,35],[-50,35]];
+  const sections={20:{curves:[],loops:[outline.map(at=>({at}))]}};
+  for(const [id,x] of [[21,-25],[22,25]]){
+    sections[id]={curves:[id+30],loops:[[-1,1].map(s=>({at:[x+s*6,0],radius:6,center:[x,0],sweep:Math.PI}))]};
+    dimensions.push({kind:"Radial",label_id:5,references:[id+30],value_mm:12});
+  }
+  const f={parameters:[width,height,depth,spacing,diameter,toggle],planes,dimensions,sections,
+    combinations:{10:{solid:20,cutters:[21,22]}}};
+  const scene={candidates:[{id:10,kind:"GeomCombination"}],meshes:{10:[outline.flatMap(p=>[[...p,0],[...p,10]]),[]]}};
+  const engine=create(f,scene);
+  const part=engine.solve("A",{4:64,5:14}).parts.get(10);
+  assert.equal(JSON.stringify(part.holes),"[[-32,0,7],[32,0,7]]");
+  const edges=new Map();
+  for(const face of part.faces)face.forEach((v,i)=>{
+    const other=face[(i+1)%face.length],key=[v,other].sort().join("/");
+    edges.set(key,(edges.get(key)||0)+1);
+  });
+  assert.ok([...edges.values()].every(n=>n===2));
+  assert.equal(engine.solve("B").parts.get(10).holes.length,0);
+  assert.throws(()=>engine.solve("A",{5:60}),/edge|Overlapping/);
+  assert.throws(()=>engine.solve("A",{6:1.5}),/whole/);
+  assert.equal(engine.solve("A").parts.get(10).holes.length,2);
+  sections[21].span=[1,10];
+  assert.equal(create(f,scene),null);
+});
+
+test("a host offset moves a nested cylinder and component visibility suppresses it",()=>{
+  const host=length(1,-10,-20),depth=length(2,10,10);
+  host.links=[{owner:30,id:-1001364}];
+  depth.links=[{owner:30,id:50}];
+  const toggle={id:3,storage:"Integer",links:[{owner:30,id:51}],
+    values:[{type:"A",value:1,boolean:true},{type:"B",value:0,boolean:false}]};
+  const pts=Array.from({length:24},(_,j)=>[Math.cos(j*Math.PI/6),Math.sin(j*Math.PI/6),j<12?-10:0]);
+  const scene={candidates:[{id:30,kind:"FamilyInstance",origin_mm:[0,0,-10],basis_rows:[[1,0,0],[0,1,0],[0,0,1]],
+    instance_parameters:[{id:50,value_mm:10},{id:51,group:"group:visibility-1.0",name:"Show part",value:1}]}],meshes:{30:[pts,[]]}};
+  const engine=create({parameters:[host,depth,toggle],planes:[]},scene);
+  assert.equal(engine.solve("B").parts.get(30).suppressed,true);
+  assert.equal(engine.solve("A",{1:-26}).parts.get(30).points[0][2],-26);
+});

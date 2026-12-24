@@ -93,11 +93,30 @@ The comparison excludes built-in parameters with negative IDs and internal dimen
 
 ## Parametric 3D previews
 
-The [browser solver](../revit_records/reports/templates/family_preview.js) starts each preview from the saved model. It uses numeric formula nodes, reference dimensions, host associations, nested type lengths and two-seed linear arrays. It infers the starting type by matching stored geometry and parameter values. It can also infer relationships from coincident datums and lengths, which can be ambiguous. This is a limited preview of supported relationships. It does not include a general constraint solver, topology-changing cuts, material switching or writable Revit documents.
+The [browser solver](../revit_records/reports/templates/family_preview.js) starts each preview from the saved model. It uses numeric formula nodes, reference dimensions, host associations, nested type lengths and linear arrays. It infers the starting type by matching stored geometry and parameter values. Coincident datums and equal lengths can be ambiguous.
+
+The reader links combinations to their positive extrusion and cutting forms. It follows radial dimensions, locked tangents and opposing reference planes to rebuild selected horizontal sections. The viewer tessellates their new contours, including circular through holes. Two perpendicular arrays in a supported basket can change member count, pitch, bend radius and wire or strip section. Arbitrary constraint networks, blind pockets, overlapping cuts, general solid intersections, material switching and writing RFA files remain outside this preview.
+
+### Extended Revit 2026 checks
+
+The independent C# export regenerated 846 stored type states and 62 edits on 222 additional RFA copies. Each transaction was rolled back. The viewer received only the source file. The validator used the exports separately. Of the 222 files, 188 had a single reference state. Among the 34 files with multiple states, 24 offered interactive controls and 16 of those passed every tested state. A static match only checks the saved shape.
+
+| Selected family group | Families | States passed | Object comparisons within limits |
+|---|---:|---:|---:|
+| Plates with switched cutters | 4 | 38 / 39 | 88 / 89 |
+| Circular, hollow and rolled sections | 7 | 460 / 460 | 460 / 460 |
+| Nested basket, brackets and fastener assembly | 4 | 90 / 90 | 1,034 / 1,034 |
+| Selected groups combined | 15 | 588 / 589 | 1,582 / 1,583 |
+
+These are selected groups. Across all 222 files, 793 of 908 states passed, including single-state comparisons. A state requires matching membership, all six bounding coordinates within 0.1 mm, relative surface area error at most 1%, and agreement on available visibility flags and checked cap openings. Comparisons include repeated members, unchanged parts and hidden variants. Construction operands are excluded from final solids. One family had no measurable geometry in the exported classes. Some larger assemblies still have unmatched placements and extra or missing members.
+
+For 549 fully exported section meshes the validator cancels interior edges on the planar top cap, traces the remaining loops and compares the opening count and the four planar limits of each opening. All 630 opening comparisons passed, including 371 in the four plates. A hidden disc with four edge cuts differed by 0.834 mm at one outer extremum due to tessellation. The failure is included above. These checks cannot establish exact surface or topology equivalence. The [public plate demo](https://userdevtec.github.io/revit-records/parametric-plate/) is a separate synthetic teaching example.
+
+### Earlier regression set
 
 The Revit 2026 validation used the public Bay sample and ten private RFA copies, including two earlier revisions. Tests covered 191 stored type selections and 28 sets of edits. All 2,885 element comparisons met both limits. The largest difference across the six bounding coordinates was 0.061 mm. The largest relative surface area difference was 0.284%. Counts include unchanged parts and repeated elements across states. The checks do not prove identical mesh topology. The local visibility flag was also compared, independently of inherited parent visibility and view settings.
 
-To reproduce a check, place a disposable copy named `Sample.rfa`, the built `RevitRecords.dll` and a UTF-8 `cases.json` in a fresh directory. Set `REVIT_FLEX` to that directory. The following example uses the sample's depth ID. Substitute a length parameter ID from your report for other models.
+To reproduce a check, place a disposable copy named `Sample.rfa`, the built `RevitRecords.dll` and a UTF-8 `cases.json` in a fresh directory. Set `REVIT_FLEX` to that directory. The following example uses the sample's depth ID. Substitute a parameter ID from your report for other models. The `edits_mm` field accepts lengths in millimetres and raw integer controls, including 0 or 1 for switches. Set `"compact": true` on a case for smaller C# measurements without individual triangles or cap checks.
 
 ```json
 [{"key":"Sample","edits_mm":[{"2936":835}]}]

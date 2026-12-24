@@ -5,7 +5,8 @@ import clr
 import json
 import traceback
 from Autodesk.Revit import DB
-from System import Double
+from System import Double, Int32
+from System.IO import File
 
 root = os.environ["REVIT_FLEX"]
 with open(os.path.join(root, "cases.json")) as stream:
@@ -28,15 +29,22 @@ def probe(doc, folder, case):
         try:
             manager.CurrentType = kind
             for key, value in edits.items():
-                manager.Set(slots[key], Double(value / 304.8))
+                param = slots[key]
+                if param.StorageType == DB.StorageType.Integer:
+                    manager.Set(param, Int32(value))
+                elif param.Definition.GetDataType() == DB.SpecTypeId.Length:
+                    manager.Set(param, Double(value / 304.8))
+                else:
+                    raise ValueError("Expected length in mm or an integer")
             doc.Regenerate()
             ids = set(case.get("ids", []))
-            for cls in (DB.FamilyInstance, DB.Extrusion):
+            for cls in (DB.FamilyInstance, DB.GenericForm, DB.GeomCombination):
                 ids.update(
                     e.Id.Value for e in DB.FilteredElementCollector(doc).OfClass(cls)
                 )
             target = str(j) + ".jsonl"
-            Extractor.WriteProbe(
+            export = Extractor.WritePreview if case.get("compact") else Extractor.WriteProbe
+            export(
                 doc, os.path.join(folder, target), ",".join(str(k) for k in sorted(ids))
             )
             data = dict(path=target, type=kind.Name, edits_mm=edits, saved=saved.Name)
@@ -44,8 +52,8 @@ def probe(doc, folder, case):
             data = dict(error=traceback.format_exc(), type=kind.Name, edits_mm=edits)
         finally:
             tx.RollBack()
-        with open(os.path.join(folder, "states.jsonl"), "a") as f:
-            f.write(json.dumps(data) + "\n")
+        File.AppendAllText(os.path.join(folder, "states.jsonl"),
+                           json.dumps(data, ensure_ascii=False) + "\n")
 
 
 for case in cases:

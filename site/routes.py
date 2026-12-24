@@ -22,6 +22,7 @@ DEMOS = {
     "Coordination": "coordination",
     "Nested": "nested-families",
     "Bay": "reference-planes",
+    "Plate": "parametric-plate",
 }
 
 

@@ -4,13 +4,15 @@ const fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
 const [page,folder]=process.argv.slice(2);
 const source=fs.readFileSync(page,"utf8");
 const payload=name=>JSON.parse(source.split('id="'+name+'">')[1].split('</script>')[0]);
-const lines=file=>fs.readFileSync(path.join(folder,file),"utf8").replace(/^\uFEFF/,"").trim().split(/\r?\n/).map(x=>JSON.parse(x));
+const lines=file=>fs.readFileSync(path.join(folder,file),"utf8").replace(/^\uFEFF/,"").trim().split(/\r?\n/).filter(Boolean).map(x=>JSON.parse(x));
 const scene=payload("scene"),family=payload("info").family;
 const script=fs.readFileSync(path.resolve(__dirname,"../../revit_records/reports/templates/family_preview.js"),"utf8");
 if(!source.replaceAll("\r\n","\n").includes(script.replaceAll("\r\n","\n")))throw Error("Rebuild the viewer with the current preview engine");
 const create=vm.runInNewContext(script+"\ncreateFamilyPreview");
 const engine=create(family,scene);
-if(!engine)throw Error("No recognized links");
+const operands=new Set(scene.candidates.filter(r=>r.construction_operand).map(r=>r.id));
+for(const cut of Object.values(family?.combinations||{}))
+  for(const id of [cut.solid,...cut.cutters])operands.add(id);
 function measure(points,faces){
  const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
  for(const p of points)for(let j=0;j<3;j++){lo[j]=Math.min(lo[j],p[j]);hi[j]=Math.max(hi[j],p[j])}
@@ -23,7 +25,55 @@ function measure(points,faces){
  return {bounds:[...lo,...hi],area};
 }
 
+// Independently trace the planar top cap of each tessellation. Interior
+// triangulation edges cancel, leaving the outside boundary and each hole.
+function boundaries(mesh,top) {
+  const edges=new Map(),vertices=new Map(),adj=new Map();
+  function key(p){
+    const k=p.slice(0,2).map(x=>Math.round(x*1000)).join(",");
+    vertices.set(k,p);
+    return k;
+  }
+  for(const [pts,faces] of mesh)for(const face of faces){
+    const points=face.map(i=>pts[i]);
+    if(!points.every(p=>Math.abs(p[2]-top)<.0005))continue;
+    const loop=points.map(key);
+    loop.forEach((a,i)=>{
+      const b=loop[(i+1)%loop.length];
+      if(a===b)return;
+      const id=[a,b].sort().join("/");
+      if(!edges.delete(id))edges.set(id,[a,b]);
+    });
+  }
+  for(const [a,b] of edges.values()){
+    for(const k of [a,b])if(!adj.has(k))adj.set(k,[]);
+    adj.get(a).push(b);adj.get(b).push(a);
+  }
+  const rings=[];
+  while(adj.size){
+    const pending=[adj.keys().next().value],points=[];
+    while(pending.length){
+      const k=pending.pop();
+      if(!adj.has(k))continue;
+      if(adj.get(k).length!==2)throw Error("Non-manifold cap");
+      points.push(vertices.get(k));pending.push(...adj.get(k));adj.delete(k);
+    }
+    rings.push(measure(points,[]).bounds);
+  }
+  return rings.sort((a,b)=>(b[3]-b[0])-(a[3]-a[0])).slice(1);
+}
+function compareCaps(actual,expected){
+  if(actual.length!==expected.length)return false;
+  const rest=actual.slice();
+  for(const ring of expected){
+    const i=rest.findIndex(a=>[0,1,3,4].every(j=>Math.abs(a[j]-ring[j])<.1));
+    if(i===-1)return false;
+    rest.splice(i,1);
+  }
+  return true;
+}
 function reference(item) {
+  if(item.metrics)return item.metrics;
   const mesh=item.geometry.filter(p=>p.indices?.length);
   if(!mesh.length)return;
   const results=mesh.map(p=>measure(p.vertices_mm,p.indices));
@@ -32,21 +82,24 @@ function reference(item) {
   return {bounds,area:results.reduce((a,r)=>a+r.area,0)};
 }
 const stats={types:0,edits:0,states_matched:0,objects:0,matched:0,missing:0,extra:0,
+             caps:0,caps_matched:0,holes:0,
              visibility:0,visibility_matched:0,max_bounds_mm:0,max_area_error:0};
 const issues=[];
-for(const state of lines("states.jsonl")){
+const states=lines("states.jsonl");
+if(!states.length)issues.push({error:"No reference states"});
+for(const state of states){
   if(state.error){issues.push({type:state.type,error:"C# snapshot unavailable"});continue}
   const before=issues.length;
   stats[Object.keys(state.edits_mm).length?"edits":"types"]++;
   let preview;
-  try{preview=engine.solve(state.type,state.edits_mm)}
+  try{preview=engine?engine.solve(state.type,state.edits_mm):{parts:new Map(),copies:[]}}
   catch(e){issues.push({state:state.path,error:e.message});continue}
   const ids=new Set();
   const unused=new Set(preview.copies);
   for(const sample of lines(state.path)){
     const id=sample.id,item=sample.data;
     if(sample.error||item?.errors?.some(x=>x.startsWith("geometry ")))issues.push({state:state.path,id,error:"C# geometry error"});
-    if(!item)continue;
+    if(!item||item.is_void||operands.has(id))continue;
     const target=reference(item);
     if(!target)continue;
     ids.add(id);stats.objects++;
@@ -61,8 +114,18 @@ for(const state of lines("states.jsonl")){
         part=candidates[0];geometry=[part.points,part.faces];unused.delete(part)
       }
     }
-    if(!geometry){stats.missing++;issues.push({state:state.path,id,error:"Missing geometry"});continue}
+    if(!geometry||part?.suppressed){stats.missing++;issues.push({state:state.path,id,error:"Missing geometry"});continue}
     const actual=measure(part?.points||geometry[0],part?.faces||geometry[1]);
+    if(part?.contours&&item.geometry.length){
+      stats.caps++;
+      try{
+        const rings=boundaries(item.geometry.filter(g=>g.indices?.length).map(g=>[g.vertices_mm,g.indices]),target.bounds[5]);
+        stats.holes+=rings.length;
+        const output=boundaries([[part.points,part.faces]],actual.bounds[5]);
+        if(compareCaps(output,rings))stats.caps_matched++;
+        else issues.push({state:state.path,id,error:"Opening mismatch",expected:rings,actual:output});
+      }catch(e){issues.push({state:state.path,id,error:e.message})}
+    }
     const mm=Math.max(...actual.bounds.map((v,j)=>Math.abs(v-target.bounds[j])));
     const error=Math.abs(actual.area/target.area-1);
     stats.max_bounds_mm=Math.max(stats.max_bounds_mm,mm);
@@ -84,11 +147,13 @@ for(const state of lines("states.jsonl")){
     stats.extra++;issues.push({state:state.path,id:copy.source,error:"Extra array member"})
   }
   for(const r of scene.candidates){
-    if(["FamilyInstance","Extrusion"].includes(r.kind)&&!r.construction_operand&&scene.meshes[r.id]&&!ids.has(r.id)){
+    if(preview.parts.get(r.id)?.suppressed)continue;
+    if(["FamilyInstance","Extrusion","GeomCombination"].includes(r.kind)&&!operands.has(r.id)&&scene.meshes[r.id]&&!ids.has(r.id)){
       stats.extra++;issues.push({state:state.path,id:r.id,error:"Extra geometry"})
     }
   }
+  if(!ids.size)issues.push({state:state.path,error:"No measurable objects"});
   if(issues.length===before)stats.states_matched++;
 }
-console.log(JSON.stringify({stats,issues},null,2));
+console.log(JSON.stringify({stats,issues,controls:engine?[...engine.controls]:[],mode:engine?"interactive":"static"},null,2));
 if(issues.length)process.exitCode=1;

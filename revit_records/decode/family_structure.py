@@ -178,6 +178,7 @@ def formulas(data, params, defs):
                         operations[id(node)] = [["number", val * 304.8]]
                 elif spec.startswith("autodesk.spec.aec:angle-"):
                     text = format(math.degrees(val), ".12g") + "\u00b0"
+                    operations[id(node)] = [["number", val]]
                 elif spec.startswith("autodesk.spec.aec:number-"):
                     text = format(val, ".15g")
                     operations[id(node)] = [["number", val]]
@@ -500,18 +501,22 @@ def resolve_values(folder, params):
 
 
 def linear_array(v, ident, raw, tags, params):
-    """Recognize the two single-instance group seeds of a linear array."""
+    """Read single-instance group members in array order, including both ends."""
     h = v.find(struct.pack("<q", ident), 36, 60)
     if h < 0 or h + 127 > len(v):
         return
-    count, n, first, m, second, nd = struct.unpack_from("<qIqIqI", v, h + 67)
-    if (n, m, nd) != (1, 1, 3) or params.get(count, {}).get("storage") != "Integer":
+    count, n, first, m = struct.unpack_from("<qIqI", v, h + 67)
+    if n != 1 or not 1 <= m <= 256 or params.get(count, {}).get("storage") != "Integer":
         return
-    dims = struct.unpack_from("<3q", v, h + 103)
-    if not all(tags.get(k) == "0c0a" for k in dims):
+    offset = h + 91
+    if offset + 8 * m + 28 > len(v):
+        return
+    groups = (first,) + struct.unpack_from(f"<{m}q", v, offset)
+    nd, *dims = struct.unpack_from("<I3q", v, offset + 8 * m)
+    if nd != 3 or not all(tags.get(k) == "0c0a" for k in dims):
         return
     seeds = []
-    for key in (first, second):
+    for key in groups:
         group = raw.get(key, b"")
         if tags.get(key) != "d305" or len(group) < 16:
             return
@@ -519,8 +524,110 @@ def linear_array(v, ident, raw, tags, params):
         if size != 1 or suffix or tags.get(member) != "c507":
             return
         seeds.append(member)
-    if seeds[0] != seeds[1]:
-        return dict(id=ident, count_id=count, seeds=seeds, dimension_ids=list(dims))
+    if len(set(seeds)) == len(seeds):
+        item = dict(id=ident, count_id=count, seeds=seeds[:2], dimension_ids=dims)
+        if m > 1:
+            item["members"] = seeds
+        return item
+
+
+def combination(v, tags):
+    """Single positive extrusion followed by the list of cutting extrusions."""
+    groups = []
+    pos = 111
+    for _ in range(2):
+        if pos + 4 > len(v):
+            return
+        count = struct.unpack_from("<I", v, pos)[0]
+        pos += 4
+        if not 0 < count <= 128 or pos + count * 8 > len(v):
+            return
+        ids = struct.unpack_from(f"<{count}q", v, pos)
+        if any(tags.get(k) != "9006" for k in ids):
+            return
+        groups.append(ids)
+        pos += count * 8
+    if len(groups[0]) == 1 and groups[0][0] not in groups[1]:
+        return dict(solid=groups[0][0], cutters=list(groups[1]))
+
+
+def section_loops(v):
+    """Read connected horizontal sketch contours with mixed line and arc edges."""
+    from revit_records.geometry.primitives import wall_path
+
+    positions = markers(v)
+    if not 2 <= len(positions) <= 128:
+        return
+    loops, loop = [], []
+    previous = None
+    for n, pos in enumerate(positions):
+        size = positions[n + 1] - pos if n + 1 < len(positions) else None
+        if size not in (84, 117, None):
+            return
+        # The edge index replaces the primitive tag in this array.
+        arc = size != 84 and wall_path(b"\x01" + bytes(7) + v[pos : pos + 100], True)
+        edge = arc or (size != 117 and line(v, pos))
+        if not edge:
+            return
+        a, b = edge["start_mm"], edge["end_mm"]
+        if a[2] or b[2] or (previous and math.dist(previous, a) > 0.003):
+            return
+        piece = dict(at=a[:2])
+        if arc:
+            piece.update(center=arc["center_mm"][:2], radius=arc["radius_mm"],
+                         sweep=arc["sweep_rad"])
+        loop.append(piece)
+        previous = b
+        if math.dist(loop[0]["at"], b[:2]) < 0.003:
+            if len(loop) < 2:
+                return
+            loops.append(loop)
+            loop, previous = [], None
+    if not loop:
+        return loops
+
+
+def construction(result, raw, tags):
+    """Recover the sketch scope of radial constraints, including hidden operands."""
+    if not result["dimensions"]:
+        return
+    combinations = {}
+    sections = {}
+    for key, v in raw.items():
+        if tags[key] == "bc07":
+            item = combination(v, tags)
+            if item:
+                combinations[key] = item
+        if tags[key] != "4311" or len(v) < 119:
+            continue
+        owner = struct.unpack_from("<q", v, 111)[0]
+        if tags.get(owner) != "9006" or struct.pack("<q", key) not in raw[owner]:
+            continue
+        loops = section_loops(raw[owner])
+        if not loops:
+            continue
+        curves = sorted({
+            q for hit in re.finditer(rb"(?=(....\x00{4}))", v[119:], re.S)
+            if tags.get(q := struct.unpack("<q", hit[1])[0]) == "ba03"
+            and struct.pack("<q", key) in raw[q]
+        })
+        if curves:
+            offsets = []
+            for pid in (-1001800, -1001801):
+                j = raw[owner].find(struct.pack("<q", pid), 100, 650)
+                if j < 0:
+                    break
+                value = struct.unpack_from("<d", raw[owner], j - 8)[0]
+                if not abs(value) < 1e5:
+                    break
+                offsets.append(round(value * 304.8, 3))
+            if len(offsets) == 2:
+                sections[owner] = dict(loops=loops, curves=curves, span=sorted(offsets))
+    if sections:
+        result["sections"] = sections
+    if combinations:
+        result["combinations"] = combinations
+
 
 
 def decode(folder):
@@ -542,7 +649,7 @@ def decode(folder):
         if (
             tag in hosts
             or tag in DIMENSIONS
-            or tag in ("af07", "500c", "4f0c", "990c", "d305")
+            or tag in ("af07", "500c", "4f0c", "990c", "d305", "4311", "ba03")
         ):
             raw[i] = v
         if tag == "750e":
@@ -701,6 +808,7 @@ def decode(folder):
         if len(selectors) == 1:
             result.setdefault("type_selectors", {})[ident] = selectors.pop()
     result["parameters"] = list(params.values())
+    construction(result, raw, tags)
     return result
 
 

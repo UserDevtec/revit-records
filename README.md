@@ -18,7 +18,9 @@
 
 [Open the family preview](https://userdevtec.github.io/revit-records/reference-planes/). Under **3D preview**, select **Standard** to see the extrusion shrink. Enter **835** for **LabDepth** and select **Update 3D**. Open **Calculated values** to see **LabDouble** change to **1,670 mm**. **Restore** brings back the original shape.
 
-The preview runs locally. Supported families can change size, move nested parts, switch visibility and repeat components. It is experimental. Only recognized relationships update. Other shapes, source properties and reference traces can stay as saved. Edits are temporary and leave the RFA unchanged.
+Try the [mounting plate](https://userdevtec.github.io/revit-records/parametric-plate/). Choose **Wide · five holes**, change **Hole diameter** to **50 mm** and click **Update 3D**. Select the plate to see the diameter and position of each opening. Choose **Solid blank** to remove the holes. This example uses a synthetic family so you can try the controls without uploading a file.
+
+The preview runs locally. Supported families can change size, rebuild curved sections and through holes, move nested parts, switch visibility and repeat components. Only recognized relationships update. Other shapes, source properties and reference traces can stay as saved. Edits are temporary and leave the RFA unchanged. See [what we compared with Revit](docs/validation.md#parametric-3d-previews).
 
 In your own RFA, try **Different values** in **Family explorer** to compare two saved types. Use **Preview A** or **Preview B** when available. **Dimensions** shows measured references, labels and locks. Search by a shared parameter's GUID to check its identity across files. **Export JSON** saves the decoded source data locally and can include private names and values.
 

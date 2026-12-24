@@ -286,6 +286,64 @@ public static class Extractor
         JsonSerializer.Serialize(stream, new { locations, views, graphics, lines, active = document.ActiveProjectLocation.Id.Value });
     }
 
+    // Export independent mesh measurements without retaining every tessellation.
+    public static void WritePreview(Document document, string path, string ids)
+    {
+        using var output = new StreamWriter(new FileStream(path, FileMode.CreateNew, FileAccess.Write));
+        using var options = new Options { DetailLevel = ViewDetailLevel.Fine };
+        foreach (var id in ids.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(long.Parse))
+        {
+            var e = document.GetElement(new ElementId(id));
+            if (e == null) { output.WriteLine(JsonSerializer.Serialize(new { id, missing = true })); continue; }
+            try
+            {
+                var bounds = new double[6];
+                double area = 0;
+                bool initialized = false;
+                void AddMesh(Mesh mesh)
+                {
+                    foreach (var p in mesh.Vertices)
+                    {
+                        var q = Point(p);
+                        for (int j = 0; j < 3; j++)
+                        {
+                            bounds[j] = initialized ? Math.Min(bounds[j], q[j]) : q[j];
+                            bounds[j+3] = initialized ? Math.Max(bounds[j+3], q[j]) : q[j];
+                        }
+                        initialized = true;
+                    }
+                    for (int j = 0; j < mesh.NumTriangles; j++)
+                    {
+                        var t = mesh.get_Triangle(j);
+                        var a = t.get_Vertex(0);
+                        area += (t.get_Vertex(1)-a).CrossProduct(t.get_Vertex(2)-a).GetLength() * (304.8*304.8/2);
+                    }
+                }
+                void Visit(GeometryElement geometry)
+                {
+                    foreach (GeometryObject obj in geometry)
+                    {
+                        if (obj is GeometryInstance instance) Visit(instance.GetInstanceGeometry());
+                        else if (obj is Solid solid) foreach (Face face in solid.Faces) AddMesh(face.Triangulate());
+                        else if (obj is Mesh mesh) AddMesh(mesh);
+                    }
+                }
+                var geo = e.get_Geometry(options);
+                if (geo != null) Visit(geo);
+                var data = new {
+                    api_class = e.GetType().Name, type_id = e.GetTypeId().Value,
+                    location = LocationOf(e), geometry = Array.Empty<int>(),
+                    is_void = e is GenericForm form && !form.IsSolid,
+                    metrics = area > 0 ? new { bounds, area } : null,
+                    parameters = e.Parameters.Cast<Parameter>().Where(p => p.Id.Value == -1006205)
+                        .Select(p => new { id = p.Id.Value, value = Value(p) }).ToArray()
+                };
+                output.WriteLine(JsonSerializer.Serialize(new { id, data }));
+            }
+            catch (Exception ex) { output.WriteLine(JsonSerializer.Serialize(new { id, error = ex.Message })); }
+        }
+    }
+
     public static void WriteProbe(Document document, string path, string ids)
     {
         using var output = new StreamWriter(new FileStream(path, FileMode.CreateNew, FileAccess.Write));

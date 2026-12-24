@@ -9,6 +9,8 @@ from uuid import UUID
 from zipfile import ZipFile
 
 from revit_records.decode.family_structure import (
+    combination,
+    section_loops,
     dimension,
     linear_array,
     formulas,
@@ -44,6 +46,25 @@ def dimension_record():
 
 
 class ConstructionTests(unittest.TestCase):
+    def test_combination_requires_known_solids_and_cutters(self):
+        data = bytes(111) + struct.pack("<IqIqq", 1, 21, 2, 22, 23)
+        tags = dict.fromkeys((21, 22, 23), "9006")
+        self.assertEqual(combination(data, tags), dict(solid=21, cutters=[22, 23]))
+        self.assertIsNone(combination(data[:-1], tags))
+        tags[23] = "c507"
+        self.assertIsNone(combination(data, tags))
+
+    def test_sections_require_closed_horizontal_edges(self):
+        def edge(index, x, y, dx, dy):
+            return struct.pack("<q", index) + bytes.fromhex("04000801") + struct.pack(
+                "<8d", 0, 1, x, y, 0, dx, dy, 0
+            ) + bytes(8)
+
+        data = edge(1, 0, 0, 1, 0) + edge(2, 1, 0, 0, 1) + edge(3, 1, 1, -1, 0)
+        self.assertIsNone(section_loops(data))
+        loop, = section_loops(data + edge(0, 0, 1, 0, -1))
+        self.assertEqual(loop[2]["at"], [304.8, 304.8])
+
     def test_linear_array_requires_valid_groups_and_references(self):
         data = bytearray(255)
         struct.pack_into("<q", data, 40, 9)
@@ -62,6 +83,11 @@ class ConstructionTests(unittest.TestCase):
         array = linear_array(data, 9, raw, tags, parameters)
         self.assertEqual(array["count_id"], 10)
         self.assertEqual(array["seeds"], [16, 17])
+        more = bytearray(data)
+        struct.pack_into("<IqqI3q", more, 127, 2, 18, 12, 3, 13, 14, 15)
+        tags.update({18: "d305", 19: "c507"})
+        raw[18] = struct.pack("<IqI", 1, 19, 0)
+        self.assertEqual(linear_array(more, 9, raw, tags, parameters)["members"], [16, 19, 17])
         self.assertIsNone(linear_array(data[:130], 9, raw, tags, parameters))
         raw[12] = raw[11]
         self.assertIsNone(linear_array(data, 9, raw, tags, parameters))
