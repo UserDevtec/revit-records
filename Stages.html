@@ -1036,10 +1036,12 @@ function select(r){
   isolate=new Set(members);filter();fit();select(r)
  });
  if(isolate)button(atlas?"Back to group":"Show all",acts,()=>{isolate=null;filter()});
- if(r.kind==="FreeFormElement" && scene.meshes[r.id]){
-  const recovery=section(d,"Curved surfaces");
+ if((r.kind==="FreeFormElement"||r.symbol_faces) && scene.meshes[r.id]){
+  const recovery=section(d,r.symbol_faces?"Family geometry":"Curved surfaces");
   recovery.open=true;
-  if(r.decoded_frames>0 && r.rendered_patches!=null){
+  if(r.symbol_faces){
+   el("p",fmt(r.symbol_faces_drawn)+" of "+fmt(r.symbol_faces)+" active surface patches drawn. Separate triangle meshes are included in the area.",recovery);
+  }else if(r.decoded_frames>0 && r.rendered_patches!=null){
    const count=fmt(r.rendered_patches)+" of "+fmt(r.decoded_frames);
    el("p",count+" detected surface patches drawn.",recovery);
   }
@@ -1059,7 +1061,7 @@ function select(r){
    r._measures=[["Triangles",fmt(triangles)],["Mesh area",area.toLocaleString("en-US",{maximumFractionDigits:2})+" mm²"]];
   }
   properties(recovery,r._measures);
-  el("p",r.rendered_patches<r.decoded_frames?"Some curved surfaces are missing.":"Area is estimated from the triangles. Check critical dimensions in the original model.",recovery);
+  el("p",r.rendered_patches<r.decoded_frames||r.symbol_faces_drawn<r.symbol_faces?"Some surfaces are missing. Check the original model before using this area.":"Area is estimated from the triangles. Check critical dimensions in the original model.",recovery);
  }
  for(let [key,id] of [["Parent",r.parent],["Host",r.host],...(r.upstream_ids||[]).map(i=>["Supply",i]),...(r.downstream_ids||[]).map(i=>["Feeds",i]),...(r.load_ids||[]).map(i=>["Load",i]),["Load set",r.load_set_id],["Air",r.air_system_id],["Heating",r.hot_water_loop_id],...(r.system_ids||[]).map(i=>["System",i]),["Level",r.level],...(r.children||[]).map(i=>["Child",i]),
   ...(r.input_ids||[]).map(i=>["Input",i]),...(r.member_ids||[]).map(i=>["Member",i]),...(r.shaft_ids||[]).map(i=>["Shaft",i]),...(r.cut_floor_ids||[]).map(i=>["Cut floor",i]),
@@ -1152,6 +1154,15 @@ if(info.stageExample){
  updateStage();finishChange();
 }
 if(atlas)setupAtlas();else if(info.initialView){viewPicker.value=window.siteRoute?.title==="all"?"":window.siteRoute?.title||String(info.initialView);applyView();window.graphicsReady=true}else filter();
+function openElementLink(){
+ const match=/^#element-(\d+)$/.exec(location.hash);
+ const row=match&&rows.get(Number(match[1]));
+ if(!row||atlas)return;
+ if(row._box){isolate=row;filter();fit([row])}
+ select(row)
+}
+window.addEventListener("hashchange",openElementLink);
+openElementLink();
 $("status").textContent=info.reference?"RVT + C# steel reference":info.study?"RVT geometry":"WebGL 2 · Local file";
 if(info.reference&&!info.study){
  const notice=el("p",info.reference.length+(info.reference.length===1?" steel record uses":" steel records use")+" C# reference geometry. Other geometry was decoded from the model.",$("atlas").parentNode);
