@@ -6,6 +6,8 @@ Read geometry, parameters and project information from trusted Revit 2026 RVT an
 
 The browser processes files on your device. Large models may exceed browser memory. Exported reports can contain project addresses, author names and other private data.
 
+Try [wall materials](https://userdevtec.github.io/revit-records/material-finishes/) and [family detail levels](https://userdevtec.github.io/revit-records/family-detail-levels/). The [material study](examples/finishes/README.md) explains the display modes and validation limits.
+
 ![Curved wall, rectangular wall opening, slab voids and a rotated nested family](examples/advanced/preview.png)
 
 ## Quick start

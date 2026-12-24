@@ -83,6 +83,8 @@ def render(folder, name, data=None):
                 svg=drawing(view), unsupported=len(view["unsupported"])
             )
     meta = dict(
+        materials=json.loads((folder / "materials.json").read_text(encoding="utf8"))
+        if (folder / "materials.json").exists() else [],
         drawings=drawings,
         project=(
             json.loads(project.read_text(encoding="utf8")) if project.exists() else None

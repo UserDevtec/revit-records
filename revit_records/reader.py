@@ -308,6 +308,8 @@ def _decode(source, out, display_name=None):
         details = project_info.decode(
             project, project_records, items, document.builtins
         )
+        for material in details["materials"]:
+            material.update(document.appearances.get(material["id"], {}))
         (out / "project_info.json").write_text(
             json.dumps(details, indent=2, ensure_ascii=False, allow_nan=False),
             encoding="utf-8",
@@ -337,6 +339,13 @@ def _decode(source, out, display_name=None):
             row["outside_element_table"] = True
     if source.suffix.lower() == ".rfa":
         from revit_records.decode.builtin_fields import fields, LABELS
+        from revit_records.decode.project_info import material_catalog
+        import json
+
+        materials = material_catalog(document.builtins)
+        for material in materials:
+            material.update(document.appearances.get(material["id"], {}))
+        (out / "materials.json").write_text(json.dumps(materials), encoding="utf8")
 
         indexed = {r["id"]: r for r in items}
 
@@ -362,6 +371,14 @@ def _decode(source, out, display_name=None):
                             )
                         ] = ifc
                 if row:
+                    if row.get("kind") == "FreeFormElement":
+                        mask = values.get(-1001808, 0)
+                        if mask & 0xE000:
+                            row["detail_levels"] = [
+                                level for level in (1, 2, 3) if mask & (1 << (12 + level))
+                            ]
+                        if values.get(-1002107, -1) > 0:
+                            row["material_id"] = values[-1002107]
                     row["builtin_parameters"] = [
                         dict(id=k, name=LABELS[k], value=v) for k, v in values.items()
                     ]
@@ -428,6 +445,7 @@ def _decode(source, out, display_name=None):
                     "builtin_parameters",
                     "local_extrusions",
                     "_faces",
+                    "_finish_ids",
                 )
             ),
         )

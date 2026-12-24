@@ -50,7 +50,12 @@ def material(v, h):
             text = read_text(v, loc + 8)
             if text is not None:
                 values[pid] = text
-    for j in range(start, min(start + 8192, len(v) - 84), 2):
+    # Optional parameter data can change byte parity. Searching alternating
+    # offsets skipped the actual name and picked up nested asset properties.
+    marker = v.find(bytes.fromhex("ffffffff6401"), start, start + 8192)
+    for j in ([marker + 6] if marker >= 0 else range(start, min(start + 8192, len(v) - 84))):
+        if j + 4 > len(v):
+            continue
         n = struct.unpack_from("<I", v, j)[0]
         if not 0 < n <= 2048:
             continue
@@ -90,6 +95,26 @@ def material(v, h):
             )
             break
     return values
+
+
+def appearance(v):
+    """Keep the original asset values. Texture references are not pixel data."""
+    info = {}
+    if "unifiedbitmap_Bitmap".encode("utf-16le") in v:
+        info["texture_reference"] = True
+    for key in ("opaque_albedo", "generic_diffuse", "surface_albedo"):
+        token = struct.pack("<I", len(key)) + key.encode("utf-16le")
+        offset = v.find(token)
+        if offset < 0:
+            continue
+        end = offset + len(token) + 14
+        if end + 32 > len(v) or v[end - 6:end] != bytes.fromhex("ffffffffa501"):
+            continue
+        values = struct.unpack_from("<4d", v, end)
+        if all(0 <= n <= 1 for n in values):
+            info.update(asset_field=key, asset_rgba=values)
+            break
+    return info
 
 
 def stored(v, ident):

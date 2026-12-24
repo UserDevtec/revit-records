@@ -406,6 +406,8 @@ def export(out, items):
                 continue
             vertices = {}
             elements = []
+            finishes = r.pop("_finish_ids", [])
+            mapped = []
             for index, face in enumerate(faces):
                 if index == r.get("photometric_start"):
                     r["photometric_start_index"] = len(elements)
@@ -417,9 +419,13 @@ def export(out, items):
                         ids.append(idx)
                 if len(ids) >= 3 or len(ids) == len(face) == 2:
                     elements.append(ids)
+                    if index < len(finishes):
+                        mapped.append(finishes[index])
             if not elements:
                 continue
             meshes[r["id"]] = [list(vertices), elements]
+            if len(mapped) == len(elements) and any(mapped):
+                r["face_material_ids"] = mapped
             f.write(f"o {r['kind']}_{r['id']}\n")
             for x, y, z in vertices:
                 f.write(f"v {x} {y} {z}\n")

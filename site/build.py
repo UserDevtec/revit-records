@@ -41,6 +41,8 @@ template = (package / "reports/templates/webgl.html").read_text(encoding="utf8")
 copyfile("examples/atlas/Atlas.html", out / "Atlas.html")
 for source in (
     Path("site/house.html"),
+    Path("examples/finishes/Finishes.html"),
+    Path("examples/finishes/DetailLevels.html"),
     Path("examples/browser/DrawingSet.html"),
     Path("examples/webgl/Nested.html"),
     Path("examples/webgl/Bay.html"),

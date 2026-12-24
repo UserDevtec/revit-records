@@ -288,6 +288,8 @@ class Document:
         self.shaft_links = defaultdict(list)
         self.stair_records = {}
         self.widths = {}
+        self.assemblies = {}
+        self.appearances = {}
         self.groups = {}
         self.forms = defaultdict(list)
 
@@ -333,6 +335,10 @@ class Document:
             from revit_records.decode.builtin_fields import stored
 
             self.builtins[ident] = stored(v, ident)
+            if tag == "a30a":
+                from revit_records.decode.builtin_fields import appearance
+
+                self.appearances[ident] = appearance(v)
         if tag in ("dd0d", "e50d", "ec0d"):
             label = read_text(v, 133)
             if label and label.isprintable():
@@ -398,11 +404,15 @@ class Document:
                 pos = v.find(bytes.fromhex("ffffffffbe10"), 150, 550)
                 if pos >= 0:
                     offset = pos + 6
+            elif tag == "4108":
+                marker = v.find(bytes.fromhex("ffffffff6401"), 140, 550)
+                if marker >= 0:
+                    offset = marker + 6
             label = read_text(v, offset)
             if label and label.isprintable():
                 self.names[ident] = label
-                pos = offset + 14 + len(label.encode("utf-16le"))
-                if tag == "5b02" and len(v) >= pos + 8:
+                pos = offset + (12 if tag == "4108" else 14) + len(label.encode("utf-16le"))
+                if tag in ("5b02", "4108") and len(v) >= pos + 8:
                     n = struct.unpack_from("<I", v, pos - 4)[0]
                     if not (1 <= n <= 128 and pos + 41 * n <= len(v)):
                         return
@@ -410,7 +420,18 @@ class Document:
                         struct.unpack_from("<d", v, pos + j * 41)[0] for j in range(n)
                     ]
                     if all(0 <= d < 50 for d in layers) and 0.001 < sum(layers) < 50:
-                        self.widths[ident] = mm(sum(layers))
+                        if tag == "5b02":
+                            self.widths[ident] = mm(sum(layers))
+                        assembly = dict(layers=[
+                            dict(width_mm=mm(d), material_id=struct.unpack_from("<q", v, pos + j * 41 + 8)[0])
+                            for j, d in enumerate(layers)
+                        ])
+                        end = pos + n * 41
+                        if end + 12 <= len(v):
+                            pattern, color = struct.unpack_from("<qI", v, end)
+                            if pattern > 0 and color < 1 << 24:
+                                assembly.update(coarse_pattern_id=pattern, coarse_color="#" + v[end+8:end+11].hex())
+                        self.assemblies[ident] = assembly
             return
         if (
             tag in ("2706", "1a06")
@@ -849,13 +870,14 @@ class Document:
             ):
                 obj["head_height_mm"] = round(obj["sill_mm"] + obj["height_mm"], 3)
             if obj["kind"] in ("Wall", "Floor") and ident in self.cached:
+                finish_ids = []
                 faces = [
                     face
                     for group in (
-                        surface_mesh(self.cached[ident], wall=True)
-                        or surface_mesh(self.cached[ident], wall=True, extra_edges=True)
-                        or surface_mesh(self.cached[ident])
-                        or surface_mesh(self.cached[ident], wall=True, repair=True)
+                        surface_mesh(self.cached[ident], wall=True, finish_ids=finish_ids)
+                        or surface_mesh(self.cached[ident], wall=True, extra_edges=True, finish_ids=finish_ids)
+                        or surface_mesh(self.cached[ident], finish_ids=finish_ids)
+                        or surface_mesh(self.cached[ident], wall=True, repair=True, finish_ids=finish_ids)
                     )
                     for face in group
                 ]
@@ -871,6 +893,10 @@ class Document:
                     )
                 ):
                     obj["_faces"] = faces
+                    if len(finish_ids) == len(faces):
+                        obj["_finish_ids"] = [
+                            k if -1002550 in self.builtins.get(k, {}) else None for k in finish_ids
+                        ]
                     obj["geometry_source"] = "linked " + obj["kind"].lower() + " faces"
             if obj["kind"] == "Wall":
                 wall_data = obj.pop("_wall_data", b"")
@@ -940,6 +966,8 @@ class Document:
                 wall_quantities(obj)
             if obj.get("type_id") in self.names:
                 obj["type_name"] = self.names[obj["type_id"]]
+            if obj["kind"] in ("Wall", "Floor") and obj.get("type_id") in self.assemblies:
+                obj.update(self.assemblies[obj["type_id"]])
         if self.cad_instances:
             from revit_records.decode.systems import cad_lines
 

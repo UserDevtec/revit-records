@@ -238,6 +238,24 @@ def repair_frames(v, planes, pattern):
         valid.update(found)
 
 
+def face_finishes(data):
+    """Map edge-loop references to material IDs in cached surface descriptors."""
+    refs = {}
+    for m in re.finditer(rb"....\x7f\x05\x00{4}", data, re.S):
+        j = m.start()
+        if j < 4 or data[j-2] != 8:
+            continue
+        if data[j+14:j+16] == b"\xa5\x08":
+            pos = j + 20
+        elif data[j+10:j+18] == bytes(8):
+            pos = j + 18
+        else:
+            continue
+        if pos + 8 <= len(data):
+            refs[struct.unpack_from("<I", data, j)[0]] = struct.unpack_from("<q", data, pos)[0]
+    return refs
+
+
 def surface_mesh(
     v,
     wall=False,
@@ -252,6 +270,7 @@ def surface_mesh(
     extra_edges=False,
     shaft=False,
     symbol_details=False,
+    finish_ids=None,
 ):
     tapered = {} if recover_tapers and wall else None
     planes = wall_frames(v, tapered) if wall else frames(v)
@@ -288,6 +307,8 @@ def surface_mesh(
     if recover_tapers and wall:
         translated_rails(v, planes, pattern)
     seams = []
+    refs = face_finishes(v) if finish_ids is not None else {}
+    finishes = defaultdict(set)
     for m in re.finditer(pattern, v):
         j = m.start()
         if j + 96 > len(v):
@@ -305,6 +326,10 @@ def surface_mesh(
             continue
 
         seams.append((a, b, points, j))
+        if refs:
+            for key, link in ((a, e), (a, f), (b, d), (b, g)):
+                if link in refs:
+                    finishes[key].add(refs[link])
         # Infer the signed minor radius of a toroidal bend from a shared
         # circular edge on a cylinder. Validate the entire seam before use.
         for first, second, idx in ((a, b, 0), (b, a, 2)):
@@ -438,19 +463,28 @@ def surface_mesh(
                 for k, edges in group.items()
                 if rings([list(e) for e in edges])
             }
+        owners = [] if finish_ids is not None else None
         faces = component_mesh(
-            planes, group, modes, recover_tapers, trim_chords, symbol_details
+            planes, group, modes, recover_tapers, trim_chords, symbol_details, owners
         )
         if faces:
             components.append(faces)
+            if owners is not None:
+                for key in owners:
+                    ids = finishes[key]
+                    finish_ids.append(next(iter(ids)) if len(ids) == 1 else None)
     return components
 
 
 def component_mesh(
-    planes, paths, modes, family_form=False, trim_chords=False, symbol_details=False
+    planes, paths, modes, family_form=False, trim_chords=False, symbol_details=False, owners=None
 ):
     result = []
+    previous = None
     for key, edges in paths.items():
+        if owners is not None:
+            owners.extend([previous] * (len(result) - len(owners)))
+            previous = key
         frame = planes[key]
         faces = None
         if (
@@ -726,6 +760,8 @@ def component_mesh(
                 continue
         for face in faces:
             result.append([project(frame, point[:2], modes[key]) for point in face])
+    if owners is not None:
+        owners.extend([previous] * (len(result) - len(owners)))
     return result
 
 

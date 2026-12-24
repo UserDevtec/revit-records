@@ -185,6 +185,9 @@ def view(v, tag, key):
         (-1012103, "phase_filter_id", "q"),
         (-1011002, "detail_level", "i"),
     ]:
+        # Rendered ImageViews do not expose a model detail level.
+        if tag == "7d04" and label == "detail_level":
+            continue
         j = v.find(struct.pack("<q", pid), end)
         if j >= 0 and j + 16 <= len(v):
             value = struct.unpack_from("<" + fmt, v, j + 8)[0]
@@ -273,8 +276,8 @@ def graphic(key, v):
     )
 
 
-def decode(data, records, items, builtins):
-    library, graphics, materials = [], [], []
+def material_catalog(builtins):
+    materials = []
     for k, values in builtins.items():
         if -1140355 not in values:
             continue
@@ -289,6 +292,12 @@ def decode(data, records, items, builtins):
         if isinstance(values.get(-1002550), int) and 0 <= values[-1002550] <= 0xFFFFFF:
             row["color"] = "#" + values[-1002550].to_bytes(3, "little").hex()
         materials.append(row)
+    return materials
+
+
+def decode(data, records, items, builtins):
+    library, graphics = [], []
+    materials = material_catalog(builtins)
     phases, views, sheets, locations, revisions, ports, types = (
         {},
         {},

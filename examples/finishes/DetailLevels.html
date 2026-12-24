@@ -1,0 +1,1232 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Revit Records · WebGL</title>
+<style>
+[hidden]{display:none!important}
+:root{--border:#dfe4eb;--blue:#245ad9;--tint:#eaf1ff;--muted:#657389;--shadow:0 2px 6px #142b5110,0 6px 20px #142b5108}
+*{box-sizing:border-box;scrollbar-width:thin;scrollbar-color:#d6dde7 transparent}
+body{margin:0;height:100dvh;color:#222d3e;display:flex;flex-direction:column;font:13px/1.45 "Segoe UI",system-ui,sans-serif}
+header,footer,.paneTitle,nav,.tools,.corner,#controls,.actions,.cat,.row{display:flex;align-items:center;gap:6px}
+header{height:48px;padding:0 16px;gap:16px;border-bottom:1px solid var(--border)}
+header b{color:var(--blue)}header strong{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+main{position:relative;display:flex;min-height:0;flex:1}
+aside{flex:none;width:clamp(222px,19vw,288px);background:white;overflow:auto;padding:0 14px 14px;border-right:1px solid var(--border)}
+aside:last-child{width:clamp(246px,20vw,310px);border:0;border-left:1px solid var(--border)}
+.paneTitle{margin:0 -14px 14px;padding:0 12px 0 16px;height:46px;background:#fff;position:sticky;top:0;z-index:1;border-bottom:1px solid var(--border);gap:9px}
+h2{font-size:14px;font-weight:600;flex:1;margin:0}
+h3{font-size:11px;color:var(--muted);letter-spacing:.07em;text-transform:uppercase;margin:18px 0 8px}
+button,input,select{background:white;border:1px solid var(--border);padding:7px 10px;font:inherit;color:inherit;border-radius:6px;max-width:100%;accent-color:var(--blue)}
+button,select,summary,input[type=range]{cursor:pointer}
+button:hover,button[aria-pressed=true],.on{background:var(--tint);color:var(--blue)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #6394ff}
+input[type=search],select{width:100%;margin-bottom:9px}
+#query{background:#f6f8fb;padding-left:31px}
+.search{position:relative}.search svg{position:absolute;left:9px;top:8px;color:var(--muted)}
+small,dt,footer{font-size:12px;color:var(--muted)}
+#controls{margin:8px 0}#controls button{border:0;font-size:12px;padding:5px 7px;font-weight:600}
+#reset{margin-left:auto;color:var(--blue)}
+#summary{display:block;margin:10px 0 6px}
+.cat,.row{border:0;width:100%;text-align:left;gap:9px;padding:7px 6px}
+.cat i,.row i{width:10px;height:10px;border-radius:3px;flex-shrink:0}
+.cat span,.row span{flex:1;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.row small,.cat small{font-variant-numeric:tabular-nums}
+#list{max-height:36vh;overflow:auto;margin:-6px -5px 12px}
+#list:empty{display:none}
+#list+.paneTitle{position:static;border-top:1px solid var(--border)}
+#details,#family{overflow-wrap:anywhere}#details>p{color:var(--muted);text-align:center;padding:12px;line-height:1.6}
+#details>p svg{display:block;margin:0 auto 10px;width:25px;height:25px}
+dl{margin:6px 0}dt{padding-top:5px}dd{margin:2px 0 5px;border-bottom:1px solid #edf0f5;padding-bottom:5px;overflow-wrap:anywhere}
+summary{font-weight:600;margin:12px 0}.actions{flex-wrap:wrap;margin:10px 0}
+#coverage{margin-top:16px;border-top:1px solid var(--border)}
+section{position:relative;min-width:0;flex:1;background:radial-gradient(circle,#d8dfe9 .75px,transparent 1px) 50% 50%/20px 20px,#f5f7fa;overflow:hidden}
+canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+svg.icon{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.iconBtn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;padding:7px}
+nav,.tools,.corner,#cutPanel,#notice{position:absolute}
+nav,.tools,#cutPanel,#notice,.corner>button{background:white;border:1px solid var(--border);border-radius:9px;box-shadow:var(--shadow);padding:4px;gap:3px}
+nav,.corner{top:14px;left:14px}nav{font-size:12px;font-weight:500}
+.corner{left:auto;right:14px}.corner>button{padding:9px}
+.tools,#cutPanel{bottom:18px;left:50%;transform:translateX(-50%)}
+.tools .iconBtn{padding:9px}.tools svg{width:19px;height:19px}
+.sep{height:20px;border-left:1px solid var(--border);margin:0 4px}
+#cutPanel{bottom:76px;padding:10px 14px;white-space:nowrap}
+#clip{vertical-align:middle;padding:0}#lightControl{display:block}
+#cube{position:absolute;right:12px;top:60px;width:86px;height:86px;filter:drop-shadow(0 3px 3px #38518014)}
+#cube polygon{cursor:pointer;stroke:#8796ad;stroke-width:1.1;stroke-linejoin:round}
+#cube polygon:hover{fill:#b5d1ff}
+#cube text{font:600 10px "Segoe UI",sans-serif;fill:#455771;pointer-events:none}
+#axis{position:absolute;left:12px;bottom:12px;width:80px;height:80px;pointer-events:none}
+#notice{left:10%;right:10%;top:38%;padding:16px;text-align:center}
+footer{padding:5px 14px;border-top:1px solid var(--border);gap:16px;font-size:11px}
+#status{margin-right:auto}#status:before{content:"";display:inline-block;width:7px;height:7px;background:#28a678;border-radius:50%;margin-right:7px}
+#projectOpen{white-space:nowrap}
+@media(max-width:1050px){footer span:last-child{display:none}#axis{width:55px;bottom:70px}aside:last-child{width:225px}}
+@media(max-width:890px){aside{position:absolute;inset:0 auto 0 0;z-index:2;box-shadow:var(--shadow);width:min(290px,88vw)}aside:last-child{left:auto;right:0;width:min(290px,88vw)}}
+@media(max-width:550px){#axis,footer span:nth-child(2),nav svg.icon{display:none}nav{left:7px}.corner{right:7px}footer{gap:4px}header b{display:none}.tools .iconBtn{padding:7px}#cube{width:65px;top:56px}nav .iconBtn{padding:7px 6px}#projectOpen{font-size:0;gap:0}}
+
+#projectDialog{width:min(920px,92vw);max-height:86dvh;box-sizing:border-box;border:none;border-radius:12px;padding:0;color:#173547;box-shadow:0 12px 60px #102e3c44}
+#projectDialog::backdrop{background:#102e3c80}
+#projectBar{display:flex;align-items:center;gap:12px;padding:16px 21px;background: #1c2a42;color:white}
+#projectBar h2{flex:1;margin:0}#projectBar button{color:#173547}
+#projectTabs{display:flex;flex-wrap:wrap;gap:5px;padding:12px 20px;background:#f1f6f7}
+#projectTabs button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:white}
+#projectBody{overflow:auto;padding:0 22px 18px;max-height:48dvh}
+#projectBody dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:0 20px}
+#projectBody dt{grid-row:auto;margin-top:8px}#projectBody dd{white-space:pre-wrap;min-height:24px}
+#projectBody select{padding:9px 14px;max-width:100%;margin-top:14px;background:white;color:inherit;border:1px solid #aebfc6;border-radius:6px}
+#graphicsPanel{margin-bottom:10px}#graphicsPanel label{display:block;color:var(--muted);font-weight:600;margin-bottom:5px}#graphicsHint{display:block;line-height:1.4}
+#projectBody table{border-collapse:collapse;width:100%;text-align:left;font-size:13px}
+#projectBody th,#projectBody td{padding:9px 10px;border-bottom:1px solid #e4ebee;vertical-align:top;min-width:60px}
+#projectBody th{white-space:nowrap;position:sticky;top:0;background:white;color:#507182}
+#projectBody td{max-width:290px;overflow-wrap:anywhere}
+#projectHint{padding:10px 22px;display:block;background:#f1f6f7}
+@media(max-width:710px){header{gap:8px;padding:10px}#projectBar{flex-wrap:wrap}#projectBody{max-height:45dvh}#projectTabs{padding:6px}#projectTabs button{padding:5px}}
+#atlas:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:12px}
+#atlas button{padding:7px 4px;font-size:12px}
+#atlas button[aria-pressed=true]{color:white;background:var(--blue);border-color:var(--blue)}
+#studyNote{background:#eff4ff;color:#344968;padding:12px;border-left:3px solid #678ee4;border-radius:4px;font-size:13px;margin:10px 0}
+#finishPanel{margin:12px 0;padding:9px 0;border-block:1px solid var(--border)}
+#finishPanel select,#wallCut{width:100%;margin:4px 0 7px}
+#finishSummary{display:block;color:var(--muted)}
+#assemblyDialog{width:min(580px,94vw);padding:20px;border:1px solid var(--border);border-radius:8px;color:#213452}
+#assemblyDialog::backdrop{background:#12243e55}
+.layerChart{display:flex;height:42px;border:1px solid #334455;margin:6px 0}
+.layerChart span+span{border-left:1px solid #334455}
+</style>
+<header><b>REVIT RECORDS</b><strong id="title"></strong><a href="index.html" id="classic">Classic view</a></header>
+<dialog id="assemblyDialog"><button id="closeCuts" style="float:right">Close</button><h2>Assembly sections</h2><select id="cutLevel" aria-label="Section detail"><option value="1">Coarse</option><option value="2">Medium</option><option value="3">Fine</option></select><p>Relative layer widths · material shading colors · patterns omitted</p><div id="cutList"></div></dialog>
+<dialog id="projectDialog" aria-labelledby="projectTitle"><div id="projectBar"><h2 id="projectTitle">Project information</h2><button id="projectSave">Export JSON</button><button id="projectClose" aria-label="Close project information">Close</button></div><div id="projectTabs"></div><div id="projectBody"></div><small id="projectHint">Read locally from the RVT. Saved reports can contain project addresses and coordinates.</small></dialog>
+<main><aside id="browser">
+<div class="paneTitle" data-icon="browser"><h2>Model browser</h2><button id="browserClose" data-icon="left" title="Hide model browser"></button></div>
+<div id="atlas" hidden></div><div class="search" data-icon="search"><input id="query" type="search" placeholder="ID, family, type or mark" aria-label="Search model"></div>
+<div id="graphicsPanel" hidden><label for="graphicsView">View graphics</label><select id="graphicsView"><option value="">All model geometry</option></select><small id="graphicsHint"></small></div>
+<div id="finishPanel" hidden><label for="appearanceMode">Visual style</label><select id="appearanceMode"><option value="shaded">Shaded</option><option value="flat">Consistent colors</option><option id="assetOption" value="asset">Appearance · preview</option><option value="categories">Category colors</option></select>
+<label for="detailMode">Detail level</label><select id="detailMode"><option value="0">By view</option><option value="1">Coarse</option><option value="2">Medium</option><option value="3">Fine</option></select>
+<button id="wallCut">Assembly sections</button><button id="sliceWalls" style="width:100%;margin-bottom:6px">Cut through walls</button><small id="finishSummary"></small></div>
+<select id="level" aria-label="Level"><option value="">All levels</option></select>
+<select id="scope" aria-label="Record scope"><option value="physical">Physical geometry</option><option value="volumes">Rooms and spaces</option><option value="analysis">Analytical geometry</option><option value="all">All geometry</option><option value="bounds">Bounds only</option><option value="records">Records without geometry</option></select>
+<label id="lightControl" hidden><input type="checkbox" id="light">Light distribution</label><div id="controls"><button id="all">All categories</button> <button id="reset">Reset</button></div><small id="summary"></small><div id="cats"></div>
+<details id="coverage"><summary>Coverage</summary><div id="counts"></div><small>Records can include types, views and annotations. A record without a mesh is not necessarily a missing solid.</small></details></aside>
+<section><canvas id="canvas" aria-label="Interactive 3D model"></canvas>
+<nav aria-label="Views">
+<button id="browserOpen" data-icon="left" title="Model browser"></button>
+<button id="iso" data-icon="iso">3D</button><button id="top" data-icon="top">Plan</button><button id="front" data-icon="front">Front</button>
+</nav>
+<div class="corner"><button id="openDrawings" hidden style="background:#215b9a;color:white">Project Browser</button><button hidden id="projectOpen" data-icon="info">Project information</button><button id="inspectorOpen" data-icon="right" title="Elements and properties"></button></div>
+<svg id="cube" viewBox="0 0 100 100" text-anchor="middle" aria-label="Click a face to change view"></svg>
+<svg id="axis" viewBox="0 0 100 100" text-anchor="middle" aria-hidden="true"></svg>
+<div class="tools" role="group" aria-label="Navigation">
+<button id="orbit" data-icon="orbit" title="Orbit"></button><button id="pan" data-icon="pan" title="Pan"></button><i class="sep"></i>
+<button id="minus" data-icon="minus" title="Zoom out"></button><button id="plus" data-icon="plus" title="Zoom in"></button>
+<button id="fit" data-icon="fit" title="Fit"></button><i class="sep"></i>
+<button id="cut" data-icon="cut" title="Cut height" aria-controls="cutPanel" aria-pressed="false"></button></div>
+<div id="cutPanel" hidden><label>Cut height <input id="clip" type="range" min="0" max="100" value="100" aria-label="Cut height"></label></div>
+<div id="notice" hidden></div></section>
+<aside id="inspector"><div class="paneTitle" data-icon="elements"><h2>Elements</h2><button id="inspectorClose" data-icon="right" title="Hide elements and properties"></button></div>
+<div id="list"></div><div class="paneTitle" data-icon="properties"><h2>Properties</h2></div>
+<div id="details"></div><div id="family"></div></aside></main>
+<footer><span id="status">Loading model…</span><span id="stats"></span><span>Drag to orbit · Shift + drag to pan · Wheel to zoom</span></footer>
+<script type="application/json" id="info">{"materials":[{"id":252,"name":"Default","transparency":0,"smoothness":50,"shininess":64,"color":"#7f7f7f"},{"id":253,"name":"Default Roof","transparency":0,"smoothness":50,"shininess":64,"color":"#007f00"},{"id":254,"name":"Default Wall","transparency":0,"smoothness":50,"shininess":64,"color":"#7f7f7f"},{"id":255,"name":"Glass","transparency":75,"smoothness":50,"shininess":64,"color":"#0000ff"},{"id":1237,"name":"Poche","transparency":0,"smoothness":50,"shininess":64,"color":"#0000ff"},{"id":1840,"name":"Default Light Source","transparency":75,"smoothness":50,"shininess":64,"color":"#ffff00"},{"id":2822,"name":"Analytical Panels","transparency":50,"smoothness":50,"shininess":64,"color":"#fbc599"},{"id":2936,"name":"RR Base","transparency":0,"smoothness":50,"shininess":64,"color":"#697988"},{"id":2938,"name":"RR Body","transparency":0,"smoothness":50,"shininess":64,"color":"#ba562d"},{"id":2940,"name":"RR Cap","transparency":0,"smoothness":50,"shininess":64,"color":"#38958b"},{"id":2942,"name":"RR Trim","transparency":0,"smoothness":50,"shininess":64,"color":"#eabb50"}],"drawings":{},"project":null,"name":"DetailLevels.rfa","categories":{"-2010001":"Point Clouds","-2009060":"Structural Rebar Couplers","-2009038":"Plates","-2009041":"Bolts","-2000079":"Area Boundaries","-2000321":"Curtain Wall Grids","-2009030":"Structural Connections","-2009017":"Structural Fabric Areas","-2009016":"Structural Fabric Reinforcement","-2009013":"Rebar Shape","-2009009":"Structural Path Reinforcement","-2009003":"Structural Area Reinforcement","-2009000":"Structural Rebar","-2008234":"Plumbing Equipment","-2008232":"Mechanical Control Devices","-2008231":"MEP Ancillary Framing","-2008228":"MEP Fabrication Ductwork Stiffeners","-2008212":"MEP Fabrication Containment","-2008208":"MEP Fabrication Pipework","-2008203":"MEP Fabrication Hangers","-2008193":"MEP Fabrication Ductwork","-2008163":"Pipe Segments","-2008161":"Pipe Placeholders","-2008160":"Duct Placeholders","-2008150":"Cable Tray Runs","-2008149":"Conduit Runs","-2008128":"Conduit Fittings","-2008126":"Cable Tray Fittings","-2008125":"Routing Preferences","-2008124":"Duct Linings","-2008123":"Duct Insulations","-2008122":"Pipe Insulations","-2008107":"HVAC Zones","-2008101":"Switch System","-2008099":"Sprinklers","-2008087":"Lighting Devices","-2008085":"Fire Alarm Devices","-2008083":"Data Devices","-2008081":"Communication Devices","-2008079":"Security Devices","-2008077":"Nurse Call Devices","-2008075":"Telephone Devices","-2008055":"Pipe Accessories","-2008050":"Flex Pipes","-2008049":"Pipe Fittings","-2008043":"Piping Systems","-2008039":"Wires","-2008037":"Electrical Circuits","-2008020":"Flex Ducts","-2008016":"Duct Accessories","-2008015":"Duct Systems","-2008013":"Air Terminals","-2008010":"Duct Fittings","-2006274":"Structural Tendons","-2006271":"Expansion Joints","-2006261":"Vibration Management","-2006241":"Bridge Framing","-2006138":"Bearings","-2006135":"Bridge Decks","-2006133":"Bridge Cables","-2006131":"Piers","-2006130":"Abutments","-2003200":"Areas","-2003101":"Project Information","-2003100":"Sheets","-2001354":"Structural Stiffeners","-2001352":"RVT Links","-2001340":"Topography","-2001336":"Structural Trusses","-2001330":"Structural Columns","-2001327":"Structural Beam Systems","-2001320":"Structural Framing","-2001300":"Structural Foundations","-2001220":"Roads","-2001180":"Parking","-2001112":"Sheet Collections","-2001107":"Data Exchanges","-2001100":"Furniture Systems","-2001098":"Electrical Analytical Load Set","-2001079":"Toposolid","-2001077":"Electrical Analytical Transformer","-2001060":"Electrical Fixtures","-2001058":"Signage","-2001055":"Audio Visual Devices","-2001052":"Vertical Circulation","-2001049":"Fire Protection","-2001046":"Medical Equipment","-2001039":"Temporary Structures","-2001036":"Hardscape","-2001026":"Electrical Analytical Power Source","-2001023":"Electrical Analytical Transfer Switch","-2001021":"Electrical Analytical Bus","-2001012":"Alignments","-2001010":"Zone Equipment","-2001009":"Water Loops","-2001008":"Air Systems","-2000996":"Shaft Openings","-2001020":"Electrical Analytical Loads","-2000985":"Mechanical Equipment Sets","-2000982":"Coordination Model","-2000700":"Materials","-2000560":"Raster Images","-2000340":"Curtain Systems","-2000304":"Analysis Display Style","-2000303":"Analysis Results","-2000196":"Imports in Families","-2000194":"Masking Region","-2000190":"Filled region","-2000173":"Curtain Grids","-2000150":"Generic Annotations","-2009662":"Analytical Members","-2009664":"Analytical Panels","-2009665":"Analytical Openings","-2009645":"Analytical Nodes","-2009609":"Sun Path","-2009007":"Lower Value Prefix","-2008227":"Reference Lines","-2008118":"Reference Lines","-2008117":"Interior Fill","-2008073":"Insulation","-2008070":"Insulation","-2008068":"Lining","-2008067":"Insulation","-2008064":"Lining","-2008063":"Insulation","-2003602":"Reference","-2003601":"Interior","-2003400":"Mass","-2001357":"Location Lines","-2001356":"Location Lines","-2001341":"Triangulation Edges","-2001272":"Survey Point","-2001271":"Project Base Point","-2001121":"Light Source","-2001115":"Analytical Duct Segments","-2001113":"Analytical Pipe Segments","-2001083":"Folding Lines","-2000977":"Internal Origin","-2000976":"Local Coordinate System","-2000975":"Local Coordinate System","-2000974":"Local Coordinate System","-2000973":"Local Coordinate System","-2000972":"Local Coordinate System","-2000971":"Local Coordinate System","-2000939":"\u003cAbove> Up Arrows","-2000520":"Lights","-2000261":"Automatic Sketch Dimensions","-2000164":"Reference","-2000163":"Interior Fill","-2000162":"Reference","-2000161":"Interior Fill","-2000181":"Wall Sweeps","-2001392":"Slab Edges","-2000160":"Rooms","-2003600":"Spaces","-2008185":"Analytical Spaces","-2000269":"Parts","-2000947":"Handrails","-2000946":"Top Rails","-2001260":"Site","-2002000":"Detail Items","-2001370":"Entourage","-2000575":"Legend Components","-2000180":"Ramps","-2000107":"Guide Grid","-2001043":"Food Service Equipment","-2000530":"Reference Planes","-2000083":"Reference Lines","-2000014":"Windows","-2000023":"Doors","-2000120":"Stairs","-2000170":"Curtain Panels","-2000171":"Curtain Wall Mullions","-2001120":"Lighting Fixtures","-2001160":"Plumbing Fixtures","-2000948":"Rail Supports","-2001350":"Specialty Equipment","-2000127":"Balusters","-2000100":"Columns","-2001360":"Planting","-2008186":"Analytical Surfaces","-2000920":"Stair Landings","-2000919":"Stair Runs","-2000123":"Stair Supports","-2000126":"Railings","-2000240":"Levels","-2000080":"Furniture","-2001000":"Casework","-2001040":"Electrical Equipment","-2001140":"Mechanical Equipment","-2000011":"Walls","-2000997":"Rectangular wall openings","-2000032":"Floors","-2000045":"Sketch","-2000220":"Grids","-2000051":"Lines","-2000151":"Generic Models","-2008044":"Pipes","-2008000":"Ducts","-2008130":"Cable Trays","-2008132":"Conduits","-2000038":"Ceilings","-2000035":"Roofs"},"inventory":[],"family":null}</script>
+<script type="application/json" id="scene">{"counts":{"drawn_objects":4},"candidates":[{"id":2937,"kind":"FreeFormElement","geometry_source":"linked family faces","category_id":null,"parameter_keys":[],"design_option_id":-1,"bounds_3d_mm":[[-1219.2,-609.6,0.0],[1219.2,609.6,304.8]],"design_option":"Main Model","unique_id":"83e5d274-fe52-4500-bc67-a84a1f9210f3-00000b79","ifc_guid":"23vT9q$b950Bndg4eVaXkA","detail_levels":[1,2,3],"material_id":2936,"builtin_parameters":[{"id":-1006205,"name":"Visible","value":1},{"id":-1006200,"name":"Subcategory","value":-1},{"id":-1002107,"name":"Material","value":2936},{"id":-1001808,"name":"Visibility/Graphics Overrides","value":57406},{"id":-1140362,"name":"Category","value":-1},{"id":-1140363,"name":"Category","value":-1},{"id":-1013201,"name":"Design Option","value":-1}]},{"id":2939,"kind":"FreeFormElement","geometry_source":"linked family faces","category_id":null,"parameter_keys":[],"design_option_id":-1,"bounds_3d_mm":[[-914.4,-609.6,304.8],[914.4,304.8,1219.2]],"design_option":"Main Model","unique_id":"83e5d274-fe52-4500-bc67-a84a1f9210f3-00000b7b","ifc_guid":"23vT9q$b950Bndg4eVaXk8","detail_levels":[1,2,3],"material_id":2938,"builtin_parameters":[{"id":-1006205,"name":"Visible","value":1},{"id":-1006200,"name":"Subcategory","value":-1},{"id":-1002107,"name":"Material","value":2938},{"id":-1001808,"name":"Visibility/Graphics Overrides","value":57406},{"id":-1140362,"name":"Category","value":-1},{"id":-1140363,"name":"Category","value":-1},{"id":-1013201,"name":"Design Option","value":-1}]},{"id":2941,"kind":"FreeFormElement","geometry_source":"linked family faces","category_id":null,"parameter_keys":[],"design_option_id":-1,"bounds_3d_mm":[[-914.4,-609.6,1219.2],[609.6,304.8,1402.08]],"design_option":"Main Model","unique_id":"83e5d274-fe52-4500-bc67-a84a1f9210f3-00000b7d","ifc_guid":"23vT9q$b950Bndg4eVaXkE","detail_levels":[2,3],"material_id":2940,"builtin_parameters":[{"id":-1006205,"name":"Visible","value":1},{"id":-1006200,"name":"Subcategory","value":-1},{"id":-1002107,"name":"Material","value":2940},{"id":-1001808,"name":"Visibility/Graphics Overrides","value":49214},{"id":-1140362,"name":"Category","value":-1},{"id":-1140363,"name":"Category","value":-1},{"id":-1013201,"name":"Design Option","value":-1}]},{"id":2943,"kind":"FreeFormElement","geometry_source":"linked family faces","category_id":null,"parameter_keys":[],"design_option_id":-1,"bounds_3d_mm":[[-838.2,-419.1,1402.08],[838.2,419.1,1463.04]],"design_option":"Main Model","unique_id":"83e5d274-fe52-4500-bc67-a84a1f9210f3-00000b7f","ifc_guid":"23vT9q$b950Bndg4eVaXkC","detail_levels":[3],"material_id":2942,"builtin_parameters":[{"id":-1006205,"name":"Visible","value":1},{"id":-1006200,"name":"Subcategory","value":-1},{"id":-1002107,"name":"Material","value":2942},{"id":-1001808,"name":"Visibility/Graphics Overrides","value":32830},{"id":-1140362,"name":"Category","value":-1},{"id":-1140363,"name":"Category","value":-1},{"id":-1013201,"name":"Design Option","value":-1}]}],"meshes":{"2937":[[[-1219.2,-609.6,304.8],[1219.2,-609.6,304.8],[1219.2,609.6,304.8],[-1219.2,609.6,304.8],[-1219.2,609.6,0.0],[-1219.2,-609.6,0.0],[1219.2,609.6,0.0],[1219.2,-609.6,0.0]],[[0,1,2,3],[3,4,5,0],[2,6,4,3],[1,7,6,2],[0,5,7,1],[7,5,4,6]]],"2939":[[[-914.4,-609.6,1219.2],[914.4,-609.6,1219.2],[914.4,304.8,1219.2],[-914.4,304.8,1219.2],[-914.4,304.8,304.8],[-914.4,-609.6,304.8],[914.4,304.8,304.8],[914.4,-609.6,304.8]],[[0,1,2,3],[3,4,5,0],[2,6,4,3],[1,7,6,2],[0,5,7,1],[7,5,4,6]]],"2941":[[[-914.4,-609.6,1402.08],[609.6,-609.6,1402.08],[609.6,304.8,1402.08],[-914.4,304.8,1402.08],[-914.4,304.8,1219.2],[-914.4,-609.6,1219.2],[609.6,304.8,1219.2],[609.6,-609.6,1219.2]],[[0,1,2,3],[3,4,5,0],[2,6,4,3],[1,7,6,2],[0,5,7,1],[7,5,4,6]]],"2943":[[[-838.2,-419.1,1463.04],[838.2,-419.1,1463.04],[838.2,419.1,1463.04],[-838.2,419.1,1463.04],[-838.2,419.1,1402.08],[-838.2,-419.1,1402.08],[838.2,419.1,1402.08],[838.2,-419.1,1402.08]],[[0,1,2,3],[3,4,5,0],[2,6,4,3],[1,7,6,2],[0,5,7,1],[7,5,4,6]]]}}</script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id),info=JSON.parse($("info").textContent),scene=JSON.parse($("scene").textContent);
+$("title").textContent=info.name;document.title=info.name+" · Revit Records";
+const fmt=n=>n.toLocaleString("en-US"),el=(tag,text,parent)=>{const a=document.createElement(tag);a.textContent=text;parent.append(a);return a},
+button=(label,parent,fn)=>{const a=el("button",label,parent);a.onclick=fn;return a};
+const paths={
+ browser:"M3 4h7v6H3zM14 4h7v6h-7zM3 14h7v6H3zM14 14h7v6h-7z",
+ elements:"m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5",
+ left:"M3 4h18v16H3zM9 4v16",right:"M3 4h18v16H3zM15 4v16",
+ search:"M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0m-2 5 6 6",
+ iso:"m3 7 9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5m-9 5v10",
+ top:"M3 3h18v18H3zM3 12h10V3m0 9v4",
+ front:"M3 21V8l9-6 9 6v13zM9 21v-8h6v8",
+ fit:"M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6",
+ pan:"M8 11V5a1.5 1.5 0 0 1 3 0v5-7a1.5 1.5 0 0 1 3 0v7-5a1.5 1.5 0 0 1 3 0v6-3a1.5 1.5 0 0 1 3 0v7q0 7-7 7-4 0-6-3l-5-7q1-3 4 0l2 2z",
+ orbit:"M8 6c-9 1-8 9 4 10 13 0 13-9 3-10m3-3-4 3 4 3M8 10c1-10 7-10 8 0m0 3c-1 12-8 12-8 0",
+ plus:"M12 5v14M5 12h14",minus:"M5 12h14",
+ cut:"M5 9V4h14v5M5 15v5h14v-5M2 12h20m-16 8 5-5m1 5 5-5",
+ info:"M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v6m0-10v.5",
+ cursor:"m4 3 5 17 3-7 7-3zM14 14l6 6",
+ properties:"M4 6h5m4 0h7M4 17h10m4 0h2M9 4h4v4H9zM14 15h4v4h-4z"
+};
+const icon=name=>'<svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[name]+'"/></svg>';
+for(const node of document.querySelectorAll("[data-icon]")){
+ node.insertAdjacentHTML("afterbegin",icon(node.dataset.icon));
+ if(node.tagName==="BUTTON"){
+  node.classList.add("iconBtn");
+  node.setAttribute("aria-label",node.title||node.textContent);
+ }
+}
+if(location.href==="about:srcdoc"&&window.parent!==window){
+ document.querySelector("header").hidden=true;
+ window.ondragover=e=>{e.preventDefault();parent.postMessage("drag-files","*")};
+ window.ondrop=e=>{e.preventDefault();parent.postMessage({files:e.dataTransfer.files},"*")};
+}
+const compact=matchMedia("(max-width:890px)");
+function panel(side,open){
+ $(side).hidden=!open;
+ $(side+"Open").hidden=open;
+ if(open&&compact.matches)panel(side==="browser"?"inspector":"browser",false);
+}
+for(const side of ["browser","inspector"]){
+ $(side+"Open").onclick=()=>panel(side,true);
+ $(side+"Close").onclick=()=>panel(side,false);
+}
+function layout(){for(const side of ["browser","inspector"])panel(side,!compact.matches)}
+compact.onchange=layout;layout();
+document.addEventListener("keydown",event=>{
+ if(event.key==="Escape"){
+  $("cutPanel").hidden=true;$("cut").setAttribute("aria-pressed","false");
+  if(compact.matches)layout();
+ }
+});
+
+const rgb={Walls:"#bac9d0",Doors:"#d57c43",Windows:"#5aa7c7",Floors:"#76a89d",Roofs:"#a26f5f",Rooms:"#dbac65","Stair Runs":"#987bb5","Stair Landings":"#7859a2","Curtain Wall Mullions":"#546574","Curtain Panels":"#7bbac6","Generic Models":"#759bb1"};
+
+function color(cat){let hash=0;for(let ch of cat)hash=(hash*31+ch.charCodeAt(0))>>>0;return rgb[cat]||["#99b6be","#738b95","#b7aa91","#8da48b","#9a94be","#c88975","#76aba5"][hash%7]}
+const rows=new Map(scene.candidates.map(r=>[r.id,r]));
+for(let [id,category_id,tag,box] of info.inventory){
+ let r=rows.get(id);if(!r){r={id,category_id,kind:"Record"};rows.set(id,r)}
+ if(tag)r.record_tag=tag;if(box&&!r.bounds_3d_mm)r.bounds_3d_mm=box;
+}
+if(location.pathname.endsWith("/webgl.html")&&location.protocol==="http:"){
+ let a=el("a","Open file",$("classic").parentNode);a.href="../";
+ let save=el("a","Save 3D page",a.parentNode);save.href="webgl.html";save.download=info.name+".html";
+}else if(!location.pathname.endsWith("/webgl.html"))$("classic").hidden=true;
+const traces=new Set();
+if(info.family){
+ for(let [category,items] of [["Reference Planes",info.family.planes],["Reference Lines",info.family.lines]]){
+  for(let {id,name,start,end} of items){
+   if(!scene.meshes[id])scene.meshes[id]=[[start,end],[[0,1]]];
+   let r=rows.get(id)||{id};Object.assign(r,{category,name,start_mm:start,end_mm:end,kind:"Reference trace"});
+   rows.set(id,r);traces.add(id);
+  }
+ }
+ if(traces.size)$("scope").add(new Option("Reference traces","references"));
+}
+if([...rows.values()].some(r=>r.annotation_local))$("scope").add(new Option("Local annotations","annotations"));
+if([...rows.values()].some(r=>r.construction_operand))$("scope").add(new Option("Construction operands","operands"));
+const atlas=info.study||info.atlas||(info.name==="Atlas.rvt"&&[...rows.values()].some(r=>r.mark==="F14 - folded slab"));
+Object.assign(rgb,{"Structural Framing":"#588c9a",Plates:"#519d9a",Bolts:"#ec9950","Structural Connections":"#d78b52",Areas:"#44b2a1","Detail Items":"#ddb168"});
+if(atlas)Object.assign(rgb,{Walls:"#e7995b",Floors:"#45a59d","Analytical Panels":"#558cb6","Shaft Openings":"#ca552e"});
+let atlasTest=null;
+function setupAtlas(){
+ // The two comparison grids occupy the east half of the generated project.
+ const frame=r=>r.kind==="FamilyInstance"&&r.origin_mm?.[0]>=45000;
+ const native=r=>r.kind!=="DirectShape"&&!frame(r);
+ const wall=r=>/^W[0-9]/.test(r.mark)||r.kind==="FamilyInstance"&&r.origin_mm?.[1]>=5900&&r.origin_mm?.[1]<=6200;
+ const floor=r=>r.kind==="Floor";
+ const presets={
+  "Walls + floors":r=>wall(r)||floor(r),"Full model":()=>true,
+  "Walls":wall,"Floors":floor,
+  "Profiles":r=>/^W(0[789]|10|1[3456]) /.test(r.mark),"Openings":r=>/^W0[1234] /.test(r.mark),
+  "Services":r=>/^(Flex|Pipe|Duct|CableTray|Conduit)/.test(r.kind),"Stairs":r=>/^(Stairs|Railing)/.test(r.kind),
+  "Families":frame,"DirectShape":r=>r.kind==="DirectShape",
+  "Analysis":r=>/^Analytical(Member|Panel|Opening)$/.test(r.kind),
+  "Shaft":r=>r.kind==="ShaftOpening"||/^F(19|20) /.test(r.mark),
+  "Native set":native,"Equipment":r=>native(r)&&r.kind==="FamilyInstance"&&r.origin_mm?.[1]===26800
+ };
+ const panel=$("atlas");panel.hidden=false;
+ if(info.study){
+  const note=el("p","",panel.parentNode);note.id="studyNote";panel.after(note);
+  for(const key of Object.keys(presets))delete presets[key];
+  for(const [name,group] of Object.entries(info.study))presets[name]=r=>group.ids.includes(r.id);
+  $("scope").hidden=$("level").hidden=true;
+ }
+ for(const [name,test] of Object.entries(presets)){
+  const b=button(name,panel,()=>{
+   for(const a of panel.children)a.setAttribute("aria-pressed",String(a===b));
+   atlasTest=test;$("scope").value="all";$("query").value="";$("level").value="";$("clip").value=100;
+   az=name==="Shaft" ? -.62 : -.32;
+   tilt=name==="Floors" ? .99 : name==="Walls + floors" ? .81 : .55;
+   if(info.study){
+    if(panel.dataset.ready)window.routeSample?.({title:name});
+    const group=info.study[name];$("studyNote").textContent=group.note;
+    az=group.az??-.53;tilt=group.tilt??.62;
+    if(group.records)$("scope").value="records";
+   }
+   viewPicker.value="";applyView()
+  })
+ }
+ $("scope").onchange=()=>{
+  atlasTest=null;for(const a of panel.children)a.setAttribute("aria-pressed","false");
+  refresh()
+ };
+ const initialButton=[...panel.children].find(b=>b.textContent===window.siteRoute?.title);
+ (initialButton||panel.firstChild).click();panel.dataset.ready="1"
+}
+const byIndex=[null],groups=new Map(),levels=new Map();
+for(let r of rows.values()){
+ r.category=r.category||info.categories[r.category_id]||(r.category_id?"Category "+r.category_id:r.kind==="Record"?"Unclassified":r.kind);
+ if(r.kind==="Level")levels.set(r.id,r.name||String(r.id));
+ let mesh=scene.meshes[r.id];
+ r._group=r.annotation_local?"annotations":r.construction_operand?"operands":traces.has(r.id)?"references":mesh?(/Analytical/.test(r.category)?"analysis":["Rooms","Spaces"].includes(r.category)?"volumes":"physical"):r.bounds_3d_mm?"bounds":"records";
+ r._i=byIndex.length;byIndex.push(r);r._search=[r.id,r.category,r.name,r.family,r.type_name,r.mark,r.kind,r.comments,r.geometry_source].join(" ").toLowerCase();
+ groups.set(r._group,(groups.get(r._group)||0)+1);
+}
+for(let [id,name] of levels){const a=el("option",name,$("level"));a.value=id}
+for(let [k,n] of [["Geometry",Object.keys(scene.meshes).length],["Bounds only",groups.get("bounds")||0],["Other records",groups.get("records")||0]])el("p",k+" · "+fmt(n),$("counts"));
+function properties(parent,items){
+ let dl=el("dl","",parent);for(let [key,value] of items){if(value==null)continue;el("dt",String(key).replaceAll("_"," "),dl);el("dd",String(value),dl)}
+}
+function section(parent,title){let h=el("details","",parent);el("summary",title,h);return h}
+if(info.family){
+ let f=info.family;el("h3","Family structure",$("family"));
+ for(let p of f.parameters){let h=section($("family"),p.name+" · "+(p.instance?"Instance":"Type"));
+ properties(h,[["Storage",p.storage],["Group",p.group],["Spec",p.spec],["Formula",p.formula||(p.formula_present?"Unsupported expression":"—")],...p.values.map(v=>[v.type.trim()||"(blank)",v.value_mm!=null?v.value_mm+" mm":v.value]),...p.links.map(l=>["Owner "+l.owner,l.target_name||l.id])]);if(!p.links.length)el("small","No link found",h)}
+ for(let [label,refs] of [["Reference planes",f.planes],["Reference lines",f.lines]]){let h=section($("family"),label+" · "+refs.length);for(let r of refs)properties(h,[[r.name||r.id,r.start.join(", ")+" → "+r.end.join(", ")+" mm"]])}
+}
+</script>
+<script>
+"use strict";
+const cv=$("canvas"),gl=cv.getContext("webgl2",{antialias:true,alpha:true});
+const viewPicker=$("graphicsView"),filterDefs=new Map((info.project?.filters||[]).map(d=>[d.id,d]));
+const choices=[...(info.project?.views||[]),...(info.project?.templates||[])].filter(r=>r.visibility);
+const materials=new Map((info.project?.materials||info.materials||[]).map(m=>[m.id,m]));
+const visual=$("appearanceMode"),detail=$("detailMode");
+const assemblies=[...rows.values()].filter(r=>r.layers?.length&&scene.meshes[r.id]);
+const materialRows=[...rows.values()].filter(r=>(materials.has(r.material_id)||r.face_material_ids?.some(id=>materials.has(id)))&&scene.meshes[r.id]);
+const hasDetail=[...rows.values()].some(r=>r.detail_levels?.length);
+const finishPanel=$("finishPanel");
+finishPanel.hidden=!(assemblies.length||materialRows.length||hasDetail);
+visual.value=materialRows.length?"shaded":"categories";
+$("wallCut").hidden=!assemblies.length;
+$("sliceWalls").hidden=!assemblies.some(r=>r.kind==="Wall");
+$("assetOption").disabled=![...materials.values()].some(m=>m.asset_rgba&&!m.texture_reference);
+const levelsOfDetail=["","Coarse","Medium","Fine"];
+function detailOf(v){
+ return Number(detail.value)||v?.detail_level||3
+}
+function rgbChannels(hex){return [1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255)}
+function materialRGB(m){
+ if(visual.value==="asset"&&m?.asset_rgba&&!m.texture_reference)return m.asset_rgba.slice(0,3);
+ return m?.color?rgbChannels(m.color):null
+}
+function paintFinish(r,style){
+ const override=(style.surface_visible!==false&&style.surface_color)||(style.surface_background_visible!==false&&style.surface_background_color)||style.color;
+ const fallback=rgbChannels(override||r.display_color||color(r.category));
+ const use=!override&&visual.value!=="categories";
+ let alpha=1;
+ for(let i=r._first;i<r._last;i++){
+  const m=use&&materials.get(r._material?.[i-r._first]);
+  const col=(m&&materialRGB(m))||fallback;
+  if(m)alpha=Math.min(alpha,1-(m.transparency||0)/100);
+  verts.set(style.halftone?col.map(x=>.5*x+.5):col,i*7+3);
+ }
+ r._opacity=style.transparency==null?alpha:1-style.transparency/100
+}
+function finishSummary(){
+ const d=detailOf(choices.find(v=>String(v.id)===viewPicker.value));
+ $("finishSummary").textContent=levelsOfDetail[d]+(hasDetail?" visibility":" cuts")+" · "+materialRows.length+" objects with materials. "+
+ (visual.value==="asset"?"Base color preview. Textured surfaces use shading colors.":"Unmapped surfaces use category colors.")
+}
+function finishChange(){
+ for(const r of rows.values())if(r._box)paintFinish(r,r._style||{});
+ gl.bufferSubData(gl.ARRAY_BUFFER,0,verts);
+ finishSummary();updateGeometry(true);list();if(selected)select(selected)
+}
+visual.onchange=finishChange;
+detail.onchange=()=>{if(hasDetail){finishSummary();filter()}else finishChange()};
+function layerDiagram(parent,r,d){
+ const chart=el("div","",parent);chart.className="layerChart";
+ if(d===1){
+  chart.style.background=r.coarse_color||"#fff";
+  el("small",r.coarse_color?"Coarse fill · "+r.coarse_color:"No assigned coarse fill",parent)
+ }else{
+  for(const layer of r.layers){
+   const m=materials.get(layer.material_id),sw=el("span","",chart);
+   sw.style.flex=String(layer.width_mm);sw.style.background=m?.color||"#f4f4f4";
+   sw.title=m?.name||"By category";
+   el("div",sw.title+" · "+layer.width_mm+" mm"+(d===3&&m?" · "+m.color:""),parent)
+  }
+ }
+}
+function showCuts(){
+ const target=$("cutList");target.replaceChildren();
+ const seen=new Set(),d=detailOf(choices.find(v=>String(v.id)===viewPicker.value));
+ for(const r of assemblies){
+  if(seen.has(r.type_id)||r._hidden)continue;
+  seen.add(r.type_id);
+  el("h3",r.type_name||r.kind+" #"+r.type_id,target);
+  layerDiagram(target,r,d)
+ }
+ if(!seen.size)el("p","No visible assemblies.",target);
+ $("cutLevel").value=String(d)
+}
+$("wallCut").onclick=()=>{showCuts();$("assemblyDialog").showModal()};
+$("cutLevel").onchange=()=>{detail.value=$("cutLevel").value;finishChange();showCuts()};
+$("closeCuts").onclick=()=>$("assemblyDialog").close();
+// Split shared vertices only across material boundaries. Reuse positions within a finish.
+for(const r of materialRows){
+ const [points,faces]=scene.meshes[r.id];
+ if(materials.has(r.material_id)){r._material=Array(points.length).fill(r.material_id);continue}
+ if(faces.length!==r.face_material_ids.length)continue;
+ const keys=new Map(),vertices=[],ids=[];
+ const mapped=faces.map((face,i)=>face.map(j=>{
+  const id=r.face_material_ids[i],key=j+":"+id;
+  if(!keys.has(key)){keys.set(key,vertices.length);vertices.push(points[j]);ids.push(id)}
+  return keys.get(key)
+ }));
+ r._material=ids;scene.meshes[r.id]=[vertices,mapped]
+}
+finishSummary();
+function describeRule(n){
+ if(!n)return "Unsupported";
+ if(n.inverse)return "NOT ("+describeRule(n.inverse)+")";
+ if(n.children||n.rules)return "("+ (n.children||n.rules).map(describeRule).join(n.op==="LogicalOrFilter"?" OR ":" AND ")+")";
+ const label=({"-1001203":"Mark","-1010106":"Comments","-1001108":"Base offset"})[n.parameter]||n.parameter;
+ return label+" "+n.op.replace(/^Filter(String|Numeric)/,"").replace(/([a-z])([A-Z])/g,"$1 $2").toLowerCase()+" "+(n.parameter===-1001108?+(n.value*304.8).toFixed(6)+" mm":JSON.stringify(n.value));
+}
+function ruleText(f){return f?.selection?"Selection · "+f.selection.join(", "):describeRule(f?.tree)}
+function viewLabel(v){return (v.is_template?"Template · ":"")+v.name+" · "+v.kind+" #"+v.id}
+for(const v of choices)el("option",viewLabel(v),viewPicker).value=String(v.id);
+$("graphicsPanel").hidden=!choices.length;
+function applyView(){
+ if(info.initialView&&window.graphicsReady)window.routeSample?.({title:viewPicker.value||"all"});
+ const view=choices.find(v=>String(v.id)===viewPicker.value),g=view?.visibility;
+ const categories=new Map((g?.overrides||[]).map(o=>[o.id,o])),individual=new Map((g?.elements||[]).map(o=>[o.id,o]));
+ const hidden=new Set(g?.hidden_elements||[]),hiddenCats=new Set(g?.hidden||[]),styles=new Map();
+ let incomplete=!!g?.incomplete_overrides;
+ // Lower rows in the filter list supply defaults for higher-priority rows.
+ for(const a of [...(g?.filters||[])].reverse()){
+  if(!a.enabled)continue;
+  const def=filterDefs.get(a.id);
+  if(!def||def.unsupported||def.unresolved)incomplete=true;
+  for(const id of def?.matches||[]){
+   if(!a.visible)hidden.add(id);
+   else styles.set(id,{...styles.get(id),...a.style});
+  }
+ }
+ for(const r of rows.values()){
+  r._hidden=hidden.has(r.id)||hiddenCats.has(r.category_id);
+  if(!r._box)continue;
+  const s={...categories.get(r.category_id),...styles.get(r.id),...individual.get(r.id)};
+  r._style=g?s:null;
+  paintFinish(r,s);
+ }
+ gl.bufferSubData(gl.ARRAY_BUFFER,0,verts);
+ finishSummary();
+ $("graphicsHint").textContent=g?(incomplete?"Partial preview · some rules or styles could not be decoded.":"3D preview · stored visibility and approximate surface colors. No view range or cut patterns."):"";
+ refresh()
+}
+viewPicker.onchange=applyView;
+
+if(info.project){
+ const data=info.project,dialog=$("projectDialog"),body=$("projectBody"),tabs=$("projectTabs");
+ $("projectOpen").hidden=false;
+ $("projectOpen").onclick=()=>dialog.showModal();
+ $("projectClose").onclick=()=>dialog.close();
+ $("projectSave").onclick=()=>{
+  const link=document.createElement("a");
+  link.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));
+  link.download="project_info.json";link.click();setTimeout(()=>URL.revokeObjectURL(link.href),3000);
+ };
+ function cards(title,record){
+  el("h3",title,body);
+  const list=el("dl","",body);
+  for(const [key,value] of Object.entries(record)){
+   const tile=el("div","",list);
+   el("dt",key.replaceAll("_"," "),tile);el("dd",String(value),tile);
+  }
+  if(!list.childElementCount)el("small","No stored values found.",body);
+ }
+ function grid(records,keys,host=body){
+  if(!records.length){el("p","No matching records decoded.",host);return}
+  const table=el("table","",host),head=el("tr","",el("thead","",table)),rows=el("tbody","",table);
+  for(const key of keys)el("th",key==="id"?"ID":key.replaceAll("_"," ").replace(/^./,s=>s.toUpperCase()),head);
+  for(const record of records){
+   const tr=el("tr","",rows);
+   for(const key of keys){
+    let value=record[key];if(key==="scale"&&value)value="1:"+value;
+    if(Array.isArray(value))value=value.join(", ");
+    const cell=el("td",value==null?"-":String(value),tr);
+    if(key==="value"&&/^#[a-f0-9]{6}$/i.test(value)){cell.style.borderLeft="12px solid "+value}
+   }
+  }
+ }
+ function catalog(records,keys){
+  const search=el("input","",body);search.type="search";search.placeholder="Filter by name, ID or value";search.setAttribute("aria-label",search.placeholder);
+  const target=el("div","",body);
+  function refresh(){
+   const term=search.value.toLowerCase(),matches=records.filter(r=>keys.some(k=>String(r[k]??"").toLowerCase().includes(term)));
+   target.replaceChildren();el("small",fmt(matches.length)+" records",target);
+   grid(matches,keys,target);
+  }
+  search.oninput=refresh;refresh();
+ }
+ const formatStyle=s=>Object.entries(s||{}).filter(([k])=>k!=="id").map(([k,v])=>k.replaceAll("_"," ")+" "+v).join(" · ");
+ const sections=[
+ ["Overview",()=>{cards("Project information",data.information);cards("File",data.file);cards("Decoded records",{"Levels":data.levels.length,"Phases":data.phases.length,"Views":data.views.length,"Sheets":data.sheets.length,"Schedules":data.schedules?.length||0,"Revisions":data.revisions.length})}],
+ ["Levels & phases",()=>{el("h3","Levels",body);grid(data.levels,["name","elevation_mm","id"]);el("h3","Phases",body);grid(data.phases,["name","id"])}],
+ ["Views",()=>grid(data.views,["name","sheet_title","record_kind","kind","template","scale","level","phase","sheets","id"])],
+ ["View Templates",()=>{
+  const names=new Map(data.views.map(r=>[r.id,r.name+" #"+r.id]));
+  grid((data.templates||[]).map(t=>({...t,detail:["","Coarse","Medium","Fine"][t.detail_level],
+    applied_to:t.applied_to?.map(i=>names.get(i)),
+    exclusions:t.excluded_parameters?.map(i=>i===-1005150?"View scale":i)})),
+    ["name","kind","scale","detail","applied_to","exclusions","id"]);
+ }],
+ ["View Filters",()=>catalog((data.filters||[]).map(f=>({
+  name:f.name,rule:ruleText(f),categories:f.categories?.map(i=>info.categories[i]||i),matches:f.matches?.length,unresolved:f.unresolved,id:f.id
+ })),["name","rule","categories","matches","unresolved","id"])],
+ ["Visibility/Graphics",()=>{
+  const choices=[...data.views,...(data.templates||[])].filter(r=>r.visibility);
+  if(!choices.length){el("p","No supported graphics maps decoded.",body);return}
+  const priority=v=>(v.visibility.filters?.length||0)+(v.visibility.elements?.length||0)+(v.visibility.hidden_elements?.length||0)+v.visibility.overrides.length;
+  choices.sort((a,b)=>priority(b)-priority(a));
+  const select=el("select","",body);select.setAttribute("aria-label","View or template");
+  for(const v of choices)el("option",(v.is_template?"Template · ":"")+v.name+" · "+v.kind+" #"+v.id,select);
+  const target=el("div","",body);
+  const patterns=new Map(data.library.filter(r=>r.kind.endsWith("pattern")).map(r=>[r.id,r.name]));
+  const label=i=>info.categories[i]||"Category";
+  function show(){
+   const v=choices[select.selectedIndex],g=v.visibility;
+   target.replaceChildren();
+   if(v.template)el("p","Assigned template · "+v.template,target);
+   button("Apply to 3D",target,()=>{viewPicker.value=String(v.id);applyView();dialog.close()});
+   if(g.incomplete_overrides)el("p","Some overrides could not be read.",target);
+   if(g.filters?.length){
+    el("h3","View filters · in priority order",target);
+    grid(g.filters.map(a=>{
+     const f=filterDefs.get(a.id);
+     return {name:f?.name||a.id,enabled:a.enabled,visible:a.visible,rule:ruleText(f),matches:f?.matches?.length,style:formatStyle(a.style)};
+    }),["name","enabled","visible","rule","matches","style"],target);
+   }
+   if(g.hidden_elements?.length){
+    el("h3","Individually hidden",target);
+    grid(g.hidden_elements.map(id=>({id,category:rows.get(id)?.category,mark:rows.get(id)?.mark})),["id","category","mark"],target);
+   }
+   if(g.elements?.length){
+    el("h3","Individual overrides",target);
+    grid(g.elements.map(o=>({id:o.id,mark:rows.get(o.id)?.mark,style:formatStyle(o)})),["id","mark","style"],target);
+   }
+
+   el("h3","Category overrides",target);
+   const fields=[];
+   for(const o of g.overrides)for(const [field,value] of Object.entries(o)){
+    if(field==="id")continue;
+    const pattern=/(pattern|fill|background)$/.test(field)&&patterns.get(value);
+    fields.push({category:label(o.id),id:o.id,setting:field.replaceAll("_"," "),
+      value:pattern?pattern+" #"+value:field==="transparency"?value+"%":value});
+   }
+   if(fields.length)grid(fields,["category","id","setting","value"],target);
+   else el("p","No category overrides in this map.",target);
+   el("h3","Hidden categories ("+g.hidden.length+")",target);
+   el("p","Filters and individually hidden elements are listed separately.",target);
+   grid(g.hidden.slice().reverse().map(id=>({category:label(id),id})),["category","id"],target);
+  }
+  if(viewPicker.value)select.selectedIndex=Math.max(0,choices.findIndex(v=>String(v.id)===viewPicker.value));
+  select.onchange=show;show();
+ }],
+ ["Project Units",()=>{
+  const u=data.units;
+  if(!u){el("p","No supported project unit table decoded.",body);return}
+  const short=s=>s.split(":").pop().split("-")[0];
+  const title=s=>short(s).replace(/([a-z])([A-Z])/g,"$1 $2").replace(/^./,c=>c.toUpperCase());
+  const common=["length","area","volume","angle","slope"];
+  const rank=s=>common.includes(short(s))?common.indexOf(short(s)):99;
+  el("p","Decimal separator · "+(u.decimal_symbol||"unknown")+"   /   Grouping · "+(u.grouping_symbol||"unknown")+"   /   Digits · "+(u.group_amount||"unknown"),body);
+  catalog(u.formats.slice().sort((a,b)=>rank(a.spec)-rank(b.spec)).map(f=>({
+   quantity:title(f.spec),unit:title(f.unit),accuracy:f.accuracy,symbol:short(f.symbol),
+   trim_zeros:f.zeros,group_digits:f.grouping,rounding:f.rounding,spec:f.spec})),
+   ["quantity","unit","accuracy","symbol","trim_zeros","group_digits","rounding","spec"]);
+ }],
+ ["Sheets",()=>{
+  grid(data.sheets,["number","name","views","schedules","issue_date","drawn_by","checked_by","id"]);
+  if(data.viewports.length){
+   el("h3","Viewports",body);
+   grid(data.viewports.map(p=>({...p,sheet:data.sheets.find(s=>s.id===p.sheet_id)?.number,view:data.views.find(v=>v.id===p.view_id)?.name})),["sheet","detail_number","view","view_id","id"])
+  }
+  if(data.schedule_placements?.length){
+   el("h3","Schedules on sheets",body);
+   grid(data.schedule_placements.map(p=>({...p,sheet:data.sheets.find(s=>s.id===p.sheet_id)?.number,schedule:data.schedules.find(s=>s.id===p.schedule_id)?.name})),["sheet","schedule","point_mm","schedule_id","id"])
+  }
+ }],
+ ["Schedules",()=>{
+  const schedules=data.schedules||[];
+  if(!schedules.length){el("p","No schedule views decoded.",body);return}
+  const select=el("select","",body);select.setAttribute("aria-label","Schedule");
+  for(const s of schedules)el("option",(s.is_template?"Template · ":"")+s.name+" · #"+s.id,select);
+  const target=el("div","",body);
+  function show(){
+   const s=schedules[select.selectedIndex];
+   target.replaceChildren();
+   el("h3",s.name,target);
+   const desc=s.is_template?"Schedule template":s.sheets.length?"Sheets "+s.sheets.join(", "):"Unplaced";
+   el("p",desc+" · "+(info.categories[s.category]||s.category||"Unknown category"),target);
+   if(s.rows){
+    el("small",s.rows.length+" rows reconstructed from decoded elements. Check units, grouping and filters against the source.",target);
+    const table=el("table","",target),header=el("tr","",el("thead","",table)),rows=el("tbody","",table);
+    for(const c of s.columns)el("th",c,header);
+    for(const row of s.rows){const tr=el("tr","",rows);for(const cell of row)el("td",cell,tr)}
+   }else el("p","The reader could not reconstruct the rows for this definition.",target);
+   if(s.fields){
+    el("h3","Schedule fields",target);
+    grid(s.fields.map(f=>({...f,width_mm:f.width,sort:s.sorting.find(k=>k.field===f.id)?.order,filter:s.filters.filter(k=>k.field===f.id).map(k=>k.operator+" "+k.value).join(", ")})),["title","parameter","width_mm","hidden","sort","filter"],target)
+   }
+  }
+  select.selectedIndex=Math.max(0,schedules.findIndex(s=>!routing&&s.name===window.siteRoute?.title));
+  select.onchange=()=>{show();if(info.browserDemo)window.routeSample?.({section:"Schedules",title:schedules[select.selectedIndex].name})};
+  show()
+ }],
+
+ ["Revisions",()=>grid(data.revisions,["number","description","date","issued_by","issued_to","id"])],
+ ["Materials",()=>catalog(data.materials,["name","color","transparency","smoothness","shininess","id"])],
+ ["Library",()=>catalog(data.library.map(r=>({...r,pattern:r.segments?.map(s=>s.kind+" "+s.length_mm+" mm").join(" / ")})),["kind","name","pattern","id"])],
+ ["Graphics",()=>{
+  const patterns=new Map(data.library.filter(r=>r.kind==="Line pattern").map(r=>[r.id,r.name]));
+  catalog(data.graphics.map(r=>({...r,category:info.categories[r.category_id],pattern:patterns.get(r.line_pattern_id)})),["category","category_id","mode","pattern","id"]);
+ }],
+ ["Locations",()=>{el("p","Stored location records, including internal records. Coordinates refer to the internal origin. The active site is not identified.",body);for(const site of data.locations)cards(site.name,site)}]
+ ];
+ let routing=false;
+ for(const [title,render] of sections){
+  if(info.browserDemo&&!["Views","Sheets","Schedules"].includes(title))continue;
+  const btn=button(title,tabs,()=>{body.replaceChildren();body.scrollTop=body.scrollLeft=0;for(const b of tabs.children)b.setAttribute("aria-pressed",String(b===btn));render();if(routing)window.routeSample?.({section:title})});
+ }
+ if(info.browserDemo){
+   const initial=[...tabs.children].find(b=>b.textContent===window.siteRoute?.section);
+   (initial||tabs.firstChild).click()
+ }else{
+   tabs.firstChild.click();
+   if(scene.counts.drawn_objects===0)dialog.showModal()
+ }
+}
+function notice(text){$("notice").hidden=!text;$("notice").textContent=text||""}
+if(!gl){notice("WebGL 2 is unavailable. Enable graphics acceleration or use the desktop viewer.");$("status").textContent="WebGL unavailable";throw Error("WebGL 2 unavailable")}
+const program=gl.createProgram();
+function shader(kind,source){const s=gl.createShader(kind);gl.shaderSource(s,"#version 300 es\n"+source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));gl.attachShader(program,s)}
+shader(gl.VERTEX_SHADER,`
+layout(location=0) in vec3 p;
+layout(location=1) in vec3 tint;
+layout(location=2) in float objectId;
+uniform vec3 center,right,up,eye;
+uniform vec2 pan;
+uniform vec3 scale;
+out vec3 localPos;
+out vec3 color;
+flat out int oid;
+out float height;
+void main(){
+ vec3 a=p-center;
+ localPos=vec3(dot(a,right),dot(a,up),dot(a,eye));
+ gl_Position=vec4(localPos*scale+vec3(pan,0.),1.);
+ color=tint; oid=int(objectId); height=p.z;
+}`);
+shader(gl.FRAGMENT_SHADER,`
+precision highp float;
+precision highp int;
+in vec3 color;
+in vec3 localPos;
+in float height;
+flat in int oid;
+uniform float zmax,opacity;
+uniform int selected,pick,lines,flatColors;
+out vec4 outColor;
+void main(){
+ if(height>zmax)discard;
+ if(pick==1){outColor=vec4(float(oid&255),float((oid>>8)&255),float((oid>>16)&255),255.)/255.;return;}
+ vec3 n=normalize(cross(dFdx(localPos),dFdy(localPos)));
+ float light=lines==1?0.86:0.60+0.44*abs(dot(n,normalize(vec3(-0.45,0.64,0.75))));
+ vec3 base=oid==selected?vec3(1.,0.49,0.08):color;
+ outColor=vec4(base*(flatColors==1?1.:light),opacity);
+}`);
+gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+gl.useProgram(program);gl.enable(gl.DEPTH_TEST);gl.disable(gl.DITHER);
+const flatLocation=gl.getUniformLocation(program,"flatColors");
+const loc={};for(let k of ["center","right","up","eye","scale","pan","zmax","opacity","selected","pick","lines"])loc[k]=gl.getUniformLocation(program,k);
+let vertexCount=0,indexCount=0;
+for(let r of rows.values()){
+ let g=scene.meshes[r.id];
+ if(g){vertexCount+=g[0].length;for(let f of g[1])indexCount+=f.length===2?2:3*(f.length-2)}
+ else if(r.bounds_3d_mm){vertexCount+=8;indexCount+=24}
+}
+const verts=new Float32Array(vertexCount*7),indices=new Uint32Array(indexCount);
+let v=0,t=0,l=indexCount;
+function vertex(p,col,i){let k=v++*7;verts[k]=p[0];verts[k+1]=p[1];verts[k+2]=p[2];verts[k+3]=col[0];verts[k+4]=col[1];verts[k+5]=col[2];verts[k+6]=i}
+for(let r of rows.values()){
+ const g=scene.meshes[r.id],box=r.bounds_3d_mm;if(!g&&!box)continue;
+ const start=v,hex=r.display_color||color(r.category),col=[1,3,5].map(j=>parseInt(hex.slice(j,j+2),16)/255);
+ let lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
+ r._t=t;r._l=l;
+ if(g){
+  for(let p of g[0]){vertex(p,col,r._i);for(let i=0;i<3;i++){lo[i]=Math.min(lo[i],p[i]);hi[i]=Math.max(hi[i],p[i])}}
+  let faceNumber=0;
+  for(let f of g[1]){
+   if(faceNumber++===r.photometric_start_index){r._light=t;$("lightControl").hidden=false}
+   if(f.length===2){indices[--l]=start+f[0];indices[--l]=start+f[1];continue}
+   for(let j=2;j<f.length;j++){indices[t++]=start+f[0];indices[t++]=start+f[j-1];indices[t++]=start+f[j]}
+  }
+ }else{
+  [lo,hi]=box;
+  for(let i=0;i<8;i++){vertex([box[i&1][0],box[i>>1&1][1],box[i>>2&1][2]],col,r._i);for(let b of [1,2,4])if(!(i&b)){indices[--l]=start+i;indices[--l]=start+i+b}}
+ }
+ r._first=start;r._last=v;r._box=[lo,hi];r._te=t;r._ls=l;
+ if(r._material)paintFinish(r,{});
+}
+const modelBuffer=gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER,modelBuffer);gl.bufferData(gl.ARRAY_BUFFER,verts,gl.STATIC_DRAW);
+for(let i=0;i<3;i++){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,i===2?1:3,gl.FLOAT,false,28,12*i)}
+gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());
+const active=new Uint32Array(indexCount);
+let translucent=[],opaque=0,tri=0,lin=0,selected=null,cat="",visible=[],isolate=null,az=-.63,tilt=.52,zoom=1,pan=[0,0],center=[0,0,0],radius=1,zrange=[0,1],depth=1;
+function bounds(items){
+ let min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
+ for(let r of items)if(r._box)for(let k=0;k<3;k++){min[k]=Math.min(min[k],r._box[0][k]);max[k]=Math.max(max[k],r._box[1][k])}
+ if(!Number.isFinite(min[0]))return null;return [min,max]
+}
+function fit(items=visible){
+ let box=bounds(items);if(!box)return;
+ let [a,b]=box;center=a.map((x,k)=>(x+b[k])/2);
+ radius=Math.max(1,Math.hypot(...a.map((x,k)=>x-b[k]))/2);pan=[0,0];zoom=1;draw()
+}
+let hand=false;
+function tool(panMode){
+ hand=panMode;
+ $("orbit").setAttribute("aria-pressed",String(!hand));
+ $("pan").setAttribute("aria-pressed",String(hand));
+ cv.style.cursor=hand?"move":"";
+}
+$("pan").onclick=()=>tool(true);
+$("orbit").onclick=()=>tool(false);
+tool(false);
+for(const [id,k] of [["plus",1.25],["minus",.8]])$(id).onclick=()=>{
+ const next=Math.max(.02,Math.min(500,zoom*k));
+ pan=pan.map(x=>x*next/zoom);zoom=next;paint()
+};
+$("cut").onclick=()=>{
+ const open=$("cutPanel").hidden;
+ $("cutPanel").hidden=!open;
+ $("cut").setAttribute("aria-pressed",String(open))
+};
+const sides=[["RIGHT","LEFT"],["BACK","FRONT"],["TOP","BASE"]];
+let lastAngle="";
+function orient(c,s,t,u){
+ const key=az+","+tilt;
+ if(key===lastAngle)return;
+ lastAngle=key;
+ for(const [id,a,b] of [["iso",-.63,.52],["top",0,Math.PI/2],["front",0,0]])
+  $(id).setAttribute("aria-pressed",String(Math.abs(az-a)+Math.abs(tilt-b)<.001));
+ const axes=[[c,s*u,s*t],[s,-c*u,-c*t],[0,-t,u]];
+ let faces="",axis="";
+ for(const [i,[x,y,z]] of axes.entries()){
+  const color=["#d45058","#269368","#286be1"][i];
+  axis+='<g fill="'+color+'"><path stroke="'+color+'" stroke-width="2" d="M50 50l'+x*32+' '+y*32+'"/><text x="'+(50+x*42)+'" y="'+(54+y*42)+'">'+"XYZ"[i]+'</text></g>';
+  if(Math.abs(z)<.001)continue;
+  const dir=Math.sign(z),cx=50+x*25*dir,cy=50+y*25*dir;
+  const [a,b]=axes.filter((v,j)=>j!==i);
+  const corners=[[-1,-1],[-1,1],[1,1],[1,-1]].map(([j,k])=>[cx+25*(j*a[0]+k*b[0]),cy+25*(j*a[1]+k*b[1])].join(",")).join(" ");
+  const name=sides[i][z>0?0:1];
+  faces+='<polygon data-face="'+name+'" points="'+corners+'" fill="'+["#d3ddeb","#e8edf5","#fff"][i]+'"><title>'+name+'</title></polygon>';
+  if(Math.abs(z)>.46)faces+='<text x="'+cx+'" y="'+(cy+3)+'">'+name+'</text>';
+ }
+ $("axis").innerHTML=axis;$("cube").innerHTML=faces;
+}
+$("cube").onclick=e=>{
+ const angle={RIGHT:[Math.PI/2,0],LEFT:[-Math.PI/2,0],FRONT:[0,0],BACK:[Math.PI,0],TOP:[0,Math.PI/2],BASE:[0,-Math.PI/2]}[e.target.dataset.face];
+ if(angle){[az,tilt]=angle;fit();paint()}
+};
+
+// Intersect both longitudinal faces with the horizontal cut. Only close
+// spans present on both sides, so door and window openings remain empty.
+function cutBands(r,z,d){
+ const {start_mm:a,end_mm:b,width_mm:w,length_mm:len}=r;
+ if(r.kind!=="Wall"||!a||!b||!w||!len||r.radius_mm||!r.layers?.length)return [];
+ const [pts,faces]=scene.meshes[r.id],dx=(b[0]-a[0])/len,dy=(b[1]-a[1])/len;
+ const local=pts.map(([x,y,h])=>[(x-a[0])*dx+(y-a[1])*dy,(y-a[1])*dx-(x-a[0])*dy,h]);
+ let lo=Infinity,hi=-Infinity;
+ for(const [,s] of local){lo=Math.min(lo,s);hi=Math.max(hi,s)}
+ if(Math.abs(hi-lo-w)>.1)return [];
+ const sides=[[],[]],first=r.layers[0].material_id;
+ let reverse=false;
+ faces.forEach((face,i)=>{
+  const side=[lo,hi].findIndex(y=>face.every(k=>Math.abs(local[k][1]-y)<.05));
+  if(side<0)return;
+  if(first>0&&r.face_material_ids?.[i]===first)reverse=side===1;
+  const cuts=[];
+  for(let j=0;j<face.length;j++){
+   const [x,,h]=local[face[j]],[u,,t]=local[face[(j+1)%face.length]];
+   if((h>z)!==(t>z))cuts.push(x+(z-h)*(u-x)/(t-h))
+  }
+  cuts.sort((x,y)=>x-y);
+  for(let j=1;j<cuts.length;j+=2)sides[side].push([cuts[j-1],cuts[j]])
+ });
+ const bands=[],layers=d===1?[{width_mm:w}]:reverse?[...r.layers].reverse():r.layers;
+ const point=(x,y)=>[a[0]+x*dx-y*dy,a[1]+x*dy+y*dx,z];
+ for(const [x1,x2] of sides[0])for(const [x3,x4] of sides[1]){
+  const x=Math.max(x1,x3),u=Math.min(x2,x4);if(u-x<.01)continue;
+  let y=lo;
+  for(const layer of layers){
+   const t=y+layer.width_mm;if(t<=y)continue;
+   const fill=d===1?r.coarse_color:materials.get(layer.material_id)?.color;
+   const col=rgbChannels(r._style?.cut_color||fill||"#e2e5e8");
+   bands.push([[point(x,y),point(u,y),point(u,t),point(x,t)],col]);y=t
+  }
+ }
+ return bands
+}
+const cutVAO=gl.createVertexArray(),cutBuffer=gl.createBuffer();
+let capDirty=true,capSize=0;
+function drawCuts(z){
+ gl.bindVertexArray(cutVAO);
+ if(capDirty){
+  const values=[],d=detailOf(choices.find(v=>String(v.id)===viewPicker.value));
+  for(const r of visible){
+   if(!r._box||z<=r._box[0][2]||z>=r._box[1][2]||!scene.meshes[r.id])continue;
+   for(const [corners,col] of cutBands(r,z,d)){
+    for(const i of [0,1,2,0,2,3])values.push(...corners[i],...col,r._i)
+   }
+  }
+  capSize=values.length/7;capDirty=false;
+  gl.bindBuffer(gl.ARRAY_BUFFER,cutBuffer);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(values),gl.DYNAMIC_DRAW);
+  for(let i=0;i<3;i++){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,i===2?1:3,gl.FLOAT,false,28,12*i)}
+  gl.bindBuffer(gl.ARRAY_BUFFER,modelBuffer)
+ }
+ gl.uniform1f(loc.zmax,1e30);gl.drawArrays(gl.TRIANGLES,0,capSize);
+ gl.uniform1f(loc.zmax,z);gl.bindVertexArray(null)
+}
+function draw(pick=false){
+ gl.uniform1i(flatLocation,visual.value==="flat"?1:0);
+ const w=cv.width,h=cv.height,s=Math.min(w,h)*zoom*.81/radius;
+ let ca=Math.cos(az),sa=Math.sin(az),ct=Math.cos(tilt),st=Math.sin(tilt);
+ if(!pick)orient(ca,sa,ct,st);
+ gl.viewport(0,0,w,h);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+ gl.uniform3fv(loc.center,center);gl.uniform3f(loc.right,ca,sa,0);gl.uniform3f(loc.up,-sa*st,ca*st,ct);gl.uniform3f(loc.eye,sa*ct,-ca*ct,st);
+ gl.uniform2fv(loc.pan,pan);gl.uniform3f(loc.scale,s/w,s/h,-.45/depth);
+ gl.uniform1i(loc.pick,pick?1:0);gl.uniform1i(loc.selected,selected?selected._i:0);
+ let ratio=Number($("clip").value)/100;
+ gl.uniform1f(loc.zmax,ratio===1?1e30:zrange[0]+ratio*(zrange[1]-zrange[0]));
+ gl.uniform1f(loc.opacity,1);gl.uniform1i(loc.lines,0);
+ gl.drawElements(gl.TRIANGLES,pick?tri:opaque,gl.UNSIGNED_INT,0);
+ if(ratio<1&&assemblies.length)drawCuts(zrange[0]+ratio*(zrange[1]-zrange[0]));
+ if(!pick&&translucent.length){
+  // Sort by object center. Picking still uses the depth buffer and opaque IDs.
+  const distance=r=>r._box.reduce((sum,p)=>sum+sa*ct*p[0]-ca*ct*p[1]+st*p[2],0);
+  translucent.sort((a,b)=>distance(a)-distance(b));
+  gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+  gl.depthMask(false);
+  for(const r of translucent){
+   gl.uniform1f(loc.opacity,r===selected?1:r._opacity);
+   gl.drawElements(gl.TRIANGLES,r._count,gl.UNSIGNED_INT,r._offset*4)
+  }
+  gl.depthMask(true);gl.disable(gl.BLEND);gl.uniform1f(loc.opacity,1);
+ }
+ gl.uniform1i(loc.lines,1);gl.drawElements(gl.LINES,lin,gl.UNSIGNED_INT,tri*4)
+}
+let scheduled=false;
+function paint(){if(!scheduled){scheduled=true;requestAnimationFrame(()=>{scheduled=false;draw()})}}
+function updateGeometry(keepCamera=false){
+ capDirty=true;
+ tri=0;lin=0;
+ translucent=[];
+ function append(r){
+  const end=$("light").checked?r._te:(r._light??r._te);
+  r._offset=tri;r._count=end-r._t;active.set(indices.subarray(r._t,end),tri);tri+=r._count
+ }
+ for(const r of visible)if(r._box){if(r._opacity<1)translucent.push(r);else append(r)}
+ opaque=tri;for(const r of translucent)append(r);
+ for(let r of visible)if(r._box){active.set(indices.subarray(r._ls,r._l),tri+lin);lin+=r._l-r._ls}
+ gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,active.subarray(0,tri+lin),gl.DYNAMIC_DRAW);
+ let box=bounds(visible);
+ if(box&&!keepCamera){zrange=[box[0][2],box[1][2]];depth=Math.max(1,Math.hypot(...box[0].map((x,k)=>x-box[1][k])));fit()}
+ else draw();
+ notice(visible.length===0?"No elements match these filters.":!box?"These records have no display geometry. Select one to inspect its metadata.":null);
+ $("stats").textContent=fmt(visible.length)+" records · "+fmt(tri/3)+" triangles · "+fmt(lin/2)+" lines"
+}
+function select(r){
+ selected=r;paint();let d=$("details");d.replaceChildren();
+ $("list").querySelector(".on")?.classList.remove("on");
+ if(!r){el("p","Select an element in the model or list to inspect its properties.",d).insertAdjacentHTML("afterbegin",icon("cursor"));return}
+ $("list").querySelector('[data-index="'+r._i+'"]')?.classList.add("on");
+ panel("inspector",true);$("inspector").scrollTop=0;
+ el("h3",r.category+" · #"+r.id,d);el("strong",r.type_name||r.name||r.kind,d);
+ if(r._material||r.layers?.length){
+  const block=section(d,"Materials");block.open=true;
+  for(const id of new Set(r._material||[])){
+   const m=materials.get(id);if(!m)continue;
+   const line=el("div","",block),chip=el("span","",line);
+   chip.style.cssText="display:inline-block;width:12px;height:12px;border:1px solid #999;margin-right:6px;background:"+m.color;
+   el("span",m.name+" · "+m.color+" · "+m.transparency+"% transparent",line)
+  }
+  if(r.layers)layerDiagram(block,r,detailOf(choices.find(v=>String(v.id)===viewPicker.value)))
+ }
+ if(r._style&&Object.keys(r._style).length){
+  const style=section(d,"View graphics");style.open=true;
+  properties(style,Object.entries(r._style).filter(([key])=>key!=="id"));
+ }
+ let acts=el("div","",d);acts.className="actions";
+ if(r._box){button("Focus",acts,()=>fit([r]));button("Isolate",acts,()=>{isolate=r;filter();select(r)})}
+ const members=(r.member_ids||[]).filter(i=>scene.meshes[i]);
+ if(members.length)button("Show members ("+members.length+")",acts,()=>{
+  isolate=new Set(members);filter();fit();select(r)
+ });
+ if(isolate)button(atlas?"Back to group":"Show all",acts,()=>{isolate=null;filter()});
+ for(let [key,id] of [["Parent",r.parent],["Host",r.host],...(r.upstream_ids||[]).map(i=>["Supply",i]),...(r.downstream_ids||[]).map(i=>["Feeds",i]),...(r.load_ids||[]).map(i=>["Load",i]),["Load set",r.load_set_id],["Air",r.air_system_id],["Heating",r.hot_water_loop_id],...(r.system_ids||[]).map(i=>["System",i]),["Level",r.level],...(r.children||[]).map(i=>["Child",i]),
+  ...(r.input_ids||[]).map(i=>["Input",i]),...(r.member_ids||[]).map(i=>["Member",i]),...(r.shaft_ids||[]).map(i=>["Shaft",i]),...(r.cut_floor_ids||[]).map(i=>["Cut floor",i]),
+  ...(r.opening_ids||[]).map(i=>["Opening",i])]){
+  if(rows.has(id))button(key+" "+id,acts,()=>{let x=rows.get(id);select(x);if(atlas&&isolate&&x._box){isolate=x;filter();select(x)}else if(x._box&&!isolate)fit([x])})
+ }
+ for(let [key,title] of [["routing_rules","Routing preferences · part IDs"],["steel_parameters","Steel components"],["reference_parameters","C# reference parameters"],["builtin_parameters","Built-in parameters"],["instance_parameters","Instance parameters"],["type_parameters","Type parameters"]]){
+  if(r[key]?.length){let h=section(d,title+" · "+r[key].length);h.open=key==="steel_parameters"||key==="routing_rules"||key==="instance_parameters"||key==="reference_parameters"||r.kind.startsWith("Steel");properties(h,r[key].map(p=>[p.name,p.value_mm!=null?p.value_mm+" mm":p.value]))}
+ }
+ properties(d,Object.entries(r).filter(([k,v])=>!k.startsWith("_")&&typeof v!=="object"));
+ if(r._box)properties(d,[["Bounds in mm",r._box.map(p=>p.map(x=>+x.toFixed(2)).join(", ")).join(" → ")]])
+}
+function list(){
+ const node=$("list");node.replaceChildren();let j=0;
+ function more(){let stop=Math.min(j+120,visible.length);
+ for(;j<stop;j++){
+  const r=visible[j],b=button("",node,()=>{if(atlas&&r._box){isolate=r;filter()}select(r)});
+  b.className="row";b.dataset.index=r._i;
+  const m=materials.get(r._material?.[0]);
+  el("i","",b).style.background=visual.value!=="categories"&&m?m.color:color(r.category);
+  el("span",(atlas&&/^(Tile|Study) /.test(r.mark)?r.category+" · ":"")+(r.mark||r.name||r.type_name||m?.name||r.category),b);
+  b.title=b.textContent;el("small","#"+r.id,b)
+ }
+ if(j<visible.length){let b=button("Load more",node,()=>{b.remove();more()})}}
+ more()
+}
+function filter(){
+ $("cut").classList.toggle("on",Number($("clip").value)<100);
+ let scope=$("scope").value,level=$("level").value,q=$("query").value.trim().toLowerCase(),counts=new Map();
+ visible=[];
+ for(let r of rows.values()){
+  if(r.detail_levels&&!r.detail_levels.includes(detailOf(choices.find(v=>String(v.id)===viewPicker.value))))continue;
+  if(r._hidden||isolate&&(isolate instanceof Set?!isolate.has(r.id):r!==isolate))continue;
+  if(!isolate){
+   if(atlasTest&&!atlasTest(r))continue;
+   if(scope==="records"?!["bounds","records"].includes(r._group):scope==="all"?!scene.meshes[r.id]:scope!==r._group)continue;
+   if(level&&String(r.level)!==level)continue;
+   if(q&&!r._search.includes(q))continue
+  }
+  counts.set(r.category,(counts.get(r.category)||0)+1);if(!cat||cat===r.category||isolate)visible.push(r)
+ }
+ $("cats").replaceChildren();
+ for(let [name,n] of [...counts].sort((a,b)=>b[1]-a[1])){
+  let b=button("",$("cats"),()=>{cat=cat===name?"":name;filter()});b.className="cat"+(cat===name?" on":"");el("i","",b).style.background=color(name);b.title=name;el("span",name,b);el("small",fmt(n),b)
+ }
+ $("summary").textContent=fmt(visible.length)+" shown · "+counts.size+" categories";list();select(null);updateGeometry()
+}
+function refresh(){isolate=null;cat="";filter()}
+$("scope").onchange=$("level").onchange=$("all").onclick=refresh;
+let timer;$("query").oninput=()=>{clearTimeout(timer);timer=setTimeout(refresh,160)};
+$("reset").onclick=()=>{if(atlas)return $("atlas").firstChild.click();$("query").value="";$("scope").value=initial;$("level").value="";$("clip").value=100;az=-.63;tilt=.52;viewPicker.value="";applyView()};
+$("clip").oninput=()=>{capDirty=true;$("cut").classList.toggle("on",Number($("clip").value)<100);paint()};
+$("sliceWalls").onclick=()=>{
+ const enable=Number($("clip").value)===100;
+ $("clip").value=enable?50:100;$("clip").oninput();
+ $("cutPanel").hidden=!enable;$("cut").setAttribute("aria-pressed",String(enable));
+ if(enable)$("top").click();else $("iso").click()
+};
+$("light").onchange=updateGeometry;
+for(let [id,a,b] of [["iso",-.63,.52],["top",0,Math.PI/2],["front",0,0]])$(id).onclick=()=>{az=a;tilt=b;fit()};
+$("fit").onclick=()=>{if(atlas&&isolate){isolate=null;filter()}else fit()};
+let drag;
+cv.oncontextmenu=e=>e.preventDefault();
+cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,a:az,t:tilt,p:pan,pan:hand||e.shiftKey||e.button!==0,moved:false}};
+cv.onpointermove=e=>{if(!drag)return;let dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)<3&&!drag.moved)return;drag.moved=true;
+ if(drag.pan)pan=[drag.p[0]+2*dx/cv.clientWidth,drag.p[1]-2*dy/cv.clientHeight];else{az=drag.a-dx*.008;tilt=Math.max(-1.57,Math.min(1.57,drag.t+dy*.008))}paint()};
+cv.onpointercancel=()=>drag=null;
+cv.onpointerup=e=>{if(drag&&!drag.moved){
+ const box=cv.getBoundingClientRect(),px=new Uint8Array(4);draw(true);
+ gl.readPixels(Math.floor((e.clientX-box.left)*cv.width/box.width),cv.height-1-Math.floor((e.clientY-box.top)*cv.height/box.height),1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);
+ select(byIndex[px[0]+256*px[1]+65536*px[2]]);draw()
+}drag=null};
+cv.onwheel=e=>{e.preventDefault();let next=Math.max(.02,Math.min(500,zoom*Math.exp(-e.deltaY*.0015)));pan=[2*e.offsetX/cv.clientWidth-1,1-2*e.offsetY/cv.clientHeight].map((x,i)=>x+(pan[i]-x)*next/zoom);zoom=next;paint()};
+new ResizeObserver(()=>{let d=Math.min(2,devicePixelRatio);cv.width=Math.max(1,Math.round(cv.clientWidth*d));cv.height=Math.max(1,Math.round(cv.clientHeight*d));paint()}).observe(cv);
+const initial=groups.get("physical")?"physical":Object.keys(scene.meshes).length?"all":groups.get("bounds")?"bounds":"records";
+$("scope").value=initial;
+if(atlas)setupAtlas();else if(info.initialView){viewPicker.value=window.siteRoute?.title==="all"?"":window.siteRoute?.title||String(info.initialView);applyView();window.graphicsReady=true}else filter();
+$("status").textContent=info.reference?"RVT + C# steel reference":info.study?"RVT geometry":"WebGL 2 · Local file";
+if(info.reference&&!info.study){
+ const notice=el("p",info.reference.length+(info.reference.length===1?" steel record uses":" steel records use")+" C# reference geometry. Other geometry was decoded from the model.",$("atlas").parentNode);
+ notice.id="studyNote";$("atlas").after(notice)
+}else if(!info.study&&[...rows.values()].some(r=>["SteelPlate","SteelBolts","StructuralConnectionHandler"].includes(r.kind)&&!scene.meshes[r.id])){
+ const hint=el("p","Steel details are not decoded. Open the RVT with its matching Fine view JSONL to see reference geometry.",$("atlas").parentNode);
+ hint.id="studyNote";$("atlas").after(hint);
+ button("Inspect steel records",hint,()=>{$("scope").value="records";$("query").value="Steel";refresh()}).style.marginTop="8px"
+}
+</script>
+<style>
+#desk{padding:0;border:0;width:100%;height:100%;max-width:none;max-height:none;color:#243340;font:13px "Segoe UI",sans-serif}
+#desk[open]{display:grid;grid-template:40px minmax(0,1fr) 29px / clamp(230px,21vw,330px) minmax(0,1fr)}
+#desk button{border:0;border-radius:2px;background:transparent;padding:5px 9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#desk button:hover{background:#e5f1fc}
+#desk button[aria-current=true]{background:#cde6fc;color:#123e65;font-weight:600}
+#dbar,#dfoot,#dstrip,.dtitle{display:flex;align-items:center;gap:4px}
+#dbar,#dfoot{grid-column:1/-1;background:#eef1f4;padding:0 10px;border-bottom:1px solid #c1cbd4}
+#dbar b{margin-right:auto;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#dbar button{border:1px solid #ccd3db;background:white}
+#dfoot{border-top:1px solid #c1cbd4;font-size:12px;overflow:auto;white-space:nowrap}
+#dleft{display:flex;flex-direction:column;min-height:0;border-right:1px solid #adb9c4}
+.dtitle{background:#e3e8ed;padding:7px 10px;font-weight:600}
+#dfind{margin:8px;border-radius:2px;border-color:#bac5ce}
+#dtree{flex:1;overflow:auto;padding:0 6px 12px}
+#dtree details details{padding-left:12px;margin-left:6px;border-left:1px dotted #acb7c1}
+#dtree summary{padding:5px 2px;font-weight:600;margin:0}
+@media(max-width:1100px){#projectOpen{font-size:0;gap:0}}
+@media(max-width:700px){#openDrawings{position:absolute;right:0;top:50px;white-space:nowrap}#cube{top:110px}}
+#dtree summary::marker{color:#647789}
+#dtree button{width:100%;display:flex;align-items:center;gap:7px;text-align:left;padding-left:17px}
+#dtree button span{overflow:hidden;text-overflow:ellipsis}
+#dtree svg,#dstrip svg{width:16px;height:16px;flex-shrink:0;fill:none;stroke:#286797;stroke-width:1.55}
+#dprops{max-height:34%;overflow:auto}
+#dprops div{display:grid;grid-template-columns:42% 58%;border-bottom:1px solid #e1e6eb;overflow-wrap:anywhere}
+#dprops span{padding:5px 8px}
+#dprops span:first-child{background:#f3f5f7;border-right:1px solid #e1e6eb}
+#dright{display:grid;grid-template-rows:35px minmax(0,1fr);min-width:0}
+#dstrip{background:#dce1e6;overflow:auto;gap:1px;align-items:stretch}
+#dstrip>div{display:flex;background:#f0f3f6;flex:none;border-top:3px solid transparent}
+#dstrip>div.active{background:white;border-color:#2075b9}
+#dstrip button{display:flex;align-items:center;gap:6px;max-width:245px}
+#dstrip button span{overflow:hidden;text-overflow:ellipsis}
+#dspace{overflow:auto;background:#d6dbe0;padding:24px;min-width:0}
+#dpage{background:white;margin:auto;box-shadow:0 1px 5px #21354940;position:relative}
+#dpage>img,#dpage>canvas,.placement img,.placement canvas{width:100%;height:100%;display:block;object-fit:contain;cursor:default}
+#dpage.schedule{width:max-content;min-width:100%;min-height:100%;padding:24px}
+#dpage table{border-collapse:collapse;font:14px Arial;color:#111;background:white}
+#dpage td,#dpage th{padding:7px 10px;border:1px solid #66717b;white-space:pre-wrap;max-width:450px;overflow-wrap:anywhere;text-align:center}
+#dpage th{font-weight:500}
+#dpage .letters th,#dpage .lineNo{font:12px "Segoe UI";background:#e9edf0;color:#435265;border-color:#afb9c2}
+#dpage .caption{font-size:19px;padding:12px}
+#dpage td:hover{outline:2px solid #1477b9;background:#edf7ff}
+#dpage .placement{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;color:#152f43;overflow:hidden;padding:0}
+#dpage .placement:hover{outline:1px solid #509ed9;background:#f2faff}
+.placement img,.placement canvas{min-height:0;flex:1}
+.placement strong{font-size:clamp(10px,1vw,14px);border-top:1px solid;display:block;width:100%;padding:4px;overflow:hidden;text-overflow:ellipsis}
+#dpage .placement table{font-size:10px;width:100%}
+#dpage .placement th,#dpage .placement td{padding:2px}
+#dpage .placement .caption{font-size:12px;padding:4px}
+#dpage p{margin:0;padding:16px;color:#546678}
+#desk.fold{grid-template-columns:0 minmax(0,1fr)}
+#desk.fold #dleft{visibility:hidden}
+@media(max-width:720px){#desk:not(.fold){grid-template-columns:min(75vw,275px) minmax(0,1fr)}#dbar b{display:none}#dspace{padding:8px}#dbar{padding:0 3px}#desk #dbar button{padding:5px}#dpage.schedule{padding:8px}}
+</style>
+<dialog id="desk" aria-label="Project Browser">
+<div id="dbar"><button id="dtoggle">☰ Browser</button><b id="dfile"></b><button id="dminus" aria-label="Zoom out">−</button><button id="dfit">Fit</button><button id="dplus" aria-label="Zoom in">+</button><button id="dmodel">3D model</button><button id="dclose" aria-label="Close browser">×</button></div>
+<div id="dleft"><div class="dtitle">Project Browser</div><input id="dfind" type="search" placeholder="Search views and sheets" aria-label="Search views and sheets"><div id="dtree"></div><div class="dtitle">Properties</div><div id="dprops"></div></div>
+<div id="dright"><div id="dstrip"></div><div id="dspace"><div id="dpage"></div></div></div>
+<div id="dfoot"></div></dialog>
+<script>
+if(info.project){
+ const p=info.project,desk=$("desk"),page=$("dpage"),tree=$("dtree"),tabs=$("dstrip"),props=$("dprops"),space=$("dspace");
+ const kind=v=>v.record_kind||v.kind, groups=new Map(),items=new Map(),openTabs=new Set();
+ const iconPaths={Schedule:"M3 4H21V20H3ZM3 9H21M3 14H21M10 9V20M16 9V20",Sheet:"M2 5H22V19H2ZM16 5V19M16 15H22",Plan:"M3 3H21V21H3ZM3 12H10M14 12H21M13 3V8M13 14V21",Legend:"M3 5H7V9H3ZM3 15H7V19H3ZM10 7H22M10 17H22","3D":"M12 2L22 7V17L12 22L2 17V7ZM2 7L12 12L22 7M12 12V22",Section:"M2 18H22M6 18V8L12 3L18 8V18M6 12H18",Drafting:"M3 20L5 14L17 2L22 7L10 19ZM14 5L19 10M5 14L10 19"};
+ function label(v){return (v.number?v.number+" - ":"")+v.name}
+ function entry(v,parent,fn){
+  const b=button("",parent,fn),ns="http://www.w3.org/2000/svg",s=document.createElementNS(ns,"svg"),path=document.createElementNS(ns,"path");
+  s.setAttribute("viewBox","0 0 24 24");path.setAttribute("d",iconPaths[kind(v)]||iconPaths.Drafting);s.append(path);b.append(s);
+  el("span",label(v),b);b.title=label(v);return b
+ }
+ function add(group,v){
+  if(v.is_template||items.has(v.id))return;
+  items.set(v.id,v);
+  if(!groups.has(group))groups.set(group,[]);
+  groups.get(group).push(v)
+ }
+ for(const v of p.views||[]){
+  const k=kind(v);
+  if(["Project browser","System browser","Schedule","Sheet","Legend"].includes(k))continue;
+  add(({Plan:v.kind==="Plan"?"Plans":v.kind+"s",Section:"Sections & elevations",Drafting:"Drafting Views","3D":"3D Views"})[k]||v.kind,v)
+ }
+ for(const v of p.views||[])if(kind(v)==="Legend")add("Legends",v);
+ for(const s of p.schedules||[])add("Schedules / Quantities",{...s,record_kind:"Schedule"});
+ for(const s of p.sheets||[])add("Sheets (all)",s);
+ if(items.size){
+ let active,zoom=1;
+ const small=()=>innerWidth<720;
+ function branch(name,parent,expanded){
+  const d=el("details","",parent);el("summary",name,d);d.open=expanded;return d
+ }
+ function populate(){
+  tree.replaceChildren();
+  const q=$("dfind").value.toLowerCase().trim();
+  let views;
+  for(const [name,list] of groups){
+   const filtered=list.filter(v=>(name+" "+label(v)).toLowerCase().includes(q));
+   if(!filtered.length)continue;
+   const top=["Legends","Schedules / Quantities","Sheets (all)"].includes(name);
+   const parent=top?tree:(views??=branch("Views (all)",tree,true));
+   const d=branch(name,parent,!!q||top||filtered.includes(active)||list.length<=3);
+   for(const v of filtered){
+    const b=entry(v,d,()=>show(v));b.dataset.id=v.id;
+    b.setAttribute("aria-current",String(v===active))
+   }
+  }
+  if(!tree.children.length)el("p","No matching views",tree)
+ }
+ function prop(key,value){
+  if(value==null||value==="")return;
+  const row=el("div","",props);el("span",key,row);el("span",value,row)
+ }
+ function schedule(v,parent,mini=false){
+  const fields=(v.fields||[]).filter(f=>!f.hidden),cols=v.columns||fields.map(f=>f.title);
+  if(!cols.length){el("p","No visible columns decoded",parent);return}
+  const table=el("table","",parent),head=el("thead","",table),body=el("tbody","",table);
+  function row(target,values,n,tag="th"){
+   const tr=el("tr","",target);
+   if(!mini)el("th",n,tr).className="lineNo";
+   values.forEach((value,i)=>{
+    const cell=el(tag,value??"",tr);
+    if(!mini&&n===2)cell.style.minWidth=Math.max(90,Math.min(400,(fields[i]?.width||30)*4))+"px";
+   });return tr
+  }
+  function letter(n){return (n>=26?letter(Math.floor(n/26)-1):"")+String.fromCharCode(65+n%26)}
+  if(!mini)row(head,cols.map((_,i)=>letter(i)),"").className="letters";
+  const title=row(head,[v.name],1).lastChild;title.colSpan=cols.length;title.className="caption";
+  row(head,cols,2);
+  if(v.rows)for(const [i,r] of v.rows.entries())row(body,r,3+i,"td");
+  else if(!mini)el("p","Only the column definitions are available. Row values could not be reconstructed.",parent)
+ }
+ function graphic(v,parent,mini=false){
+  const k=kind(v),art=info.drawings?.[v.id];
+  if(art?.svg){
+   const img=el("img","",parent);img.alt=v.name;img.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(art.svg);return
+  }
+  if(!["Plan","Section","3D"].includes(k)){
+   el("p","No supported graphics decoded for this view.",parent);return
+  }
+  const g=v.visibility,hidden=new Set(g?.hidden_elements||[]),cats=new Set(g?.hidden||[]);
+  for(const a of g?.filters||[])if(a.enabled&&!a.visible)for(const id of filterDefs.get(a.id)?.matches||[])hidden.add(id);
+  const project=([x,y,z])=>k==="Plan"?[x,-y,z]:k==="Section"?[x,-z,-y]:[(x-y)*.866,(x+y)*.5-z,x+y+z];
+  let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity;
+  const shapes=[];
+  for(const r of rows.values()){
+   const mesh=scene.meshes[r.id];
+   if(!mesh||cats.has(r.category_id)||hidden.has(r.id)||r._group!=="physical")continue;
+   if(k==="Plan"&&v.level_id&&r.level_id>0&&r.level_id!==v.level_id)continue;
+   const pts=mesh[0].map(project);
+   for(const [x,y] of pts){left=Math.min(left,x);top=Math.min(top,y);right=Math.max(right,x);bottom=Math.max(bottom,y)}
+   shapes.push([pts,mesh[1],pts.reduce((a,b)=>a+b[2],0)/pts.length,r])
+  }
+  if(!shapes.length){el("p","No projectable model geometry for this view.",parent);return}
+  const cv=el("canvas","",parent);cv.width=mini?700:2400;cv.height=cv.width*.64;
+  cv.style.height="auto";cv.style.maxHeight="100%";cv.style.objectFit="contain";
+  const c=cv.getContext("2d"),scale=.86*Math.min(cv.width/Math.max(1,right-left),cv.height/Math.max(1,bottom-top));
+  c.translate(cv.width/2,cv.height/2);c.scale(scale,scale);c.translate(-(left+right)/2,-(top+bottom)/2);
+  c.strokeStyle="#20303f";c.lineWidth=(mini?1:2)/scale;
+  for(const [pts,faces,,r] of shapes.sort((a,b)=>a[2]-b[2])){
+   if(k==="Plan"&&r.kind==="Wall"&&r._box&&r.layers?.length){
+    const z=r._box[0][2]+Math.min(1200,(r._box[1][2]-r._box[0][2])/2);
+    const bands=cutBands(r,z,detailOf(v));
+    if(bands.length){
+     for(const [corners,col] of bands){
+      c.fillStyle="rgb("+col.map(x=>Math.round(x*255)).join(",")+")";
+      c.beginPath();for(const [x,y] of corners)c.lineTo(x,-y);
+      c.closePath();c.fill();c.stroke()
+     }
+     continue
+    }
+   }
+   for(const [index,f] of faces.entries()){
+    const m=materials.get(r.face_material_ids?.[index]);
+    c.fillStyle=m?.color||(r.kind==="Wall"?"#d3dce2":"#f5f7f8");
+    c.globalAlpha=1-(m?.transparency||0)/100;
+    c.beginPath();for(const i of f)c.lineTo(pts[i][0],pts[i][1]);
+    if(f.length>2){c.closePath();c.fill()}c.stroke();c.globalAlpha=1
+   }
+  }
+ }
+ function sheet(v){
+  const placed=[...(p.viewports||[]).filter(a=>a.sheet_id===v.id).map(a=>[items.get(a.view_id),a.origin_mm,a.detail_number]),
+   ...(p.schedule_placements||[]).filter(a=>a.sheet_id===v.id).map(a=>[items.get(a.schedule_id),a.point_mm])].filter(a=>a[0]);
+  prop("Placements",placed.length);
+  if(!placed.length){el("p","No supported placements on this sheet.",page);return}
+  const points=placed.map(([,pos],i)=>pos||[i%3*300,-Math.floor(i/3)*250]);
+  const xs=points.map(a=>a[0]),ys=points.map(a=>a[1]),x0=Math.min(...xs),y0=Math.max(...ys);
+  const dx=Math.max(...xs)-x0,dy=y0-Math.min(...ys);
+  for(const [i,[target,,num]] of placed.entries()){
+   const b=button("",page,()=>show(target));b.className="placement";b.title=target.name;
+   const [x,y]=points[i],isTable=kind(target)==="Schedule";
+   Object.assign(b.style,{left:(dx?16+68*(x-x0)/dx:50)+"%",top:(dy?24+52*(y0-y)/dy:48)+"%",transform:"translate(-50%,-50%)",width:(placed.length>=4?22:29)+"%",height:(dy?39:73)+"%"});
+   if(isTable)schedule(target,b,true);else graphic(target,b,true);
+   el("strong",(num?num+"   ":"")+target.name,b);
+   button((num?num+" · ":"")+target.name,props,()=>show(target))
+  }
+  const title=el("strong",label(v),page);Object.assign(title.style,{position:"absolute",bottom:"2%",right:"3%",borderTop:"1px solid",padding:"6px 12px"})
+ }
+ function resize(){
+  page.style.zoom=zoom;
+  if(kind(active)!=="Schedule"){
+   page.style.width=Math.max(300,Math.min(space.clientWidth-48,(space.clientHeight-48)*1.56))+"px";
+   page.style.aspectRatio="1.56";
+  }
+ }
+ function show(v,route=true){
+  active=v;openTabs.add(v);zoom=1;
+  if(small())desk.classList.add("fold");
+  tabs.replaceChildren();
+  for(const t of openTabs){
+   const tab=el("div","",tabs);entry(t,tab,()=>show(t));
+   const close=button("×",tab,()=>{
+    openTabs.delete(t);tab.remove();
+    if(t===active){const other=[...openTabs].pop();if(other)show(other);else desk.close()}
+   });close.setAttribute("aria-label","Close "+t.name);
+   if(t===v)tab.className="active"
+  }
+  tabs.querySelector(".active").scrollIntoView({block:"nearest",inline:"nearest"});
+  for(const b of tree.querySelectorAll("button")){
+   const on=Number(b.dataset.id)===v.id;b.setAttribute("aria-current",String(on));
+   if(on)for(let d=b.closest("details");d;d=d.parentElement.closest("details"))d.open=true
+  }
+  const k=kind(v),s=k==="Schedule",sheetView=k==="Sheet";
+  props.replaceChildren();page.replaceChildren();page.removeAttribute("style");page.className=s?"schedule":"";
+  prop("View name",v.name);prop("Type",s?"Schedule":v.kind);prop("Sheet number",v.number);
+  if(v.detail_level)prop("Detail level",levelsOfDetail[detailOf(v)]);
+  if(!sheetView&&!s&&v.scale)prop("View scale","1 : "+v.scale);
+  prop("Level",v.level);prop("Phase",v.phase);prop("Template",v.template);prop("Element ID",v.id);
+  for(const n of v.sheets||[]){const sh=p.sheets.find(a=>a.number===n);if(sh)button("Open sheet "+n,props,()=>show(sh))}
+  let note;
+  if(s){
+   schedule(v,page);prop("Visible fields",v.fields?.filter(f=>!f.hidden).length);prop("Hidden fields",v.fields?.filter(f=>f.hidden).length);
+   for(const sort of v.sorting||[])prop("Sort by",(v.fields?.find(f=>f.id===sort.field)?.title||sort.field)+" · "+sort.order);
+   note=v.rows?v.rows.length+" reconstructed row"+(v.rows.length===1?"":"s"):"Field definitions only"
+  }else if(sheetView){sheet(v);note="Schematic placement preview · positions normalized to fit · select a view to open"}
+  else{
+   graphic(v,page);
+   const art=info.drawings?.[v.id];
+   note=art?"Partial vector preview · "+art.unsupported+" unsupported records · symbols may be missing":
+    ["Plan","Section","3D"].includes(k)?"Model projection · approximate orientation, range and crop":"View properties only"
+  }
+  $("dfoot").textContent=label(v)+"   ·   "+note;
+  resize();space.scrollTo(0,0);
+  if(route&&info.browserDemo)window.routeSample?.({section:s?"Schedules":sheetView?"Sheets":"Views",title:s?v.name:sheetView?v.number:v.name+" · "+v.id})
+ }
+ const trigger=$("openDrawings");trigger.hidden=false;
+ $("dfile").textContent=info.name;
+ trigger.onclick=()=>{
+  const state=info.browserDemo?window.siteRoute:null;
+  const initial=active||[...items.values()].find(v=>state?.section==="Schedules"?kind(v)==="Schedule"&&(!state.title||state.title===v.name):state?.section==="Sheets"?kind(v)==="Sheet"&&(!state.title||state.title===v.number):state?.title===v.name+" · "+v.id)
+   ||[...items.values()].find(v=>info.drawings?.[v.id]?.svg)||items.values().next().value;
+  desk.showModal();active=initial;populate();show(initial,false);
+  tree.querySelector('[aria-current=true]')?.scrollIntoView({block:"nearest"})
+ };
+ $("dfind").oninput=populate;$("dtoggle").onclick=()=>desk.classList.toggle("fold");
+ $("dclose").onclick=()=>desk.close();
+ $("dmodel").onclick=()=>{
+  desk.close();
+  if(gl&&choices.includes(active)){viewPicker.value=String(active.id);applyView()}
+  if(gl&&kind(active)==="Plan")$("top").click();
+  if(gl&&kind(active)==="Section")$("front").click();
+  if(gl&&kind(active)==="3D")$("iso").click()
+ };
+ $("dfit").onclick=()=>{zoom=1;resize();space.scrollTo(0,0)};
+ $("dplus").onclick=()=>{zoom=Math.min(5,zoom*1.25);resize()};
+ $("dminus").onclick=()=>{zoom=Math.max(.35,zoom/1.25);resize()};
+ space.addEventListener("wheel",e=>{
+  if(kind(active)==="Schedule"&&!e.ctrlKey)return;
+  e.preventDefault();
+  const rect=page.getBoundingClientRect(),x=(e.clientX-rect.left)/rect.width,y=(e.clientY-rect.top)/rect.height;
+  zoom=Math.max(.35,Math.min(5,zoom*Math.exp(-e.deltaY*.0015)));resize();
+  const next=page.getBoundingClientRect();
+  space.scrollBy(next.left+x*next.width-e.clientX,next.top+y*next.height-e.clientY)
+ },{passive:false});
+ new ResizeObserver(()=>{if(desk.open&&active)resize()}).observe(space);
+ if(info.browserDemo)trigger.click()
+ }
+}
+</script>
+</html>

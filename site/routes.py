@@ -8,6 +8,8 @@ import unicodedata
 
 DEMOS = {
     "house": "four-storey-house",
+    "Finishes": "material-finishes",
+    "DetailLevels": "family-detail-levels",
     "Steel": "steel-joints",
     "Systems": "systems",
     "Atlas": "atlas",
