@@ -101,7 +101,12 @@ footer{padding:5px 14px;border-top:1px solid var(--border);gap:16px;font-size:11
 #flexInputs label{margin-bottom:7px}
 #flexInputs input[type=number]{display:block;width:100%;margin-top:3px;font-size:13px;font-weight:400;font-variant-numeric:tabular-nums}
 #flexInputs input[type=checkbox]{float:right}
+#flexInputs input[type=range]{width:100%;margin:2px 0 8px;accent-color:#245ad5}
 #flexInputs input:invalid{border-color:#b74a31}
+#refTools{margin:0 0 11px;padding:10px;border:1px solid var(--border);border-radius:8px}
+#refTools label{display:flex;align-items:center;gap:6px;margin:0;font-size:12px;font-weight:600}
+#refTools select{width:100%;margin-top:8px;font-size:12px}
+#refTools small{display:block;margin-top:6px}
 #flexPanel .actions{margin:2px 0 6px}
 #flexApply{background:var(--blue);color:white;flex:1}
 #flexResult{display:block;color:#26436c;margin:5px 0}
@@ -164,6 +169,11 @@ footer{padding:5px 14px;border-top:1px solid var(--border);gap:16px;font-size:11
 <div class="paneTitle" data-icon="browser"><h2>Model browser</h2><button id="browserClose" data-icon="left" title="Hide model browser"></button></div>
 <div id="atlas" hidden></div><div class="search" data-icon="search"><input id="query" type="search" placeholder="ID, type, mark or parameter" aria-label="Search model"></div>
 <button id="familyOpen" hidden>Family explorer</button>
+<div id="refTools" hidden>
+<label><input id="refShow" type="checkbox">Reference dimensions</label>
+<div id="refOptions" hidden><select id="refDimension" aria-label="Reference dimension"><option value="">Overview</option></select>
+<small>Click a dimension to inspect its references.</small></div>
+</div>
 <details id="flexPanel" open hidden>
 <summary>3D preview</summary>
 <label>Family type<select id="flexType"></select></label>
@@ -415,8 +425,9 @@ function materialProperties(m){
 }
 let openFamily, familyActions=()=>{};
 function installFamilyExplorer(f){
+ const count=(n,unit)=>n+" "+unit+(n===1?"":"s");
  const dialog=$("familyDialog"),list=$("familyResults"),card=$("familyCard"),mode=$("familyMode"),search=$("familySearch");
- const a=$("familyA"),b=$("familyB"),params=f.parameters,dims=f.dimensions||[],internal=f.internal_dimensions||[];
+ const a=$("familyA"),b=$("familyB"),params=[...f.parameters,...(f.builtin_controls||[])],dims=f.dimensions||[],internal=f.internal_dimensions||[];
  const all=[...params,...dims,...internal],index=new Map(all.map(p=>[p.id,p]));
  const types=[...new Set(params.flatMap(p=>p.values.map(v=>v.type)))];
  const values=new Map(params.map(p=>[p.id,new Map(p.values.map(v=>[v.type,v]))]));
@@ -503,6 +514,8 @@ function installFamilyExplorer(f){
   if(!p.values){
    el("small",p.kind+" · #"+p.id,card);
    el("h2",p.segments?state(p):display(p)==="—"?state(p):display(p),card);
+   const current=referenceState?.values.get(p.builtin_label_id??p.label_id);
+   if(Number.isFinite(current))el("p","3D preview · "+(p.kind==="Angular"?Number((current*180/Math.PI).toFixed(3))+"°":Number(current.toFixed(3))+" mm"),card);
    if(internal.includes(p))el("p","Stored inside a group or embedded family. Excluded from the main dimension count.",card);
    properties(card,[["Style ID",p.type_id],["Family ID",p.family_id],["Group ID",p.parent_id],["View ID",p.view_id],["Status",state(p)]]);
    if(p.label_id>0||p.builtin_label_id){
@@ -546,7 +559,6 @@ function installFamilyExplorer(f){
   const path=trace(p);
   if(path.seen.size>1||path.ids.size){
    el("h3","Direct and indirect links",card);
-   const count=(n,unit)=>n+" "+unit+(n===1?"":"s");
    el("p",[count(path.seen.size-1,"dependent parameter"),count(path.targets.size,"dimension"),count(path.ids.size,"element")].join(" · "),card);
    for(const id of path.seen)if(id!==p.id&&!p.used_by?.includes(id))pill(id,card);
    showButton(path.ids,el("div","",card))
@@ -586,7 +598,7 @@ function installFamilyExplorer(f){
  };
  if(!params.length)mode.value="Dimensions";
  $("familyOpen").hidden=false;$("familyOpen").onclick=()=>openFamily();
- button("Explore "+params.length+" parameters · "+dims.length+" dimensions",$("family"),()=>openFamily());
+ button("Explore "+count(params.length,"parameter")+" · "+count(dims.length,"dimension"),$("family"),()=>openFamily());
  for(const e of [a,b,mode])e.onchange=()=>{list.scrollTop=0;refresh()};
  search.oninput=()=>{list.scrollTop=0;refresh()};
  $("familyClose").onclick=()=>dialog.close();
@@ -1188,10 +1200,93 @@ for(const [toggle,list] of [[gridToggle,datumGrids],[levelToggle,datumLevels]]){
  toggle.onchange=()=>paint()
 }
 $("datumControls").hidden=!info.project||(!datumGrids.length&&!datumLevels.length);
-let datumBox;
+let datumBox,referenceState=null,referenceNormals=null;
+const referenceNames=new Map();
+function drawReferenceOverlay(project,svg,badge){
+ const f=info.family;
+ if(!f||!$("refShow").checked||!datumBox||$("scope").value==="references")return;
+ const [lo,hi]=datumBox,mid=lo.map((x,j)=>(x+hi[j])/2);
+ const span=Math.max(1,...lo.map((x,j)=>hi[j]-x));
+ const focus=Number($("refDimension").value);
+ const blue="#18549a",teal="#00766b",ink="#893c0c";
+ const line=(a,b,color,width,dash="")=>{
+  const [x1,y1]=a,[x2,y2]=b;
+  svg("line",{x1,y1,x2,y2,stroke:"white","stroke-width":width+2,opacity:.8,"stroke-dasharray":dash});
+  svg("line",{x1,y1,x2,y2,stroke:color,"stroke-width":width,"stroke-dasharray":dash});
+ };
+ const dot=(a,b)=>a.reduce((s,x,j)=>s+x*b[j],0);
+ const sub=(a,b)=>a.map((x,j)=>x-b[j]);
+ const offset=(p,d,t)=>p.map((x,j)=>x+d[j]*t);
+ const point=(p,color)=>svg("circle",{cx:p[0],cy:p[1],r:3.4,stroke:color,"stroke-width":1.5,fill:"white"});
+ const shown=new Set(),dimensions=[],all=f.dimensions||[];
+ const guides=new Map();
+ for(const plane of f.planes){
+   const n=referenceNormals?.get(plane.id);
+   if(!n)continue;
+   const start=scene.meshes[plane.id][0][0];
+   guides.set(plane.id,{n,at:dot(start,n)});
+ }
+ const allowed=d=>d.references?.length===2&&(d.id===focus||!focus&&(d.label_id>0||d.builtin_label_id));
+ for(const d of all.filter(allowed)){
+   const [a,b]=d.references.map(id=>guides.get(id));
+   if(!a||!b||Math.abs(dot(a.n,b.n))<.99999||d.kind!=="Linear")continue;
+   const length=Math.abs(a.at-b.at*Math.sign(dot(a.n,b.n)));
+   if(length<.001)continue;
+   for(const id of d.references)shown.add(id);
+   dimensions.push({a,b,d,length});
+   if(dimensions.length===6)break;
+ }
+ // Project useful traces on the top face, avoiding the long construction
+ // extents outside the model. The trace scope retains the original extents.
+ for(const id of shown){
+   const {n,at}=guides.get(id),vertical=Math.abs(n[2])<.001;
+   const axis=vertical?[-n[1],n[0],0]:[1,0,0];
+   const p=offset(mid,n,at-dot(mid,n));
+   if(vertical)p[2]=hi[2];
+   const half=axis.reduce((s,x,j)=>s+Math.abs(x)*(hi[j]-lo[j])/2,span*.055);
+   line(project(offset(p,axis,-half)),project(offset(p,axis,half)),teal,1.3,"9 4 2 4");
+ }
+ const seen=new Set(),labels=[];
+ for(const {a,b,d,length} of dimensions){
+   const id=d.builtin_label_id??d.label_id;
+   const n=a.n,p=mid.slice();
+   if(Math.abs(n[2])<.01)p[2]=hi[2];
+   const j=Math.abs(n[0])>.7?1:0;
+   p[j]=lo[j]-.09*span;
+   const u=project(offset(p,n,a.at-dot(p,n))),v=project(offset(p,n,b.at*Math.sign(dot(n,b.n))-dot(p,n)));
+   const dist=Math.hypot(...sub(v,u));
+   if(dist<8)continue;
+   line(u,v,blue,1.1);
+   for(const [x,y] of [u,v])line([x-3,y+4],[x+3,y-4],blue,1.6);
+   if(!focus&&seen.has(id))continue;
+   seen.add(id);
+   labels.push([(u[0]+v[0])/2,(u[1]+v[1])/2,(referenceNames.get(id)||"Offset")+" · "+Number(length.toFixed(2))+" mm",blue,d]);
+ }
+ for(const ref of f.lines||[]){
+   const d=all.find(q=>q.kind==="Angular"&&q.references?.includes(ref.id));
+   if(focus&&d?.id!==focus&&!all.some(q=>q.id===focus&&q.builtin_label_id))continue;
+   const [a,b]=scene.meshes[ref.id][0],u=project(a),v=project(b);
+   line(u,v,ink,2.2);point(u,ink);point(v,ink);
+   if(d){
+     const angle=referenceState?.values.get(d.label_id)??d.value;
+     const centre=a.map((x,j)=>(x+b[j])/2),t=Math.atan2(b[1]-a[1],b[0]-a[0]);
+     const radius=Math.hypot(...sub(b,a))*.21;
+     const sign=d.references[0]===ref.id?-1:1;
+     const ray=(r,x)=>project([centre[0]+r*Math.cos(x),centre[1]+r*Math.sin(x),centre[2]]);
+     const base=t-sign*angle;
+     line(project(centre),ray(2*radius,base),teal,1.5,"6 4");
+     const count=Math.ceil(Math.abs(angle)*16);
+     for(let j=0;j<count;j++)
+       line(ray(radius,base+sign*angle*j/count),ray(radius,base+sign*angle*(j+1)/count),blue,1.4);
+     point(project(centre),blue);
+     labels.push([v[0],v[1]-16,(referenceNames.get(d.label_id)||"Angle")+" · "+Number((angle*180/Math.PI).toFixed(2))+"°",ink,d]);
+   }else if(!dimensions.length)labels.push([v[0],v[1]-16,Number(Math.hypot(...sub(b,a)).toFixed(2))+" mm",ink,rows.get(ref.id)]);
+ }
+ for(const args of labels)badge(...args);
+}
 function drawDatums(ca,sa,ct,st,s){
  overlay.replaceChildren();
- if($("datumControls").hidden||(!gridToggle.checked&&!levelToggle.checked))return;
+ if(!$("refShow").checked&&($("datumControls").hidden||(!gridToggle.checked&&!levelToggle.checked)))return;
  const w=cv.clientWidth,h=cv.clientHeight,scale=s*w/cv.width;
  if(!w||!h)return;
  const project=([x,y,z])=>{
@@ -1221,7 +1316,8 @@ function drawDatums(ca,sa,ct,st,s){
   svg("rect",{x:-width/2,y:-11,width,height:22,rx:11,stroke:color,fill:"white"},g);
   svg("text",{"text-anchor":"middle",y:4,fill:color,"font-size":11,"font-weight":600},g).textContent=text.length>26?text.slice(0,24)+"…":text;
   svg("title",{},g).textContent=text+" · #"+row.id;
-  g.onclick=()=>select(row);g.onkeydown=e=>{if(e.key==="Enter")select(row)}
+  const activate=()=>row.references&&openFamily?openFamily(row.id):select(row);
+  g.onclick=activate;g.onkeydown=e=>{if(e.key==="Enter")activate()}
  }
  const labels=[];
  if(gridToggle.checked){
@@ -1258,6 +1354,7 @@ function drawDatums(ca,sa,ct,st,s){
   }
  }
  for(const args of labels)badge(...args)
+ drawReferenceOverlay(project,svg,badge);
 }
 function draw(pick=false){
  gl.uniform1i(flatLocation,visual.value==="flat"?1:0);
@@ -1476,7 +1573,24 @@ function installPreview(){
  if(!engine)return;
  const panelNode=$("flexPanel"),type=$("flexType"),fields=$("flexInputs"),tag=$("flexTag");
  const result=$("flexResult"),output=$("flexValues"),f=info.family;
- const params=new Map(f.parameters.map(p=>[p.id,p]));
+ const params=engine.params;
+ referenceNormals=engine.normals;
+ for(const p of params.values())referenceNames.set(p.id,p.name);
+ const refShow=$("refShow"),refSelect=$("refDimension");
+ for(const d of f.dimensions||[]){
+  const key=d.builtin_label_id??d.label_id;
+  if(!referenceNames.has(key)||d.references?.length!==2)continue;
+  if(d.kind==="Linear"&&d.references.every(id=>engine.normals.has(id))||
+     d.kind==="Angular"&&f.lines.some(l=>d.references.includes(l.id))){
+    refSelect.add(new Option(referenceNames.get(key)+" · #"+d.id,d.id));
+  }
+ }
+ $("refTools").hidden=refSelect.options.length===1&&!f.lines.length;
+ refShow.checked=!!info.showReferences;
+ $("refOptions").hidden=!refShow.checked;
+ refShow.onchange=()=>{$("refOptions").hidden=!refShow.checked;paint()};
+ refSelect.onchange=()=>paint();
+ if(refShow.checked)paint();
  const saved=new Map(),inputs=new Map(),generated=[];
  const originalHidden=new Set();
  for(const p of f.parameters)for(const link of p.links){
@@ -1510,18 +1624,34 @@ function installPreview(){
    const p=params.get(id),v=p.values.find(v=>v.type===type.value);
    if(!v)continue;
    const toggle=v.boolean!=null,count=engine.counts.has(id);
-   const label=el("label",p.name+(toggle||count||p.storage==="Integer"?"":" (mm)"),fields),input=el("input","",label);
+   const label=el("label",p.name+(v.degrees!=null?" (°)":toggle||count||p.storage==="Integer"?"":" (mm)"),fields),input=el("input","",label);
    input.dataset.parameter=String(id);input.type=toggle?"checkbox":"number";
    if(toggle)input.checked=v.boolean;
    else if(count){input.step=1;input.min=2;input.max=100;input.value=v.value;input.required=true}
    else if(p.storage==="Integer"){input.step=1;input.value=v.value;input.required=true}
-   else{input.step="any";input.value=v.value_mm;input.required=true}
+   else{input.step="any";input.value=v.degrees??v.value_mm;input.required=true}
    input.title=p.description||p.name;
+   if(v.degrees!=null){
+    const dial=el("input","",fields);
+    dial.type="range";dial.min=0;dial.max=359;dial.step=1;dial.value=v.degrees;
+    dial.setAttribute("aria-label",p.name+" angle in degrees");
+    input.oninput=()=>{if(input.value!=="")dial.value=input.value};
+    dial.oninput=()=>{input.value=dial.value};
+    dial.onchange=()=>$("flexApply").click();
+   }
    inputs.set(id,{input,initial:toggle?Number(v.boolean):input.valueAsNumber});
   }
  }
  function updateMeshes(state){
   const keep=selected;
+  referenceState=state;
+  for(const trace of [...f.planes,...f.lines]){
+   const points=state?.traces.get(trace.id)??[trace.start,trace.end];
+   scene.meshes[trace.id]=[points,[[0,1]]];
+   const row=rows.get(trace.id);
+   delete row._measures;delete row._previewValues;
+   if(state)row._previewValues=points.map((p,j)=>[j?"End":"Start",p.map(x=>Number(x.toFixed(3))).join(", ")+" mm"]);
+  }
   while(generated.length){
    const row=generated.pop();byIndex.pop();rows.delete(row.id);delete scene.meshes[row.id];
    if(isolate===row)isolate=null;
@@ -1548,6 +1678,12 @@ function installPreview(){
      const mm=x=>Number(x.toFixed(3));
      r._previewValues.push(["Hole "+(j+1),"Ø"+mm(2*radius)+" mm · ("+mm(x)+", "+mm(y)+") mm"]);
     }
+   }
+   const line=f.line_hosts?.[id];
+   if(line!=null){
+    const angle=f.dimensions.find(d=>d.kind==="Angular"&&d.references?.includes(line));
+    const value=state.values.get(angle?.label_id);
+    if(Number.isFinite(value))r._previewValues.push(["Reference line","#"+line],["Angle",Number((value*180/Math.PI).toFixed(3))+"°"]);
    }
    for(const p of f.parameters){
     if(!p.links.some(l=>l.owner===id)||!state.values.has(p.id))continue;
@@ -1590,7 +1726,7 @@ function installPreview(){
   for(const [id,value] of state.values){
    const p=params.get(id);
    if(!p.formula||!Number.isFinite(value))continue;
-   const v=p.values[0],text=v.value_mm!=null?Number(value.toFixed(4))+" mm":v.boolean!=null?(value?"Yes":"No"):value;
+   const v=p.values[0],text=v.value_mm!=null?Number(value.toFixed(4))+" mm":v.degrees!=null?Number((value*180/Math.PI).toFixed(3))+"°":v.boolean!=null?(value?"Yes":"No"):value;
    values.push([p.name,text]);
   }
   properties(output,values);$("flexComputed").hidden=!values.length;

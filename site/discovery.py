@@ -76,6 +76,14 @@ PAGES = {
         "Parametric mounting plate",
         "Change hole spacing, diameter and plate thickness in 3D. Switch between a blank and two drilling patterns in this synthetic family example.",
     ),
+    "Rail": (
+        "Reference lines and dimensions",
+        "Stretch a line-based Revit family in 3D. Change the length, inspect the labelled dimensions and follow the locked planes as they move.",
+    ),
+    "Pivot": (
+        "Rotating reference line",
+        "Change an angular dimension and watch the nested arm rotate around a fixed pivot. Explore the angle and references in this synthetic 3D example.",
+    ),
 }
 
 

@@ -57,16 +57,17 @@ function extrudeSection(loops,low,high) {
 /* Evaluate only the numeric records emitted by the family decoder.
    Every solve starts at the saved mesh. No expression text is executed. */
 function createFamilyPreview(f, scene) {
-  if (!f?.parameters?.length) return null;
+  if (!f?.parameters?.length&&!f?.builtin_controls?.length) return null;
   const close = (x,y) => Math.abs(x-y) < 0.006;
   const rows = new Map(scene.candidates.map(r=>[r.id,r]));
-  const params = new Map(f.parameters.map(p=>[p.id,p]));
-  const types = [...new Set(f.parameters.flatMap(p=>p.values.map(v=>v.type)))];
+  const params = new Map([...f.parameters,...(f.builtin_controls||[])].map(p=>[p.id,p]));
+  const types = [...new Set([...params.values()].flatMap(p=>p.values.map(v=>v.type)))];
   if (!types.length) return null;
   const table = new Map(types.map(t=>[t,new Map()]));
   const links = new Map(), planes = new Map(f.planes.map(p=>[p.id,p]));
-  const dims = (f.dimensions||[]).filter(d=>params.has(d.label_id)&&d.value_mm!=null);
-  for (const p of f.parameters) {
+  const dims = (f.dimensions||[]).map(d=>d.builtin_label_id?{...d,label_id:d.builtin_label_id}:d)
+    .filter(d=>params.has(d.label_id)&&d.value_mm!=null);
+  for (const p of params.values()) {
     for (const v of p.values) table.get(v.type).set(p.id,v.value_mm??v.value);
     for (const l of p.links) {
       if (!links.has(l.owner)) links.set(l.owner,new Map());
@@ -75,6 +76,8 @@ function createFamilyPreview(f, scene) {
   }
   // Score only evidence found independently of the type table.
   const evidence = dims.map(d=>[d.label_id,d.value_mm]);
+  for(const d of f.dimensions||[])if(d.kind==="Angular"&&d.value!=null&&params.has(d.label_id))
+    evidence.push([d.label_id,d.value]);
   for (const [id,map] of links) {
     const row=rows.get(id);
     if (!row) continue;
@@ -102,7 +105,7 @@ function createFamilyPreview(f, scene) {
     if (p.calculation) {
       for (const key of p.inputs||[]) flag(key);
     } else if (!p.formula_present && !p.formula && p.visible!==false &&
-               (p.values.some(v=>v.value_mm!=null)||p.storage==="Integer"||p.values.some(v=>v.boolean!=null))) controls.add(id);
+               (p.values.some(v=>v.value_mm!=null||v.degrees!=null)||p.storage==="Integer"||p.values.some(v=>v.boolean!=null))) controls.add(id);
   };
   const fixed=x=>()=>x;
   const read=id=>{flag(id);return values=>values.get(id)};
@@ -131,6 +134,108 @@ function createFamilyPreview(f, scene) {
       const rule={axis:j,at,key:d.label_id,id:moving.id};
       axes[j].push(rule);planeMoves.set(moving.id,rule);
     }
+  }
+  // A reference plane's drawn endpoints describe a trace. Its normal is
+  // perpendicular to both the trace and the stored in-plane cut vector.
+  const dot=(a,b)=>a.reduce((s,x,j)=>s+x*b[j],0);
+  const minus=(a,b)=>a.map((x,j)=>x-b[j]);
+  const unit=a=>a.map(x=>x/Math.hypot(...a));
+  const cross=([x,y,z],[u,v,w])=>[y*w-z*v,z*u-x*w,x*v-y*u];
+  const normals=new Map(),origins=new Map();
+  for(const p of planes.values()){
+    if(!p.cut_vector)continue;
+    const normal=unit(cross(minus(p.end,p.start),p.cut_vector));
+    if(normal.every(Number.isFinite)){normals.set(p.id,normal);origins.set(p.id,p.start)}
+  }
+  for(const row of rows.values())if(row.kind==="Level"&&Number.isFinite(row.elevation_mm)){
+    normals.set(row.id,[0,0,1]);origins.set(row.id,[0,0,row.elevation_mm]);
+  }
+  const spans=[],angleLines=new Map(),locks=new Map();
+  for(const d of f.dimensions||[]){
+    if(d.references?.length!==2)continue;
+    const [a,b]=d.references,key=d.builtin_label_id??d.label_id;
+    if(d.locked&&d.kind==="Constraint"){
+      for(const [x,y] of [[a,b],[b,a]])if(planes.has(y)){
+        if(!locks.has(x))locks.set(x,[]);
+        locks.get(x).push(y);
+      }
+    }
+    if(d.kind==="Angular"&&params.get(key)?.values.some(v=>v.degrees!=null)){
+      const line=(f.lines||[]).find(l=>l.id===a||l.id===b);
+      if(!line||!close(line.start[2],line.end[2])||!matches(base.get(key),d.value))continue;
+      const plane=planes.get(line.id===a?b:a);
+      const mid=line.start.map((x,j)=>(x+line.end[j])/2);
+      const normal=normals.get(plane?.id);
+      if(!normal||!close(normal[2],0)||!close(dot(minus(mid,plane.start),normal),0))continue;
+      const sign=a===line.id?-1:1;
+      const get=read(key);
+      angleLines.set(line.id,{mid,turn:v=>sign*(get(v)-d.value)});
+    }
+    if(d.kind!=="Linear"||(!d.locked&&!params.has(key))||!normals.has(a)||!normals.has(b))continue;
+    const normal=normals.get(a),x=dot(origins.get(a),normal),y=dot(origins.get(b),normal);
+    if(Math.abs(dot(normal,normals.get(b)))<.999999||!matches(Math.abs(y-x),d.value_mm))continue;
+    const labelled=params.has(key);
+    if(labelled&&!matches(base.get(key),d.value_mm))continue;
+    if(labelled)flag(key);
+    spans.push({a,b,key,normal,x,y,dimension:d.id,saved:d.value_mm,labelled});
+  }
+  const rotate=(p,mid,t)=>{
+    const x=p[0]-mid[0],y=p[1]-mid[1],s=Math.sin(t),c=Math.cos(t);
+    return [mid[0]+c*x-s*y,mid[1]+s*x+c*y,p[2]];
+  };
+  function solveReferences(values){
+    const traces=new Map(),delta=new Map(),measures=new Map();
+    const zero=[0,0,0];
+    const put=(id,n,x)=>delta.set(id,n.map(v=>v*x));
+    const remaining=[];
+    for(const span of spans){
+      const {a,b,normal:n,x,y,key,labelled,saved}=span;
+      const dist=labelled?values.get(key):saved;
+      if(!(dist>=0&&Number.isFinite(dist)))throw Error("Check reference plane spacing.");
+      measures.set(span.dimension,dist);
+      const change=(dist-saved)*(Math.sign(y-x)||1);
+      if(close(x,0)&&close(y,0)){
+        const moving=planeMoves.get(a)||planeMoves.get(b);
+        if(moving&&moving.key===key){
+          const id=planeMoves.has(a)?a:b;
+          put(id,[0,1,2].map(j=>+(j===moving.axis)),moving.direction*dist);
+        }
+      }else if(close(x,0))put(b,n,change);
+      else if(close(y,0))put(a,n,-change);
+      else if(close(x,-y)&&labelled){put(a,n,-change/2);put(b,n,change/2)}
+      else remaining.push({a,b,n,change});
+    }
+    // A chain can be stored in either order. Propagate offsets only from a
+    // resolved datum and never treat an unlocked measurement as a driver.
+    for(let i=0;i<64;i++){
+      const count=delta.size;
+      for(const {a,b,n,change} of remaining){
+        if(delta.has(a)&&!delta.has(b))put(b,n,dot(delta.get(a),n)+change);
+        else if(delta.has(b)&&!delta.has(a))put(a,n,dot(delta.get(b),n)-change);
+      }
+      if(count===delta.size)break;
+    }
+    for(const p of planes.values()){
+      const move=delta.get(p.id)||zero;
+      traces.set(p.id,[p.start,p.end].map(pt=>pt.map((x,j)=>x+move[j])));
+    }
+    for(const l of f.lines||[]){
+      const motion=angleLines.get(l.id);
+      const points=[l.start,l.end].map(pt=>{
+        if(motion)return rotate(pt,motion.mid,motion.turn(values));
+        const result=pt.slice();
+        for(const ref of locks.get(l.id)||[]){
+          if(!delta.has(ref))continue;
+          const n=normals.get(ref);
+          if(!close(dot(minus(pt,origins.get(ref)),n),0))continue;
+          const shift=dot(minus(delta.get(ref),minus(result,pt)),n);
+          for(let j=0;j<3;j++)result[j]+=n[j]*shift;
+        }
+        return result;
+      });
+      traces.set(l.id,points);
+    }
+    return {traces,measures};
   }
   function coordinate(axis,value) {
     const id=one(axes[axis].filter(r=>close(value,r.at)).map(r=>r.key));
@@ -278,10 +383,96 @@ function createFamilyPreview(f, scene) {
     });
     return path;
   }
+  function verticalSection(row,section,pts){
+    const j=section.axis,axes=[0,1,2].filter(k=>k!==j);
+    const [lo,hi]=box(pts);
+    if(!section.span)return;
+    const reverse=matches(-section.span[1],lo[j])&&matches(-section.span[0],hi[j]);
+    if((!reverse&&(!matches(section.span[0],lo[j])||!matches(section.span[1],hi[j])))||
+       !pts.every(p=>close(p[j],lo[j])||close(p[j],hi[j])))return;
+    const map=links.get(row.id),a=map?.get(-1001800),b=map?.get(-1001801);
+    let start=matches(base.get(a),lo[j])?read(a):fixed(lo[j]);
+    let end=matches(base.get(b),hi[j])?read(b):null;
+    if(!end&&reverse&&a==null&&b==null&&section.loops.length>1)end=fixed(hi[j]);
+    if(!end){
+      const lock=(locks.get(row.id)||[]).find(id=>planeMoves.get(id)?.axis===j&&close(planeMoves.get(id).at,hi[j]));
+      if(lock==null)return;
+      end=read(planeMoves.get(lock).key);
+    }
+    const paths=[];
+    for(const loop of section.loops){
+      if(paths.length&&loop.length===4&&loop.filter(e=>e.center).length===2&&
+          loop.filter(e=>e.center).every(e=>close(Math.abs(e.sweep),Math.PI)&&!radialLabel(section,e.radius))){
+        // A fixed slot comprises two straight runs and two half-arcs.
+        // Preserve the saved slot while its supporting outside edges move.
+        const path=loop.flatMap(e=>{
+          if(!e.center)return [e.at];
+          const [x,y]=e.center,a=Math.atan2(e.at[1]-y,e.at[0]-x);
+          return Array.from({length:12},(_,k)=>{
+            const t=a+e.sweep*k/12;
+            return [x+e.radius*Math.cos(t),y+e.radius*Math.sin(t)];
+          });
+        });
+        paths.push(fixed(path));continue;
+      }
+      if(loop.length===2&&loop.every(p=>p.center&&close(Math.abs(p.sweep),Math.PI)&&p.center.every(x=>close(x,0)))){
+        const radius=radialLabel(section,loop[0].radius);
+        if(!radius)return;
+        paths.push(v=>{
+          const r=radius(v);
+          if(!(r>0&&r<1e5))throw Error("Check profile radius.");
+          const n=Math.max(12,Math.ceil(Math.PI/(2*Math.acos(1-Math.min(1,1.5875/r)))));
+          return circle(0,0,r,2*n);
+        });
+        continue;
+      }
+      const coords=loop.map((e,i)=>{
+        const previous=loop[(i+loop.length-1)%loop.length],arc=e.center?e:previous;
+        if(arc.center&&arc.center.every(x=>close(x,0))){
+          const radius=radialLabel(section,arc.radius);
+          if(!radius)return [];
+          return e.at.map(x=>v=>radius(v)*x/arc.radius);
+        }
+        // The labels of two coincident planes may diverge after an edit.
+        // Follow the curve's own locks rather than matching by length alone.
+        return e.at.map((x,k)=>{
+          const refs=[...(locks.get(e.curve)||[]),...(locks.get(previous.curve)||[])];
+          const key=one(refs.map(id=>planeMoves.get(id)).filter(r=>r?.axis===axes[k]&&close(x,r.at)).map(r=>r.key));
+          if(key==null)return station(axes[k],x);
+          const get=read(key);
+          return v=>Math.sign(x)*get(v);
+        });
+      });
+      if(coords.some(pair=>pair.length!==2||pair.some(fn=>!fn))||loop.some(e=>e.center&&!e.center.every(x=>close(x,0))))return;
+      paths.push(v=>loop.flatMap((e,i)=>{
+        const [x,y]=coords[i].map(fn=>fn(v));
+        if(!e.center)return [[x,y]];
+        return Array.from({length:6},(_,k)=>{
+          const a=k*e.sweep/6,c=Math.cos(a),s=Math.sin(a);
+          return [x*c-y*s,x*s+y*c];
+        });
+      }));
+    }
+    const visible=map?.get(-1006205);
+    if(visible!=null)flag(visible);
+    return {id:row.id,visible,moves:[],section(v){
+      const contours=paths.map(fn=>fn(v));
+      if(contours.length>1){
+        const [min,max]=box(contours[0].map(p=>[...p,0]));
+        if(contours.slice(1).some(l=>l.some(p=>p.some((x,k)=>x<=min[k]||x>=max[k]))))
+          throw Error("Opening exceeds the outside profile.");
+      }
+      const mesh=extrudeSection(contours,start(v),end(v));
+      mesh.points=mesh.points.map(([x,y,z])=>j===0?[z,x,y]:[x,z,y]);
+      if(j===1)mesh.faces.forEach(face=>face.reverse());
+      return {...mesh,contours,axis:j,holes:[]};
+    }};
+  }
   function sectionRule(row,pts){
     const group=f.combinations?.[row.id],solid=group?.solid??row.id;
     const section=f.sections?.[solid];
     if(!section||(!group&&!section.loops.some(l=>l.some(e=>e.center))))return;
+    if(section.axis!=null&&section.axis!==2)return group?undefined:verticalSection(row,section,pts);
     const [lo,hi]=box(pts);
     if(!pts.every(p=>close(p[2],lo[2])||close(p[2],hi[2])))return;
     if(section.span&&(!close(section.span[0],lo[2])||!close(section.span[1],hi[2])))return;
@@ -339,6 +530,30 @@ function createFamilyPreview(f, scene) {
     }};
   }
 
+  // A circular cutter is locked to the cable centre and the radius datum.
+  // Reparameterize the contact arc up to its intersection with the top face.
+  function saddle(row,pts){
+    if(row.kind!=="GeomCombination")return;
+    const [lo,hi]=box(pts);
+    if(!close(lo[1],-hi[1]))return;
+    for(const d of dims){
+      if(d.kind!=="Radial"||d.references?.length!==1)continue;
+      const refs=locks.get(d.references[0])||[];
+      const centre=refs.map(id=>planeMoves.get(id)).find(r=>r?.axis===2);
+      if(!centre||!refs.some(id=>planeMoves.get(id)?.key===d.label_id))continue;
+      const r=d.value_mm,z=centre.at;
+      if(!(r>0&&z>hi[2]&&z-hi[2]<r&&z-r>lo[2])||!matches(base.get(d.label_id),r))continue;
+      const angle=Math.acos((z-hi[2])/r);
+      const u=pts.map(([,y,h])=>close(Math.hypot(y,h-z),r)?Math.atan2(y,z-h)/angle:null);
+      if(u.filter(q=>q!=null).length<10||![-1,0,1].every(t=>u.some(q=>q!=null&&close(q,t))))continue;
+      const radius=read(d.label_id),height=read(centre.key);
+      return {id:row.id,moves:[],saddle:{z,r,radius,height},section(v){
+        const R=radius(v),Z=height(v),a=Math.acos((Z-hi[2])/R);
+        if(!Number.isFinite(a)||Z-R<=lo[2]||Z<hi[2])throw Error("Cut outside the supported saddle range.");
+        return {points:pts.map((p,i)=>u[i]==null?p:[p[0],R*Math.sin(a*u[i]),Z-R*Math.cos(a*u[i])])};
+      }};
+    }
+  }
   const rules=new Map();
   for (const row of scene.candidates) {
     if (!["Extrusion","FamilyInstance","GeomCombination"].includes(row.kind)||row.construction_operand) continue;
@@ -346,7 +561,7 @@ function createFamilyPreview(f, scene) {
     if (!pts?.length) continue;
     if(row.kind!=="FamilyInstance"){
       const before=[new Set(controls),new Set(driven)];
-      const section=sectionRule(row,pts);
+      const section=sectionRule(row,pts)||saddle(row,pts);
       if(section){rules.set(row.id,section);continue}
       for(const id of controls)if(!before[0].has(id))controls.delete(id);
       for(const id of driven)if(!before[1].has(id))driven.delete(id);
@@ -384,7 +599,11 @@ function createFamilyPreview(f, scene) {
     const moves=[null,null,null];
     const changes={id:row.id,pts,origin,moves,visible:map.get(-1006205)};
     if (changes.visible!=null) flag(changes.visible);
-    let active=changes.visible!=null;
+    changes.rotation=angleLines.get(f.line_hosts?.[row.id]);
+    if(changes.rotation&&selector!=null&&f.line_symbols?.[base.get(selector)]&&row.basis_rows){
+      changes.symbol=selector;
+    }
+    let active=changes.visible!=null||!!changes.rotation;
     if (nested) {
       const toggle=one([...map].filter(([key,id])=>key>0&&params.get(id)?.values.some(v=>v.boolean!=null)&&
         row.instance_parameters?.some(p=>p.id===key&&p.group?.includes(":visibility-")&&p.value===1&&
@@ -488,9 +707,75 @@ function createFamilyPreview(f, scene) {
         changes.cut={mask:cut,diameter:read(bindings[0])};active=true;
       }
     }
+    if(nested&&planar&&row.parent==null&&moves[2]==null){
+      const host=map.get(-1001364);
+      if(host!=null&&matches(base.get(host),origin[2])){
+        const offset=read(host);
+        moves[2]=v=>offset(v)-origin[2];active=true;
+      }
+    }
     if (active) {
       Object.assign(changes,{levels:z,lo,hi,sign});
       rules.set(row.id,changes);
+    }
+  }
+  // The opposing contact surface belongs to a translated nested instance.
+  // Use its own rim elevation, since the two halves can have a clearance.
+  for(const source of [...rules.values()].filter(r=>r.saddle)){
+    const {z,r,radius,height}=source.saddle;
+    for(const rule of rules.values()){
+      if(!rule.pts||!rule.moves[2]||rows.get(rule.id)?.kind!=="FamilyInstance")continue;
+      const selected=rule.pts.map(([,y,h])=>h>z&&close(Math.hypot(y,h-z),r));
+      const arc=rule.pts.filter((p,j)=>selected[j]);
+      if(arc.length<10||arc.length>4096)continue;
+      const rim=Math.min(...arc.map(p=>p[2])),angle=Math.acos((rim-z)/r);
+      if(!(angle>0))continue;
+      const u=rule.pts.map(([,y,h],j)=>selected[j]?Math.atan2(y,h-z)/angle:null);
+      if(![-1,0,1].every(t=>u.some(q=>q!=null&&close(q,t))))continue;
+      rule.mating={height,radius,rim,u};
+    }
+  }
+  // A nested fastener may have no mesh of its own. Its two bearing faces
+  // are the linked host offset and the offset minus the clamped thickness.
+  // Match the spacer, upper washer and headed shaft before moving children.
+  for(const parent of scene.candidates){
+    const map=links.get(parent.id),selector=f.type_selectors?.[parent.id];
+    if(parent.kind!=="FamilyInstance"||scene.meshes[parent.id]||!map||selector==null||
+       !parent.origin_mm||!close(parent.basis_rows?.[2]?.[2],1))continue;
+    const host=map.get(-1001364),seat=parent.origin_mm[2];
+    if(!matches(base.get(host),seat))continue;
+    const thickness=one([...map].filter(([key,id])=>key>0&&numbers.includes(params.get(id))&&
+      parent.instance_parameters?.some(p=>p.id===key&&matches(p.value_mm,base.get(id)))).map(([,id])=>id));
+    const grip=base.get(thickness);
+    if(!(grip>0))continue;
+    const children=scene.candidates.filter(r=>r.parent===parent.id&&scene.meshes[r.id]);
+    if(children.length<4||!children.every(r=>close(r.basis_rows?.[2]?.[2],-1)&&
+       r.origin_mm?.slice(0,2).every((x,j)=>close(x,parent.origin_mm[j]))))continue;
+    const parts=children.map(r=>({r,z:[...new Set(scene.meshes[r.id][0].map(p=>p[2]))].sort((a,b)=>a-b)}));
+    const low=seat-grip;
+    const washer=parts.find(({z})=>z.length===2&&close(z[0],seat));
+    const shaft=parts.find(({z})=>z.length===3&&z[0]<low&&close(z[1],washer?.z[1]));
+    if(!shaft||!parts.some(({z})=>z.length===2&&close(z[0],low)&&close(z[1],seat))||
+       !parts.some(({z})=>z.length===2&&close(z[1],low)))continue;
+    const shank=shaft.z[1]-shaft.z[0],local=f.nested_lengths?.[base.get(selector)];
+    const lengths=Object.keys(local||{}).filter(k=>close(local[k],shank));
+    if(!lengths.length||[...table.values()].some(t=>{
+      const slots=f.nested_lengths[t.get(selector)];
+      return !slots||lengths.some(k=>!matches(slots[k],slots[lengths[0]]));
+    }))continue;
+    const top=read(host),depth=read(thickness),visible=map.get(-1006205);
+    if(visible!=null)flag(visible);
+    for(const {r,z} of parts){
+      const offset=v=>top(v)-seat;
+      const bottom=v=>offset(v)+grip-depth(v);
+      const levels=z.map(x=>{
+        if(close(x,shaft.z[0])&&r===shaft.r){
+          return v=>x+offset(v)+shank-f.nested_lengths[v.get(selector)][lengths[0]];
+        }
+        return v=>x+(x<=low+.006?bottom(v):offset(v));
+      });
+      rules.set(r.id,{id:r.id,pts:scene.meshes[r.id][0],origin:r.origin_mm,moves:[],levels:z,z:levels,
+        sign:1,component:visible});
     }
   }
   // A column constrained between two labelled elevations supports a stack
@@ -621,7 +906,7 @@ function createFamilyPreview(f, scene) {
       }
     }
   }
-  if (!rules.size||!controls.size) return null;
+  if ((!rules.size&&!spans.length&&!angleLines.size)||!controls.size) return null;
   // Propagate placement and visibility through the nested instance hierarchy.
   for (const r of scene.candidates) {
     if(r.parent==null||!scene.meshes[r.id]||rules.has(r.id)) continue;
@@ -635,7 +920,11 @@ function createFamilyPreview(f, scene) {
       if(counts.has(id)&&(!Number.isInteger(value)||value<2||value>100))throw Error("Enter a whole number from 2 to 100.");
       if(params.get(id).storage==="Integer"&&!Number.isInteger(value))throw Error("Enter a whole number.");
       if(params.get(id).values.some(v=>v.boolean!=null)&&value!==0&&value!==1)throw Error("Expected Yes or No");
-      values.set(id,value);changed.add(id);
+      if(params.get(id).values.some(v=>v.degrees!=null)){
+        if(value<0||value>=360)throw Error("Choose an angle from 0 to less than 360 degrees.");
+        values.set(id,value*Math.PI/180);
+      }else values.set(id,value);
+      changed.add(id);
     }
     const done=new Set();
     function visit(id){
@@ -749,6 +1038,25 @@ function createFamilyPreview(f, scene) {
           faces.push([k,j,j+2,k+2],[k+1,k+3,j+3,j+1],[k+2,j+2,j+3,k+3],[k,k+1,j+1,j]);
         }
       }
+      if(rule.mating){
+        const {height,radius,rim,u}=rule.mating,R=radius(values),Z=height(values);
+        const a=Math.acos((rim+delta[2]-Z)/R);
+        if(!Number.isFinite(a))throw Error("Check clearance between the two halves.");
+        points.forEach((p,i)=>{
+          if(u[i]!=null){p[1]=R*Math.sin(a*u[i]);p[2]=Z+R*Math.cos(a*u[i])}
+        });
+      }
+      if(rule.rotation){
+        const {mid,turn}=rule.rotation;
+        if(rule.symbol!=null&&base.get(rule.symbol)!==values.get(rule.symbol)){
+          const mesh=f.line_symbols[values.get(rule.symbol)];
+          if(!mesh)throw Error("No saved geometry for this nested symbol.");
+          const basis=rows.get(id).basis_rows;
+          points=mesh[0].map(p=>basis.map((axis,j)=>dot(axis,p)+rule.origin[j]+delta[j]));
+          faces=mesh[1];
+        }
+        points=points.map(p=>rotate(p,mid,turn(values)));
+      }
       const ownHidden=values.get(rule.visible)===0;
       const suppressed=values.get(rule.component)===0;
       const part={points,faces,delta,ownHidden,suppressed,hidden:!!parent?.hidden||ownHidden||suppressed};
@@ -772,7 +1080,7 @@ function createFamilyPreview(f, scene) {
           faces:source.faces||scene.meshes[first][1]});
       }
     }
-    return {parts,values,changed,copies}
+    return {parts,values,changed,copies,...solveReferences(values)}
   }
-  return {types,initial,unique,controls,counts,solve};
+  return {types,initial,unique,controls,counts,params,normals,solve};
 }

@@ -85,6 +85,50 @@ const stats={types:0,edits:0,states_matched:0,objects:0,matched:0,missing:0,extr
              caps:0,caps_matched:0,holes:0,
              visibility:0,visibility_matched:0,max_bounds_mm:0,max_area_error:0};
 const issues=[];
+const datumStats={states:0,planes:0,lines:0,dimensions:0,moved:0,matched:0,moved_matched:0,failures:[]};
+function checkDatums(state,preview){
+  datumStats.states++;
+  const native=JSON.parse(fs.readFileSync(path.join(folder,state.datums),"utf8").replace(/^\uFEFF/,""));
+  for(const kind of ["planes","lines","dimensions"]){
+    const stored=new Map(family[kind].map(r=>[r.id,r]));
+    for(const target of native[kind]){
+      const id=target.id,r=stored.get(id);
+      let actual,expected,saved;
+      if(kind==="dimensions"){
+        const key=r?.builtin_label_id??r?.label_id;
+        if(target.value==null)continue;
+        if(key===-1||key==null){
+          if(target.label_id>0)datumStats.failures.push({state:state.path,kind,id,error:"Missing dimension label"});
+          continue;
+        }
+        const unit=r.kind==="Angular"?1:304.8;
+        expected=[target.value*unit];saved=[r.value*unit];
+        actual=[preview.values?.get(key)??NaN];
+        if(r.kind==="Linear"&&r.references?.length===2){
+          const [a,b]=r.references;
+          const p=preview.traces?.get(a)?.[0],q=preview.traces?.get(b)?.[0],n=engine?.normals.get(a);
+          if(p&&q&&n){
+            actual.push(Math.abs(n.reduce((sum,x,j)=>sum+x*(p[j]-q[j]),0)));
+            expected.push(expected[0]);saved.push(saved[0]);
+          }
+        }
+      }else{
+        expected=[...target.start,...target.end];
+        saved=r?[...r.start,...r.end]:[];
+        actual=preview.traces?.get(id)?.flat()??[];
+      }
+      const distance=pts=>Math.max(...expected.map((x,j)=>Math.abs(x-pts[j])));
+      const moved=distance(saved)>.005;
+      const error=distance(actual);
+      datumStats[kind]++;
+      if(moved)datumStats.moved++;
+      if(error<(r?.kind==="Angular" ? .00001 : .01)){
+        datumStats.matched++;
+        if(moved)datumStats.moved_matched++;
+      }else datumStats.failures.push({state:state.path,kind,id,error});
+    }
+  }
+}
 const states=lines("states.jsonl");
 if(!states.length)issues.push({error:"No reference states"});
 for(const state of states){
@@ -95,6 +139,11 @@ for(const state of states){
   try{preview=engine?engine.solve(state.type,state.edits_mm):{parts:new Map(),copies:[]}}
   catch(e){issues.push({state:state.path,error:e.message});continue}
   const ids=new Set();
+  if(state.datums){
+    const n=datumStats.failures.length;
+    checkDatums(state,preview);
+    if(n!==datumStats.failures.length)issues.push({state:state.path,error:"Reference mismatch"});
+  }
   const unused=new Set(preview.copies);
   for(const sample of lines(state.path)){
     const id=sample.id,item=sample.data;
@@ -119,9 +168,11 @@ for(const state of states){
     if(part?.contours&&item.geometry.length){
       stats.caps++;
       try{
-        const rings=boundaries(item.geometry.filter(g=>g.indices?.length).map(g=>[g.vertices_mm,g.indices]),target.bounds[5]);
+        const axis=part.axis??2;
+        const orient=pts=>axis===2?pts:pts.map(([x,y,z])=>axis===0?[y,z,x]:[x,z,y]);
+        const rings=boundaries(item.geometry.filter(g=>g.indices?.length).map(g=>[orient(g.vertices_mm),g.indices]),target.bounds[3+axis]);
         stats.holes+=rings.length;
-        const output=boundaries([[part.points,part.faces]],actual.bounds[5]);
+        const output=boundaries([[orient(part.points),part.faces]],actual.bounds[3+axis]);
         if(compareCaps(output,rings))stats.caps_matched++;
         else issues.push({state:state.path,id,error:"Opening mismatch",expected:rings,actual:output});
       }catch(e){issues.push({state:state.path,id,error:e.message})}
@@ -155,5 +206,5 @@ for(const state of states){
   if(!ids.size)issues.push({state:state.path,error:"No measurable objects"});
   if(issues.length===before)stats.states_matched++;
 }
-console.log(JSON.stringify({stats,issues,controls:engine?[...engine.controls]:[],mode:engine?"interactive":"static"},null,2));
-if(issues.length)process.exitCode=1;
+console.log(JSON.stringify({stats,issues,datumStats,controls:engine?[...engine.controls]:[],mode:engine?"interactive":"static"},null,2));
+if(issues.length||datumStats.failures.length)process.exitCode=1;

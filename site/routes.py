@@ -23,6 +23,8 @@ DEMOS = {
     "Nested": "nested-families",
     "Bay": "reference-planes",
     "Plate": "parametric-plate",
+    "Rail": "reference-dimensions",
+    "Pivot": "rotating-reference-line",
 }
 
 

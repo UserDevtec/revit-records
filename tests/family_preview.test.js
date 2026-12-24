@@ -113,3 +113,38 @@ test("a host offset moves a nested cylinder and component visibility suppresses 
   assert.equal(engine.solve("B").parts.get(30).suppressed,true);
   assert.equal(engine.solve("A",{1:-26}).parts.get(30).points[0][2],-26);
 });
+
+test("the built-in length drives the locked line end and the next plane",()=>{
+  const span=length(-1001306,100,170);
+  const plane=(id,x)=>({id,start:[x,-10,0],end:[x,10,0],cut_vector:[0,0,1]});
+  const f={parameters:[],builtin_controls:[span],planes:[plane(1,0),plane(2,100),plane(3,120)],
+    lines:[{id:4,start:[0,0,0],end:[100,0,0]}],
+    dimensions:[
+      {id:5,kind:"Linear",references:[1,2],builtin_label_id:span.id,label_id:-1,value_mm:100},
+      {id:6,kind:"Linear",references:[2,3],label_id:-1,value_mm:20,locked:true},
+      {id:7,kind:"Constraint",references:[2,4],locked:true}]};
+  const engine=create(f,{candidates:[],meshes:{}});
+  assert.equal(engine.initial,"A");
+  assert.equal(engine.solve("B").traces.get(4)[1][0],170);
+  const edited=engine.solve("B",{"-1001306":235});
+  assert.equal(edited.traces.get(3)[0][0],255);
+  assert.equal(edited.traces.get(4)[0][0],0);
+  assert.equal(f.lines[0].end[0],100);
+});
+
+test("the angular control rotates only the hosted instance and accepts degrees",()=>{
+  const f={planes:[{id:1,start:[10,5,0],end:[10,-5,0],cut_vector:[0,0,1]}],
+    lines:[{id:2,start:[10,-3,0],end:[10,3,0]}],line_hosts:{4:2},
+    dimensions:[{id:3,kind:"Angular",references:[2,1],label_id:6,value:0}],
+    parameters:[{id:6,links:[],values:[{type:"At rest",value:0,degrees:0},
+      {type:"Turn",value:Math.PI/2,degrees:90}]}]};
+  const scene={candidates:[4,5].map(id=>({id,kind:"FamilyInstance"})),meshes:{4:[[[10,2,0]],[]],5:[[[10,2,0]],[]]}};
+  const engine=create(f,scene);
+  const state=engine.solve("Turn");
+  assert.equal(state.parts.has(5),false);
+  assert.equal(state.parts.get(4).points[0][0],12);
+  assert.equal(state.traces.get(2)[1][0],13);
+  assert.equal(engine.solve("At rest",{6:270}).parts.get(4).points[0][0],8);
+  assert.throws(()=>engine.solve("Turn",{6:360}),/angle/);
+  assert.equal(engine.solve("At rest").parts.get(4).points[0][0],10);
+});

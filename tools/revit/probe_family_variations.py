@@ -3,6 +3,7 @@
 import os
 import clr
 import json
+import math
 import traceback
 from Autodesk.Revit import DB
 from System import Double, Int32
@@ -34,8 +35,10 @@ def probe(doc, folder, case):
                     manager.Set(param, Int32(value))
                 elif param.Definition.GetDataType() == DB.SpecTypeId.Length:
                     manager.Set(param, Double(value / 304.8))
+                elif param.Definition.GetDataType() == DB.SpecTypeId.Angle:
+                    manager.Set(param, Double(math.radians(value)))
                 else:
-                    raise ValueError("Expected length in mm or an integer")
+                    raise ValueError("Expected length in mm, angle in degrees or an integer")
             doc.Regenerate()
             ids = set(case.get("ids", []))
             for cls in (DB.FamilyInstance, DB.GenericForm, DB.GeomCombination):
@@ -48,6 +51,9 @@ def probe(doc, folder, case):
                 doc, os.path.join(folder, target), ",".join(str(k) for k in sorted(ids))
             )
             data = dict(path=target, type=kind.Name, edits_mm=edits, saved=saved.Name)
+            if case.get("datums"):
+                data["datums"] = str(j) + ".datums.json"
+                Extractor.WriteDatums(doc, os.path.join(folder, data["datums"]), None)
         except Exception:
             data = dict(error=traceback.format_exc(), type=kind.Name, edits_mm=edits)
         finally:

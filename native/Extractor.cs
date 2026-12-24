@@ -131,6 +131,11 @@ public static class Extractor
                 _ => null
             }}).ToArray()
         }).ToArray();
+        WriteDatums(doc, path, parameters);
+    }
+
+    public static void WriteDatums(Document doc, string path, object? parameters = null)
+    {
         var planes = new FilteredElementCollector(doc).OfClass(typeof(ReferencePlane)).Cast<ReferencePlane>()
             .Select(r => new { id = r.Id.Value, name = r.Name, start = Point(r.BubbleEnd), end = Point(r.FreeEnd) }).ToArray();
         var lines = new FilteredElementCollector(doc).OfClass(typeof(CurveElement)).OfType<ModelCurve>()

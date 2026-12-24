@@ -477,7 +477,7 @@ def _decode(source, out, display_name=None, backup=None):
     if source.suffix.lower() == ".rfa":
         from revit_records.decode.family_structure import write
 
-        write(out, document.symbol_rows)
+        write(out, document.symbol_rows, document.cached)
     if (
         not recs
         and source.suffix.lower() == ".rfa"

@@ -551,8 +551,8 @@ def combination(v, tags):
         return dict(solid=groups[0][0], cutters=list(groups[1]))
 
 
-def section_loops(v):
-    """Read connected horizontal sketch contours with mixed line and arc edges."""
+def section_loops(v, axis=2):
+    """Project connected line and arc edges into an axis-aligned sketch plane."""
     from revit_records.geometry.primitives import wall_path
 
     positions = markers(v)
@@ -565,11 +565,23 @@ def section_loops(v):
         if size not in (84, 117, None):
             return
         # The edge index replaces the primitive tag in this array.
-        arc = size != 84 and wall_path(b"\x01" + bytes(7) + v[pos : pos + 100], True)
+        order = [k for k in range(3) if k != axis] + [axis]
+        payload = v[pos : pos + 100]
+        if axis != 2 and size != 84 and len(payload) == 100:
+            data = list(struct.unpack_from("<12d", payload, 4))
+            for start in (2, 5, 9):
+                data[start:start+3] = [data[start+k] for k in order]
+            for j in (4, 7):
+                if abs(data[j]) < 1e-10:
+                    data[j] = 0.0
+            payload = payload[:4] + struct.pack("<12d", *data)
+        arc = size != 84 and wall_path(b"\x01" + bytes(7) + payload, True)
         edge = arc or (size != 117 and line(v, pos))
         if not edge:
             return
         a, b = edge["start_mm"], edge["end_mm"]
+        if not arc and axis != 2:
+            a, b = ([p[k] for k in order] for p in (a, b))
         if a[2] or b[2] or (previous and math.dist(previous, a) > 0.003):
             return
         piece = dict(at=a[:2])
@@ -603,7 +615,10 @@ def construction(result, raw, tags):
         owner = struct.unpack_from("<q", v, 111)[0]
         if tags.get(owner) != "9006" or struct.pack("<q", key) not in raw[owner]:
             continue
-        loops = section_loops(raw[owner])
+        for axis in (2, 0, 1):
+            loops = section_loops(raw[owner], axis)
+            if loops:
+                break
         if not loops:
             continue
         curves = sorted({
@@ -623,6 +638,25 @@ def construction(result, raw, tags):
                 offsets.append(round(value * 304.8, 3))
             if len(offsets) == 2:
                 sections[owner] = dict(loops=loops, curves=curves, span=sorted(offsets))
+                if axis != 2:
+                    sections[owner]["axis"] = axis
+                    for loop in loops:
+                        for n, edge in enumerate(loop):
+                            if "radius" in edge:
+                                continue
+                            ends = [edge["at"], loop[(n+1) % len(loop)]["at"]]
+                            for curve in curves:
+                                positions = markers(raw[curve])
+                                if len(positions) != 1:
+                                    continue
+                                path = line(raw[curve], positions[0])
+                                if not path:
+                                    continue
+                                pair = [[p[j] for j in range(3) if j != axis]
+                                        for p in (path["start_mm"], path["end_mm"])]
+                                if pair == ends or pair[::-1] == ends:
+                                    edge["curve"] = curve
+                                    break
     if sections:
         result["sections"] = sections
     if combinations:
@@ -649,7 +683,7 @@ def decode(folder):
         if (
             tag in hosts
             or tag in DIMENSIONS
-            or tag in ("af07", "500c", "4f0c", "990c", "d305", "4311", "ba03")
+            or tag in ("af07", "500c", "4f0c", "990c", "d305", "4311", "ba03", "5d0f")
         ):
             raw[i] = v
         if tag == "750e":
@@ -704,12 +738,15 @@ def decode(folder):
         ):
             names.add(m[0].decode("utf-16le"))
     params = {}
+    slots = dict(defs)
+    if any(d.get("builtin_label_id") == -1001306 for d in result["dimensions"]):
+        slots[-1001306] = dict(name="Length", storage="Double", spec="autodesk.spec.aec:length-2.0.0")
     for name in sorted(names):
         text = name.encode("utf-16le")
         for hit in re.finditer(
             re.escape(struct.pack("<I", len(text) // 2) + text), data
         ):
-            values = entries(data, hit.end(), defs)
+            values = entries(data, hit.end(), slots)
             if not values:
                 continue
             for slot in values:
@@ -752,6 +789,8 @@ def decode(folder):
                     item["boolean"] = bool(slot["value"])
                 param["values"].append(item)
             break
+    if -1001306 in params:
+        result["builtin_controls"] = [params.pop(-1001306)]
     resolve_values(folder, params)
     formulas(data, params, defs)
     for p in params.values():
@@ -800,6 +839,14 @@ def decode(folder):
                 result.setdefault("linear_arrays", []).append(array)
         if tags[ident] != "c507":
             continue
+        # A work-plane based instance points at a sketch plane, which can
+        # itself be hosted by a bound reference line.
+        if result["lines"] and len(record) >= 147:
+            work_plane = struct.unpack_from("<q", record, 139)[0]
+            if tags.get(work_plane) == "5d0f" and len(raw[work_plane]) >= 146:
+                host = struct.unpack_from("<q", raw[work_plane], 138)[0]
+                if any(l["id"] == host for l in result["lines"]):
+                    result.setdefault("line_hosts", {})[ident] = host
         selectors = set()
         for hit in re.finditer(rb"(?=(....\x00{4})\xff{12}\x01)", record, re.S):
             key = struct.unpack("<q", hit[1])[0]
@@ -812,8 +859,43 @@ def decode(folder):
     return result
 
 
-def write(folder, symbol_rows=None):
+def line_symbols(result, caches):
+    """Keep local surface coordinates for alternate line-hosted symbols."""
+    from revit_records.geometry.surface import recover_symbol, surface_mesh
+
+    selectors = result.get("type_selectors", {})
+    ids = {selectors[k] for k in result.get("line_hosts", {}) if k in selectors}
+    symbols = {v["value"] for p in result["parameters"] if p["id"] in ids
+               for v in p["values"] if v["value"] in caches}
+    meshes = {}
+    total = 0
+    for symbol in sorted(symbols)[:64]:
+        data = caches[symbol]
+        faces = surface_mesh(data, family_symbol=True)
+        repair = recover_symbol(data, faces)
+        if repair:
+            faces = repair[0]
+        vertices, polygons = {}, []
+        for component in faces:
+            for face in component:
+                indices = list(dict.fromkeys(
+                    vertices.setdefault(tuple(round(v, 5) for v in p), len(vertices))
+                    for p in face
+                ))
+                if len(indices) >= 3:
+                    polygons.append(indices)
+        total += len(vertices)
+        if total > 250000:
+            break
+        if polygons:
+            meshes[symbol] = [list(vertices), polygons]
+    return meshes
+
+
+def write(folder, symbol_rows=None, caches=None):
     result = decode(folder)
+    if caches and result.get("line_hosts"):
+        result["line_symbols"] = line_symbols(result, caches)
     if symbol_rows and result.get("type_selectors"):
         selectors = set(result["type_selectors"].values())
         ids = {

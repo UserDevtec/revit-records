@@ -3,6 +3,7 @@
 from pathlib import Path
 from routes import build_routes
 from plate import build_plate
+from pivot import build_pivot
 from shutil import copyfile
 from zipfile import ZipFile, ZIP_DEFLATED
 
@@ -42,6 +43,7 @@ template = (package / "reports/templates/webgl.html").read_text(encoding="utf8")
 template = template.replace("/*__FAMILY_ENGINE__*/", (package / "reports/templates/family_preview.js").read_text(encoding="utf8"))
 copyfile("examples/atlas/Atlas.html", out / "Atlas.html")
 (out / "Plate.html").write_text(build_plate(template), encoding="utf8")
+(out / "Pivot.html").write_text(build_pivot(template), encoding="utf8")
 for source in (
     Path("site/house.html"),
     Path("examples/stages/Stages.html"),
@@ -51,6 +53,7 @@ for source in (
     Path("examples/browser/DrawingSet.html"),
     Path("examples/webgl/Nested.html"),
     Path("examples/webgl/Bay.html"),
+    Path("examples/webgl/Rail.html"),
     Path("examples/filters/Filters.html"),
     Path("examples/systems/Steel.html"),
     Path("examples/systems/Systems.html"),

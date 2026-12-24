@@ -97,6 +97,24 @@ The [browser solver](../revit_records/reports/templates/family_preview.js) start
 
 The reader links combinations to their positive extrusion and cutting forms. It follows radial dimensions, locked tangents and opposing reference planes to rebuild selected horizontal sections. The viewer tessellates their new contours, including circular through holes. Two perpendicular arrays in a supported basket can change member count, pitch, bend radius and wire or strip section. Arbitrary constraint networks, blind pockets, overlapping cuts, general solid intersections, material switching and writing RFA files remain outside this preview.
 
+### Moving reference planes and lines
+
+The [rail fixture generator](../tools/revit/generate_reference_rail.py) builds a line-based family from a metric Revit template, labels the half-width dimensions and locks all four sides to their planes. The public rail page contains the named types and a selection of its decoded records. The separate pivot demo uses synthetic inputs.
+
+The preview reads the built-in Length slot from the family type table, follows parallel plane offsets and applies locked endpoint constraints. It supports a horizontal rotating line centred on a datum and instances attached via the line's sketch plane. For those instances the reader can load alternate symbol surfaces from the file. The overview projects shortened guides near the model. The reference trace scope shows the full endpoints. The overlay uses viewer-generated labels and positions.
+
+Two Revit 2026 runs covered 26 private families and the new rail. The 667 states include 586 type selections and 81 edit sets, including repeated baselines. The browser accepted 666 states and rejected one unsupported assembly edit. The validator compared 13,121 plane traces, 29 reference lines and 14,079 labelled dimension values against independent C# exports. All 27,229 comparisons met the limits, including 20,338 changed observations. A trace check compares all six endpoint coordinates. The limits are 0.01 mm for linear quantities and 0.00001 radians for angles. For pairs of resolved planes the validator also checks projected separation against the same dimension.
+
+| Geometry check | Passing states |
+|---|---:|
+| Generated rail, including the unnamed template type | 5 / 5 |
+| Hollow rail with built-in length | 5 / 5 |
+| Line-hosted cable lug with eight symbol meshes | 19 / 19 |
+| Five clamp families, additional diameter sweep | 35 / 35 |
+| Full runs, including the cases above | 644 / 667 |
+
+Across both runs, 2,170 of 2,899 measured objects met the geometry limits. The failures were concentrated in two large nested assemblies and a hidden plate with an outer tessellation difference. Matching reference endpoints does not establish that every hosted component regenerated correctly. The solver assumes supported anchor positions and plane relationships. General angular networks, arbitrary work planes and partial-depth cuts remain unresolved.
+
 ### Extended Revit 2026 checks
 
 The independent C# export regenerated 846 stored type states and 62 edits on 222 additional RFA copies. Each transaction was rolled back. The viewer received only the source file. The validator used the exports separately. Of the 222 files, 188 had a single reference state. Among the 34 files with multiple states, 24 offered interactive controls and 16 of those passed every tested state. A static match only checks the saved shape.
@@ -108,7 +126,7 @@ The independent C# export regenerated 846 stored type states and 62 edits on 222
 | Nested basket, brackets and fastener assembly | 4 | 90 / 90 | 1,034 / 1,034 |
 | Selected groups combined | 15 | 588 / 589 | 1,582 / 1,583 |
 
-These are selected groups. Across all 222 files, 793 of 908 states passed, including single-state comparisons. A state requires matching membership, all six bounding coordinates within 0.1 mm, relative surface area error at most 1%, and agreement on available visibility flags and checked cap openings. Comparisons include repeated members, unchanged parts and hidden variants. Construction operands are excluded from final solids. One family had no measurable geometry in the exported classes. Some larger assemblies still have unmatched placements and extra or missing members.
+These are selected groups from an earlier run. Across all 222 files, 793 of 908 states passed, including single-state comparisons. A state requires matching membership, all six bounding coordinates within 0.1 mm, relative surface area error at most 1%, and agreement on available visibility flags and checked cap openings. Comparisons include repeated members, unchanged parts and hidden variants. Construction operands are excluded from final solids. One family had no measurable geometry in the exported classes. Some larger assemblies still have unmatched placements and extra or missing members.
 
 For 549 fully exported section meshes the validator cancels interior edges on the planar top cap, traces the remaining loops and compares the opening count and the four planar limits of each opening. All 630 opening comparisons passed, including 371 in the four plates. A hidden disc with four edge cuts differed by 0.834 mm at one outer extremum due to tessellation. The failure is included above. These checks cannot establish exact surface or topology equivalence. The [public plate demo](https://userdevtec.github.io/revit-records/parametric-plate/) is a separate synthetic teaching example.
 
@@ -119,7 +137,7 @@ The Revit 2026 validation used the public Bay sample and ten private RFA copies,
 To reproduce a check, place a disposable copy named `Sample.rfa`, the built `RevitRecords.dll` and a UTF-8 `cases.json` in a fresh directory. Set `REVIT_FLEX` to that directory. The following example uses the sample's depth ID. Substitute a parameter ID from your report for other models. The `edits_mm` field accepts lengths in millimetres and raw integer controls, including 0 or 1 for switches. Set `"compact": true` on a case for smaller C# measurements without individual triangles or cap checks.
 
 ```json
-[{"key":"Sample","edits_mm":[{"2936":835}]}]
+[{"key":"Sample","datums":true,"edits_mm":[{"2936":835}]}]
 ```
 
 ```powershell
@@ -128,6 +146,8 @@ pyrevit run "$PWD/tools/revit/probe_family_variations.py" --revit=2026
 node tools/validation/family_preview.js output/sample/webgl.html "$env:REVIT_FLEX/Sample"
 node --test tests/family_preview.test.js
 ```
+
+With `datums` enabled, each state has a companion JSON file with C# reference measurements. The `edits_mm` field uses degrees for angle inputs. The calculation engine stores angles in radians. To regenerate the line-based fixture, set `REVIT_FLEX` to a fresh folder containing the built DLL and run `pyrevit run tools/revit/generate_reference_rail.py --revit=2026`. The generator also runs the variation probe.
 
 The pyRevit harness changes each type or input in a temporary transaction, regenerates, calls the C# extractor and rolls back. The collector reads all family instances and extrusions after each change. Generated array members are paired by symbol and position because their new Revit IDs are unavailable in the original file. The Node checker uses the same solver as the browser and reads the C# results only for comparison. Keep these snapshots local.
 

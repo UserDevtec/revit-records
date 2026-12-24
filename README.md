@@ -20,6 +20,12 @@
 
 Try the [mounting plate](https://userdevtec.github.io/revit-records/parametric-plate/). Choose **Wide · five holes**, change **Hole diameter** to **50 mm** and click **Update 3D**. Select the plate to see the diameter and position of each opening. Choose **Solid blank** to remove the holes. This example uses a synthetic family so you can try the controls without uploading a file.
 
+### Follow a dimension through a family
+
+Open the [line-based rail](https://userdevtec.github.io/revit-records/reference-dimensions/), a small family created in Revit. Set **Length** to **1640 mm** and click **Update 3D**. The orange reference line grows and the right plane moves. Click the blue length label to inspect the two references, the saved value and your edited value.
+
+Try the [rotating arm](https://userdevtec.github.io/revit-records/rotating-reference-line/) to see how an angular dimension drives a nested part. This synthetic example uses a fixed base. Move the angle slider and release it to turn the arm. **Restore** returns to the saved shape.
+
 The preview runs locally. Supported families can change size, rebuild curved sections and through holes, move nested parts, switch visibility and repeat components. Only recognized relationships update. Other shapes, source properties and reference traces can stay as saved. Edits are temporary and leave the RFA unchanged. See [what we compared with Revit](docs/validation.md#parametric-3d-previews).
 
 In your own RFA, try **Different values** in **Family explorer** to compare two saved types. Use **Preview A** or **Preview B** when available. **Dimensions** shows measured references, labels and locks. Search by a shared parameter's GUID to check its identity across files. **Export JSON** saves the decoded source data locally and can include private names and values.
