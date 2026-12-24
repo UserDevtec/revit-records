@@ -4,6 +4,25 @@ const test=require("node:test");
 const assert=require("node:assert/strict");
 const engine=readFileSync(path.join(__dirname,"../revit_records/reports/templates/family_preview.js"),"utf8");
 const create=vm.runInNewContext(engine+"\ncreateFamilyPreview");
+const viewer=readFileSync(path.join(__dirname,"../revit_records/reports/templates/webgl.html"),"utf8");
+const patch=vm.runInNewContext(viewer.slice(viewer.indexOf("function planePatch("),
+  viewer.indexOf("const planeVAO="))+"\nplanePatch");
+
+test("plane patches respect the trace, oblique cut and moved offset",()=>{
+  const box=[[-10,-10,-10],[10,10,10]];
+  for(const z of [0,5]){
+    const face=patch([20,2,z],[30,2,z],[4,1,1],box);
+    for(const [x,y,h] of face.corners){
+      assert.ok(Math.abs((h-z)-(y-2))<1e-8);
+      assert.ok(Math.abs(x)>10);
+    }
+    assert.ok(Math.abs(Math.abs(face.at)-Math.abs(z-2)/Math.sqrt(2))<1e-8);
+  }
+  const full=patch([20,2,0],[30,2,0],[0,0,1],box,true);
+  assert.deepEqual(Array.from(full.corners,p=>p[0]),[20,30,30,20]);
+  assert.equal(patch([0,0,0],[0,0,0],[0,1,0],box),undefined);
+  assert.equal(patch([0,0,0],[0,1,0],[0,2,0],box),undefined);
+});
 const length=(id,a,b)=>({id,links:[],values:[{type:"A",value_mm:a},{type:"B",value_mm:b}]});
 const box=[[0,0,0],[0,2,0],[2,2,0],[2,0,0],[0,0,6],[0,2,6],[2,2,6],[2,0,6]];
 

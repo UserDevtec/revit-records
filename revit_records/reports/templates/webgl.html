@@ -107,6 +107,13 @@ footer{padding:5px 14px;border-top:1px solid var(--border);gap:16px;font-size:11
 #refTools label{display:flex;align-items:center;gap:6px;margin:0;font-size:12px;font-weight:600}
 #refTools select{width:100%;margin-top:8px;font-size:12px}
 #refTools small{display:block;margin-top:6px}
+#refLayers{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+#refLayers label{gap:4px;font-size:11px;font-weight:500;cursor:pointer}
+#refLayers input{margin:0;accent-color:currentColor}
+#refLayers label:nth-child(1){color:#00766b}
+#refLayers label:nth-child(2){color:#893c0c}
+#refLayers label:nth-child(3){color:#18549a}
+#refLayers label[hidden]{display:none}
 #flexPanel .actions{margin:2px 0 6px}
 #flexApply{background:var(--blue);color:white;flex:1}
 #flexResult{display:block;color:#26436c;margin:5px 0}
@@ -170,9 +177,15 @@ footer{padding:5px 14px;border-top:1px solid var(--border);gap:16px;font-size:11
 <div id="atlas" hidden></div><div class="search" data-icon="search"><input id="query" type="search" placeholder="ID, type, mark or parameter" aria-label="Search model"></div>
 <button id="familyOpen" hidden>Family explorer</button>
 <div id="refTools" hidden>
-<label><input id="refShow" type="checkbox">Reference dimensions</label>
-<div id="refOptions" hidden><select id="refDimension" aria-label="Reference dimension"><option value="">Overview</option></select>
-<small>Click a dimension to inspect its references.</small></div>
+<label><input id="refShow" type="checkbox">Family references</label>
+<div id="refOptions" hidden>
+<div id="refLayers">
+<label><input id="refPlanes" type="checkbox" checked>Planes</label>
+<label><input id="refLines" type="checkbox" checked>Lines</label>
+<label><input id="refDims" type="checkbox" checked>Dimensions</label>
+</div>
+<select id="refDimension" aria-label="Focus on a family reference"><option value="">Overview</option></select>
+<small id="refHint">Click a plane edge or dimension to inspect it.</small></div>
 </div>
 <details id="flexPanel" open hidden>
 <summary>3D preview</summary>
@@ -205,7 +218,7 @@ footer{padding:5px 14px;border-top:1px solid var(--border);gap:16px;font-size:11
 <label id="lightControl" hidden><input type="checkbox" id="light">Light distribution</label><div id="controls"><button id="all">All categories</button> <button id="reset">Reset</button></div><small id="summary"></small><div id="cats"></div>
 <details id="coverage"><summary>Coverage</summary><div id="counts"></div><small>Records can include types, views and annotations. A record without a mesh is not necessarily a missing solid.</small></details></aside>
 <section><canvas id="canvas" aria-label="Interactive 3D model"></canvas>
-<svg id="datums" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none" aria-label="Grids and levels"></svg>
+<svg id="datums" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none" aria-label="Grids, levels and family references"></svg>
 <nav aria-label="Views">
 <button id="browserOpen" data-icon="left" title="Model browser"></button>
 <button id="iso" data-icon="iso">3D</button><button id="top" data-icon="top">Plan</button><button id="front" data-icon="front">Front</button>
@@ -1200,14 +1213,67 @@ for(const [toggle,list] of [[gridToggle,datumGrids],[levelToggle,datumLevels]]){
  toggle.onchange=()=>paint()
 }
 $("datumControls").hidden=!info.project||(!datumGrids.length&&!datumLevels.length);
-let datumBox,referenceState=null,referenceNormals=null;
+// The file stores a plane as a trace and an in-plane cut vector. The
+// rectangle is display geometry only. It never enters model bounds or exports.
+function planePatch(start,end,cut,box,full=false){
+ if(!cut||![start,end,cut,...box].every(p=>p?.length===3&&p.every(Number.isFinite)))return;
+ const dot=(a,b)=>a.reduce((s,x,j)=>s+x*b[j],0);
+ const sub=(a,b)=>a.map((x,j)=>x-b[j]);
+ const unit=v=>{const s=Math.hypot(...v);return s>1e-8?v.map(x=>x/s):null};
+ const u=unit(sub(end,start));
+ if(!u)return;
+ const along=dot(cut,u),v=unit(cut.map((x,i)=>x-along*u[i]));
+ if(!v)return;
+ const n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];
+ const [lo,hi]=box,mid=lo.map((x,i)=>(x+hi[i])/2),half=lo.map((x,i)=>(hi[i]-x)/2);
+ const span=Math.max(1,...half)*2,dist=dot(sub(start,mid),n);
+ const center=mid.map((x,i)=>x+n[i]*dist);
+ const extent=axis=>axis.reduce((s,x,i)=>s+Math.abs(x)*half[i],0);
+ // A saved trace may be metres away from a small family in the plane's
+ // own coordinate frame. Project the box onto that frame without moving it.
+ const width=extent(u)+span*.075,height=extent(v)+span*.075;
+ const a=full?dot(sub(start,center),u):-width,b=full?dot(sub(end,center),u):width;
+ const y=full?dot(sub(start,center),v):0,h=full?Math.max(1,extent(v)*.36,span*.04):height;
+ const at=(s,t)=>center.map((x,i)=>x+u[i]*s+v[i]*t);
+ return {n,at:dot(start,n),corners:[at(a,y-h),at(b,y-h),at(b,y+h),at(a,y+h)]};
+}
+
+const planeVAO=gl.createVertexArray(),planeBuffer=gl.createBuffer();
+const planeFaces=[];
+function drawPlaneFaces(ca,sa,ct,st){
+ if(!planeFaces.length)return;
+ const distance=face=>face.corners.reduce((s,[x,y,z])=>s+sa*ct*x-ca*ct*y+st*z,0);
+ planeFaces.sort((a,b)=>distance(a)-distance(b));
+ const data=[];
+ for(const face of planeFaces){
+  const rgb=face.active?[.05,.44,.93]:[.02,.68,.54];
+  for(const i of [0,1,2,0,2,3])data.push(...face.corners[i],...rgb,-1);
+ }
+ gl.bindVertexArray(planeVAO);gl.bindBuffer(gl.ARRAY_BUFFER,planeBuffer);
+ gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.DYNAMIC_DRAW);
+ for(let i=0;i<3;i++){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,i===2?1:3,gl.FLOAT,false,28,12*i)}
+ gl.uniform1i(flatLocation,1);
+ gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+ gl.depthMask(false);
+ const opacity=Math.max(.035,.145/Math.sqrt(Math.max(1,planeFaces.length/4)));
+ for(const [j,face] of planeFaces.entries()){
+  gl.uniform1f(loc.opacity,face.active ? .23:opacity);
+  gl.drawArrays(gl.TRIANGLES,j*6,6);
+ }
+ gl.depthMask(true);gl.disable(gl.BLEND);gl.uniform1f(loc.opacity,1);
+ gl.bindVertexArray(null);gl.bindBuffer(gl.ARRAY_BUFFER,modelBuffer);
+}
+
+let datumBox,referenceState=null;
 const referenceNames=new Map();
 function drawReferenceOverlay(project,svg,badge){
  const f=info.family;
- if(!f||!$("refShow").checked||!datumBox||$("scope").value==="references")return;
+ if(!f||!$("refShow").checked||!datumBox)return;
  const [lo,hi]=datumBox,mid=lo.map((x,j)=>(x+hi[j])/2);
- const span=Math.max(1,...lo.map((x,j)=>hi[j]-x));
- const focus=Number($("refDimension").value);
+ const mode=$("refDimension").value,focus=Number(mode)||0;
+ const single=mode.startsWith("ref:")?Number(mode.slice(4)):null;
+ const traceScope=$("scope").value==="references",inScope=traceScope?new Set(visible.map(r=>r.id)):null;
+ const measure=$("refDims").checked&&!traceScope&&!single;
  const blue="#18549a",teal="#00766b",ink="#893c0c";
  const line=(a,b,color,width,dash="")=>{
   const [x1,y1]=a,[x2,y2]=b;
@@ -1221,10 +1287,9 @@ function drawReferenceOverlay(project,svg,badge){
  const shown=new Set(),dimensions=[],all=f.dimensions||[];
  const guides=new Map();
  for(const plane of f.planes){
-   const n=referenceNormals?.get(plane.id);
-   if(!n)continue;
-   const start=scene.meshes[plane.id][0][0];
-   guides.set(plane.id,{n,at:dot(start,n)});
+   const [start,end]=referenceState?.traces.get(plane.id)??[plane.start,plane.end];
+   const face=planePatch(start,end,plane.cut_vector,datumBox,traceScope);
+   if(face)guides.set(plane.id,face);
  }
  const allowed=d=>d.references?.length===2&&(d.id===focus||!focus&&(d.label_id>0||d.builtin_label_id));
  for(const d of all.filter(allowed)){
@@ -1236,38 +1301,101 @@ function drawReferenceOverlay(project,svg,badge){
    dimensions.push({a,b,d,length});
    if(dimensions.length===6)break;
  }
- // Project useful traces on the top face, avoiding the long construction
- // extents outside the model. The trace scope retains the original extents.
- for(const id of shown){
-   const {n,at}=guides.get(id),vertical=Math.abs(n[2])<.001;
-   const axis=vertical?[-n[1],n[0],0]:[1,0,0];
-   const p=offset(mid,n,at-dot(mid,n));
-   if(vertical)p[2]=hi[2];
-   const half=axis.reduce((s,x,j)=>s+Math.abs(x)*(hi[j]-lo[j])/2,span*.055);
-   line(project(offset(p,axis,-half)),project(offset(p,axis,half)),teal,1.3,"9 4 2 4");
+ const related=new Set(all.find(d=>d.id===focus)?.references||[]);
+ const selectedId=traces.has(selected?.id)?selected.id:null;
+ const matches=id=>single?single===id:!focus||related.has(id);
+ const eligible=id=>!traceScope||inScope.has(id);
+ const activeId=single||selectedId;
+ // Preserve a readable overview on crowded families. Every plane is also
+ // individually accessible, including planes with no associated dimension.
+ const order=[...guides].sort(([a],[b])=>Number(b===activeId)-Number(a===activeId)||Number(shown.has(b))-Number(shown.has(a)));
+ const limit=traceScope||mode==="all"?Infinity:8;
+ if($("refPlanes").checked)for(const [id,face] of order){
+   if(!matches(id)||!eligible(id)||planeFaces.length>=limit)continue;
+   face.active=activeId===id||related.has(id);
+   planeFaces.push(face);
+   const name=rows.get(id).name||"Reference plane";
+   const xy=face.corners.map(project),color=face.active?blue:teal;
+   const stroke=face.active?1.8:1.15;
+   const [a,b,c]=xy,area=Math.abs((b[0]-a[0])*(c[1]-a[1])-(c[0]-a[0])*(b[1]-a[1]));
+   const points=xy.map(p=>p.join(",")).join(" ");
+   const group=svg("g",{"data-plane":id,"aria-label":name+" · #"+id});
+   const style={fill:"none",stroke:color,"stroke-width":stroke,"stroke-dasharray":"10 4 2 4"};
+   if(area<2){
+     const diagonals=[[a,c],[b,xy[3]]];
+     const axis=diagonals.sort(([p,q],[r,s])=>Math.hypot(...sub(s,r))-Math.hypot(...sub(q,p)))[0];
+     svg("polyline",{...style,points:axis.map(p=>p.join(",")).join(" ")},group);
+   }else svg("polygon",{...style,points},group);
+   const edge=svg("polygon",{points,stroke:"transparent","stroke-width":7,fill:"none",
+     "pointer-events":"stroke",style:"cursor:pointer"},group);
+   svg("title",{},edge).textContent=name+" · #"+id;
+   edge.onclick=()=>select(rows.get(id));
+   if(activeId===id){
+     for(const p of xy)point(p,color);
+     const [x,y]=xy.reduce((best,p)=>p[1]<best[1]?p:best);
+     badge(x,y-11,name+" · #"+id,color,rows.get(id));
+   }
  }
  const seen=new Set(),labels=[];
- for(const {a,b,d,length} of dimensions){
+ const lanes=[];
+ if(measure)for(const {a,b,d,length} of dimensions){
    const id=d.builtin_label_id??d.label_id;
-   const n=a.n,p=mid.slice();
-   if(Math.abs(n[2])<.01)p[2]=hi[2];
-   const j=Math.abs(n[0])>.7?1:0;
-   p[j]=lo[j]-.09*span;
-   const u=project(offset(p,n,a.at-dot(p,n))),v=project(offset(p,n,b.at*Math.sign(dot(n,b.n))-dot(p,n)));
-   const dist=Math.hypot(...sub(v,u));
-   if(dist<8)continue;
-   line(u,v,blue,1.1);
-   for(const [x,y] of [u,v])line([x-3,y+4],[x+3,y-4],blue,1.6);
+   const shift=b.at*Math.sign(dot(a.n,b.n))-a.at;
+   const vector=sub(project(offset(mid,a.n,shift)),project(mid));
+   const dist=Math.hypot(...vector);
+   if(dist<.5)continue;
+   const axis=vector.map(x=>x/dist);
+   const outward=[-axis[1],axis[0]];
+   // Project the same world point onto the other plane. Place witness lines
+   // just beyond the silhouette, leaving the model and reference line free.
+   const candidates=[1,-1].map(sign=>{
+     const side=outward.map(x=>x*sign);
+     const corners=a.corners.map(project);
+     const start=corners.reduce((p,q)=>dot(q,side)>dot(p,side)?q:p);
+     const end=offset(start,vector,1);
+     let gap=19;
+     const min=Math.min(dot(start,axis),dot(end,axis)),max=min+dist;
+     for(const lane of lanes){
+       const x=dot(lane.u,axis),y=dot(lane.v,axis);
+       if(dot(side,lane.side)>.995&&Math.min(x,y)<max-1&&Math.max(x,y)>min+1)
+         gap=Math.max(gap,26+dot(sub(lane.u,start),side));
+     }
+     const u=offset(start,side,gap),v=offset(end,side,gap);
+     const room=Math.min(...[u,v].map(([x,y])=>Math.min(x,cv.clientWidth-x,y-35,cv.clientHeight-68-y)));
+     return {u,v,side,start,end,gap,score:Math.min(room,26)-gap*.4-side[0]*2-side[1]};
+   });
+   const lane=candidates.sort((a,b)=>b.score-a.score)[0];
+   lanes.push(lane);
+   const {u,v,side,start,end,gap}=lane;
+   for(const p of [start,end])line(offset(p,side,2),offset(p,side,gap+5),blue,.85);
+   line(offset(u,axis,-4),offset(v,axis,4),blue,1.1);
+   const tick=axis.map((x,j)=>x+side[j]);
+   for(const p of [u,v])line(offset(p,tick,-3.3),offset(p,tick,3.3),blue,1.6);
    if(!focus&&seen.has(id))continue;
    seen.add(id);
-   labels.push([(u[0]+v[0])/2,(u[1]+v[1])/2,(referenceNames.get(id)||"Offset")+" · "+Number(length.toFixed(2))+" mm",blue,d]);
+   const label=offset(u,axis,dist/2);
+   if(dist<15){
+     const leader=offset(label,side,18);
+     line(label,leader,blue,.9);
+     labels.push([...leader,(referenceNames.get(id)||"Offset")+" · "+Number(length.toFixed(2))+" mm",blue,d]);
+   }else labels.push([...label,(referenceNames.get(id)||"Offset")+" · "+Number(length.toFixed(2))+" mm",blue,d]);
  }
  for(const ref of f.lines||[]){
+   if(!eligible(ref.id)||single&&ref.id!==single)continue;
    const d=all.find(q=>q.kind==="Angular"&&q.references?.includes(ref.id));
    if(focus&&d?.id!==focus&&!all.some(q=>q.id===focus&&q.builtin_label_id))continue;
-   const [a,b]=scene.meshes[ref.id][0],u=project(a),v=project(b);
-   line(u,v,ink,2.2);point(u,ink);point(v,ink);
-   if(d){
+   const [a,b]=referenceState?.traces.get(ref.id)??[ref.start,ref.end],u=project(a),v=project(b);
+   const color=activeId===ref.id?blue:ink;
+   if($("refLines").checked){
+     line(u,v,color,2.2);point(u,color);point(v,color);
+     const edge=svg("line",{"data-reference-line":ref.id,x1:u[0],y1:u[1],x2:v[0],y2:v[1],
+       stroke:"transparent","stroke-width":8,"pointer-events":"stroke",style:"cursor:pointer"});
+     svg("title",{},edge).textContent="Reference line · #"+ref.id;
+     edge.onclick=()=>select(rows.get(ref.id));
+     if(activeId===ref.id)labels.push([v[0],v[1]-16,"Line · "+Number(Math.hypot(...sub(b,a)).toFixed(2))+" mm",color,rows.get(ref.id)]);
+   }
+   if(!measure)continue;
+   if(d&&Number.isFinite(referenceState?.values.get(d.label_id)??d.value)){
      const angle=referenceState?.values.get(d.label_id)??d.value;
      const centre=a.map((x,j)=>(x+b[j])/2),t=Math.atan2(b[1]-a[1],b[0]-a[0]);
      const radius=Math.hypot(...sub(b,a))*.21;
@@ -1280,11 +1408,12 @@ function drawReferenceOverlay(project,svg,badge){
        line(ray(radius,base+sign*angle*j/count),ray(radius,base+sign*angle*(j+1)/count),blue,1.4);
      point(project(centre),blue);
      labels.push([v[0],v[1]-16,(referenceNames.get(d.label_id)||"Angle")+" · "+Number((angle*180/Math.PI).toFixed(2))+"°",ink,d]);
-   }else if(!dimensions.length)labels.push([v[0],v[1]-16,Number(Math.hypot(...sub(b,a)).toFixed(2))+" mm",ink,rows.get(ref.id)]);
+   }else if($("refLines").checked&&!dimensions.length&&activeId!==ref.id)labels.push([v[0],v[1]-16,Number(Math.hypot(...sub(b,a)).toFixed(2))+" mm",ink,rows.get(ref.id)]);
  }
  for(const args of labels)badge(...args);
 }
 function drawDatums(ca,sa,ct,st,s){
+ planeFaces.length=0;
  overlay.replaceChildren();
  if(!$("refShow").checked&&($("datumControls").hidden||(!gridToggle.checked&&!levelToggle.checked)))return;
  const w=cv.clientWidth,h=cv.clientHeight,scale=s*w/cv.width;
@@ -1314,7 +1443,9 @@ function drawDatums(ca,sa,ct,st,s){
   tags.push({x,y,width});
   const g=svg("g",{transform:"translate("+x+" "+y+")",role:"button",tabindex:0,"aria-label":text,style:"cursor:pointer;pointer-events:all"});
   svg("rect",{x:-width/2,y:-11,width,height:22,rx:11,stroke:color,fill:"white"},g);
-  svg("text",{"text-anchor":"middle",y:4,fill:color,"font-size":11,"font-weight":600},g).textContent=text.length>26?text.slice(0,24)+"…":text;
+  const suffix=text.lastIndexOf(" · ");
+  const short=suffix>0&&text.length-suffix<19?text.slice(0,25-text.length+suffix)+"…"+text.slice(suffix):text.slice(0,24)+"…";
+  svg("text",{"text-anchor":"middle",y:4,fill:color,"font-size":11,"font-weight":600},g).textContent=text.length>26?short:text;
   svg("title",{},g).textContent=text+" · #"+row.id;
   const activate=()=>row.references&&openFamily?openFamily(row.id):select(row);
   g.onclick=activate;g.onkeydown=e=>{if(e.key==="Enter")activate()}
@@ -1358,7 +1489,18 @@ function drawDatums(ca,sa,ct,st,s){
 }
 function draw(pick=false){
  gl.uniform1i(flatLocation,visual.value==="flat"?1:0);
- const w=cv.width,h=cv.height,s=Math.min(w,h)*zoom*.81/radius;
+ const w=cv.width,h=cv.height;
+ let frame=.81;
+ if($("refShow").checked&&info.family&&$("scope").value!=="references"){
+   frame=.71;
+   if($("refLines").checked)for(const l of info.family.lines){
+     for(const p of referenceState?.traces.get(l.id)??[l.start,l.end]){
+       const reach=Math.hypot(...p.map((x,j)=>x-center[j]));
+       if(reach>radius)frame=Math.min(frame,Math.max(.38,.84*radius/reach));
+     }
+   }
+ }
+ const s=Math.min(w,h)*zoom*frame/radius;
  let ca=Math.cos(az),sa=Math.sin(az),ct=Math.cos(tilt),st=Math.sin(tilt);
  if(!pick){orient(ca,sa,ct,st);drawDatums(ca,sa,ct,st,s)}
  gl.viewport(0,0,w,h);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
@@ -1383,6 +1525,7 @@ function draw(pick=false){
   gl.depthMask(true);gl.disable(gl.BLEND);gl.uniform1f(loc.opacity,1);
  }
  gl.uniform1i(loc.lines,1);gl.drawElements(gl.LINES,lin,gl.UNSIGNED_INT,tri*4)
+ if(!pick)drawPlaneFaces(ca,sa,ct,st);
 }
 let scheduled=false;
 function paint(){if(!scheduled){scheduled=true;requestAnimationFrame(()=>{scheduled=false;draw()})}}
@@ -1412,6 +1555,17 @@ function select(r){
  $("list").querySelector('[data-index="'+r._i+'"]')?.classList.add("on");
  panel("inspector",true);$("inspector").scrollTop=0;
  el("h3",r.category+" · #"+r.id,d);el("strong",r._previewType||r.type_name||r.name||r.kind,d);
+ if(traces.has(r.id)){
+   const plane=info.family.planes.find(p=>p.id===r.id);
+   const [start,end]=referenceState?.traces.get(r.id)??[r.start_mm,r.end_mm];
+   const fmt=p=>p.map(x=>Number(x.toFixed(5))).join(", ");
+   const face=plane&&datumBox&&planePatch(start,end,plane.cut_vector,datumBox);
+   const h=section(d,plane?"Reference plane":"Reference line");h.open=true;
+   properties(h,face?[["Normal (XYZ)",fmt(face.n)],["Signed offset",Number(face.at.toFixed(3))+" mm"]]:
+      [["Length",Number(Math.hypot(...end.map((x,j)=>x-start[j])).toFixed(3))+" mm"]]);
+   properties(h,[["Start",fmt(start)+" mm"],["End",fmt(end)+" mm"]]);
+   if(face)el("small","The dashed frame is sized for this view. The trace coordinates define the plane with its cut vector.",h);
+ }
  if(r._previewValues){
   const h=section(d,"3D preview");h.open=true;properties(h,r._previewValues);
   el("small","Linked values and bounds reflect the preview. Source records below retain their saved values.",h)
@@ -1567,6 +1721,51 @@ if(info.stageExample){
 }
 if(atlas)setupAtlas();else if(info.initialView){viewPicker.value=window.siteRoute?.title==="all"?"":window.siteRoute?.title||String(info.initialView);applyView();window.graphicsReady=true}else filter();
 /*__FAMILY_ENGINE__*/
+function installReferences(f){
+ if(!f||!traces.size)return;
+ const refShow=$("refShow"),refSelect=$("refDimension");
+ const planes=f.planes.filter(p=>planePatch(p.start,p.end,p.cut_vector,[[0,0,0],[1,1,1]]));
+ const known=new Set(planes.map(p=>p.id));
+ for(const p of [...(f.parameters||[]),...(f.builtin_controls||[])])referenceNames.set(p.id,p.name);
+ function options(title,items,label,value){
+  if(!items.length)return;
+  const group=document.createElement("optgroup");group.label=title;
+  for(const item of items)group.append(new Option(label(item),value(item)));
+  refSelect.append(group);
+ }
+ const dims=(f.dimensions||[]).filter(d=>d.references?.length===2&&referenceNames.has(d.builtin_label_id??d.label_id)&&(
+    d.kind==="Linear"&&d.references.every(id=>known.has(id))||
+    d.kind==="Angular"&&f.lines.some(l=>d.references.includes(l.id))));
+ if(planes.length>8){
+  refSelect.add(new Option("All references","all"));
+  $("refHint").textContent="Overview shows up to 8 planes. Choose All references to see every plane.";
+ }
+ options("Dimensions",dims,d=>referenceNames.get(d.builtin_label_id??d.label_id)+" · #"+d.id,d=>d.id);
+ for(const [title,items] of [["Planes",planes],["Lines",f.lines]]){
+  options(title,items,p=>(p.name||"Reference "+title.slice(0,-1).toLowerCase())+" · #"+p.id,p=>"ref:"+p.id);
+ }
+ for(const [layer,items] of [["refPlanes",planes],["refLines",f.lines],["refDims",dims]]){
+  const check=$(layer);check.parentNode.hidden=!items.length;
+  check.onchange=()=>paint();
+ }
+ $("refTools").hidden=!planes.length&&!f.lines.length;
+ refShow.checked=!!info.showReferences;
+ $("refOptions").hidden=!refShow.checked;
+ refShow.onchange=()=>{$("refOptions").hidden=!refShow.checked;paint()};
+ refSelect.onchange=()=>{
+   if(refSelect.value.startsWith("ref:")){
+    const id=Number(refSelect.value.slice(4));
+    $(known.has(id)?"refPlanes":"refLines").checked=true;
+    select(rows.get(id));
+   }else{
+    if(Number(refSelect.value))$("refDims").checked=true;
+    if(traces.has(selected?.id))select(null);
+   }
+   paint();
+ };
+ if(refShow.checked)paint();
+}
+installReferences(info.family);
 function installPreview(){
  if(!info.family||typeof createFamilyPreview!=="function")return;
  const engine=createFamilyPreview(info.family,scene);
@@ -1574,23 +1773,6 @@ function installPreview(){
  const panelNode=$("flexPanel"),type=$("flexType"),fields=$("flexInputs"),tag=$("flexTag");
  const result=$("flexResult"),output=$("flexValues"),f=info.family;
  const params=engine.params;
- referenceNormals=engine.normals;
- for(const p of params.values())referenceNames.set(p.id,p.name);
- const refShow=$("refShow"),refSelect=$("refDimension");
- for(const d of f.dimensions||[]){
-  const key=d.builtin_label_id??d.label_id;
-  if(!referenceNames.has(key)||d.references?.length!==2)continue;
-  if(d.kind==="Linear"&&d.references.every(id=>engine.normals.has(id))||
-     d.kind==="Angular"&&f.lines.some(l=>d.references.includes(l.id))){
-    refSelect.add(new Option(referenceNames.get(key)+" · #"+d.id,d.id));
-  }
- }
- $("refTools").hidden=refSelect.options.length===1&&!f.lines.length;
- refShow.checked=!!info.showReferences;
- $("refOptions").hidden=!refShow.checked;
- refShow.onchange=()=>{$("refOptions").hidden=!refShow.checked;paint()};
- refSelect.onchange=()=>paint();
- if(refShow.checked)paint();
  const saved=new Map(),inputs=new Map(),generated=[];
  const originalHidden=new Set();
  for(const p of f.parameters)for(const link of p.links){
@@ -1710,7 +1892,7 @@ function installPreview(){
   for(const r of rows.values())if(r._box&&r._style)paintFinish(r,r._style);
   gl.bufferSubData(gl.ARRAY_BUFFER,0,verts);
   filter();
-  if(keep&&visible.includes(keep))select(keep);
+  if(keep&&(visible.includes(keep)||traces.has(keep.id)))select(keep);
   return [changed,hidden]
  }
  function applyPreview(){

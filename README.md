@@ -24,6 +24,8 @@ Try the [mounting plate](https://userdevtec.github.io/revit-records/parametric-p
 
 Open the [line-based rail](https://userdevtec.github.io/revit-records/reference-dimensions/), a small family created in Revit. Set **Length** to **1640 mm** and click **Update 3D**. The orange reference line grows and the right plane moves. Click the blue length label to inspect the two references, the saved value and your edited value.
 
+Turn on **Family references** to see green, transparent planes and orange reference lines with their endpoints. Use **Planes**, **Lines** and **Dimensions** independently. Choose **Right** in the reference menu and edit the rail length to see the plane move. Click its dashed edge to inspect the normal, signed offset and coordinates. The frame fits the model. The **Reference traces** scope shows the saved trace extents.
+
 Try the [adjustable support](https://userdevtec.github.io/revit-records/adjustable-support/). Switch from **Short** to **Tall**, then enter **3400 mm** for **Height** and select **Update 3D**. The post stretches, the top plate follows and the rail gains another pair of parts. This example uses a synthetic model. [See how the reader performed on real assemblies](docs/validation.md#nested-steel-supports).
 
 Try the [rotating arm](https://userdevtec.github.io/revit-records/rotating-reference-line/) to see how an angular dimension drives a nested part. This synthetic example uses a fixed base. Move the angle slider and release it to turn the arm. **Restore** returns to the saved shape.
