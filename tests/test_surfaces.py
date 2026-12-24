@@ -14,6 +14,8 @@ from revit_records.geometry.surface import (
     trimmed_revolution,
     refined_bend,
     taper_strip,
+    grid_faces,
+    strip_triangles,
 )
 
 
@@ -125,6 +127,67 @@ class SurfaceTests(unittest.TestCase):
         limits[0] = 0
         faces[0][0] = (-3, 0, 0)
         self.assertFalse(recover_freeform(b"", [], box))
+
+    def test_strip_preserves_area_and_winding_with_unequal_edges(self):
+        lo = [(0, 0), (0.25, 0), (0.7, 0), (1, 0)]
+        hi = [(0, 1), (0.5, 1), (1, 1)]
+        tris = list(strip_triangles(lo, hi))
+        self.assertEqual(len(tris), len(lo) + len(hi) - 2)
+        signed = [
+            (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+            for a, b, c in tris
+        ]
+        self.assertTrue(all(x < 0 for x in signed))
+        self.assertAlmostEqual(sum(signed), -2)
+
+    def test_bent_tube_keeps_the_crown_and_both_end_profiles(self):
+        frame = ((0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1, 1, 0.1, -math.pi / 2))
+        edges = [[(i * math.pi / 11, y) for i in range(12)] for y in (0, math.pi)]
+        edges.extend([[(x, i * math.pi / 12) for i in range(13)] for x in (0, math.pi)])
+        faces = refined_bend(frame, edges, tube=True)
+        points = [p for face in faces for p in face]
+        self.assertAlmostEqual(max(p[1] for p in points), 304.8 * 1.1)
+        for e in edges:
+            for uv in e:
+                self.assertLess(
+                    min(math.dist(p, project(frame, uv)) for p in points), 1e-8
+                )
+
+    def test_thin_fillet_preserves_chords_and_side_samples(self):
+        frame = ((0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1, 1, 0.025, 0))
+        edges = [[(i / 8, y) for i in range(9)] for y in (0, 1)]
+        edges.extend([[(x, i / 4) for i in range(5)] for x in (0, 1)])
+        vertices = [p for f in refined_bend(frame, edges) for p in f]
+        mid = [
+            (a + b) / 2
+            for a, b in zip(project(frame, (0, 0)), project(frame, (0.125, 0)))
+        ]
+        self.assertIn(mid, vertices)
+        self.assertIn(project(frame, (1, 0.25)), vertices)
+        self.assertNotIn(project(frame, (0.5, 0.25)), vertices)
+
+    def test_sparse_loft_follows_shared_chords(self):
+        u = (0.0, 1 / 3, 2 / 3, 1.0)
+        v = (0.0, 0.5, 1.0)
+        grid = (
+            u,
+            v,
+            [
+                (x, y, y * (1 - y), 1, 0, 0, 0, 1, 1 - 2 * y, 0, 0, 0)
+                for y in v
+                for x in u
+            ],
+        )
+        edges = [[(i / 12, y) for i in range(13)] for y in (0, 1)]
+        edges.extend([[(x, y) for y in v] for x in (0, 1)])
+        vertices = [p for f in grid_faces(grid, edges, loft=True) for p in f]
+        self.assertTrue(
+            any(
+                abs(p[1] - 76.2) < 1e-7 and p[0] > 0 and abs(p[2] - 57.15) < 1e-7
+                for p in vertices
+            )
+        )
+        self.assertIn([0, 76.2, 38.1], vertices)
 
     def test_radius_or_half_angle(self):
         frame = ((0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1, math.pi / 6))

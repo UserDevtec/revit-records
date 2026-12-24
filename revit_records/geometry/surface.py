@@ -444,11 +444,17 @@ def surface_mesh(
         adjacent[b].add(a)
         paths[a].append([q[:2] for q in points])
         paths[b].append([q[2:] for q in points])
+    tube = (
+        freeform
+        and len(planes) == 4
+        and sorted(len(f[-1] or ()) for f in planes.values()) == [0, 0, 6, 6]
+    )
     if freeform and patch_counts is not None:
-        if b"\x04\x86\x08\x00" in v:
+        if tube or b"\x04\x86\x08\x00" in v:
             # A rotated round part may store the extent of its sampled
             # trims, before the intermediate surface points are evaluated.
             from revit_records.geometry.measure import limits
+
             patch_counts["_trim_limits"] = limits(
                 project(planes[k], uv, modes[k])
                 for k in paths
@@ -498,7 +504,9 @@ def surface_mesh(
             for key, edges in group.items():
                 grid = planes[key][-1]
                 patch = (
-                    refined_bend(planes[key], edges) if grid and len(grid) == 6 else []
+                    refined_bend(planes[key], edges, tube=tube)
+                    if grid and len(grid) == 6
+                    else []
                 )
                 if not patch:
                     patch = component_mesh(
@@ -575,7 +583,7 @@ def component_mesh(
                 )
             continue
         if frame[-1] and len(frame[-1]) == 3:
-            patch = grid_faces(frame[-1], edges)
+            patch = grid_faces(frame[-1], edges, loft=family_form and len(planes) <= 6)
             if not patch:
                 return []
             result.extend(patch)
@@ -614,6 +622,17 @@ def component_mesh(
                 result.append([project(frame, point) for point in tri])
             continue
         if frame[-1] and len(frame[-1]) in (5, 6, 8):
+            if (
+                family_form
+                and not trim_chords
+                and len(planes) == 4
+                and len(frame[-1]) == 6
+                and sum(f[-1] is None for f in planes.values()) == 2
+            ):
+                bend = refined_bend(frame, edges, tube=True)
+                if bend:
+                    result.extend(bend)
+                    continue
             pole = False
             if symbol_details and len(edges) == 2:
                 p, q = edges
@@ -1084,7 +1103,7 @@ def hermite_point(grid, x, y):
     return [304.8 * r for r in p]
 
 
-def grid_faces(grid, edges):
+def grid_faces(grid, edges, loft=False):
     u, v, _ = grid
     if len(edges) != 4 or len(rings([list(e) for e in edges])) != 1:
         return []
@@ -1115,6 +1134,20 @@ def grid_faces(grid, edges):
     xs, ys = samples(u, 0), samples(v, 1)
     if not xs or not ys or len(xs) * len(ys) > 16384:
         return []
+    # Sparse longitudinal trims can omit the crown of the loft. Sample
+    # halfway between them, leaving both side chords on the shared edges.
+    spans = math.ceil(1.5 * (len(u) - 1))
+    if (
+        loft
+        and len(ys) in (3, 4)
+        and len(xs) - 1 >= 2 * spans
+        and spans >= 4
+        and all(len(e) in (len(xs), len(ys)) for e in edges)
+        and all(
+            0 < b - a <= 1.01 * (u[-1] - u[0]) / (len(u) - 1) for a, b in zip(u, u[1:])
+        )
+    ):
+        return loft_strips(grid, xs, ys, spans)
     rows = [[hermite_point(grid, x, y) for x in xs] for y in ys]
     return [
         [a[i], a[i + 1], b[i + 1], b[i]]
@@ -1547,9 +1580,50 @@ def filled_region(v):
     ]
 
 
-def refined_bend(frame, edges):
+def strip_triangles(prev, row):
+    """Advance the closer parameter across two ordered rows of UV points."""
+    a = b = 0
+    while a + 1 < len(prev) or b + 1 < len(row):
+        tri = [prev[a], row[b]]
+        if b + 1 == len(row) or (
+            a + 1 < len(prev)
+            and abs(prev[a + 1][0] - row[b][0]) <= abs(prev[a][0] - row[b + 1][0])
+        ):
+            a += 1
+            tri.append(prev[a])
+        else:
+            b += 1
+            tri.append(row[b])
+        yield tri
+
+
+def loft_strips(grid, xs, ys, spans):
+    us = [xs[0] + (xs[-1] - xs[0]) * i / spans for i in range(spans + 1)]
+    us[-1] = xs[-1]
+    prev = [(x, ys[0]) for x in xs]
+    points = {}
+    faces = []
+    for lo, hi in zip(ys, ys[1:]):
+        mid = (lo + hi) / 2
+        for x in (xs[0], xs[-1]):
+            points[x, mid] = [
+                (a + b) / 2
+                for a, b in zip(hermite_point(grid, x, lo), hermite_point(grid, x, hi))
+            ]
+        for y in (mid, hi):
+            row = [(x, y) for x in (xs if y == ys[-1] else us)]
+            for tri in strip_triangles(prev, row):
+                for uv in tri:
+                    if uv not in points:
+                        points[uv] = hermite_point(grid, *uv)
+                faces.append([points[uv] for uv in tri])
+            prev = row
+    return faces
+
+
+def refined_bend(frame, edges, tube=False):
     """Keep both trim polygons and resolve the fillet between them."""
-    rims = [sorted(e) for e in edges if abs(e[0][1] - e[-1][1]) < 1e-7]
+    rims = [sorted(e) for e in edges if all(abs(e[0][1] - pt[1]) < 1e-7 for pt in e)]
     if len(edges) != 4 or len(rims) != 2 or min(map(len, rims)) < 3:
         return []
     rims.sort(key=lambda e: e[0][1])
@@ -1557,14 +1631,14 @@ def refined_bend(frame, edges):
     low, high = first[0][1], last[0][1]
     if abs(first[0][0] - last[0][0]) > 1e-7 or abs(first[-1][0] - last[-1][0]) > 1e-7:
         return []
-    minor = frame[-1][4] * 304.8
+    minor = abs(frame[-1][4]) * 304.8
     major = abs(frame[-1][3]) * 304.8
     if minor <= 0 or high - low < 1e-5 or high - low > math.pi + 1e-5 or major <= minor:
         return []
     sides = [
         sorted(y for x, y in edge)
         for edge in edges
-        if abs(edge[0][0] - edge[-1][0]) < 1e-7
+        if all(abs(edge[0][0] - pt[0]) < 1e-7 for pt in edge)
     ]
     if (
         len(sides) != 2
@@ -1588,32 +1662,80 @@ def refined_bend(frame, edges):
         len(last) - 1,
         math.ceil((first[-1][0] - first[0][0]) * math.sqrt(major / minor)),
     )
-    if nx * ny > 4096:
+    if max(nx, len(first), len(last)) * ny > 4096:
         return []
+    # On a tube the two semicircles share exactly the stored end profiles.
+    # Stagger the interior rows to avoid continuous longitudinal ridges.
+    span = first[-1][0] - first[0][0]
+    reverse = False
+    if tube and len(frame[-1]) != 6:
+        return []
+    if tube:
+        if (
+            abs(high - low - math.pi) > 1e-6
+            or ny % 2
+            or ny < 4
+            or major / minor * (span / max(len(first) - 1, len(last) - 1)) ** 2 > 1
+        ):
+            return []
+        # Keep a sample at the outermost point of a symmetric U-bend.
+        crown = math.cos((low + high) / 2 + frame[-1][5]) * frame[-1][4]
+        if abs(span - math.pi) < 1e-6 and crown > 0.99 * abs(frame[-1][4]):
+            reverse = (round((len(first) + len(last) - 2) / 2) % 2) != (ny // 2 % 2)
+    # On thin fillets subdivide the original polygon chords in XYZ, not
+    # along a circle. The adjacent caps must retain their straight edges.
+    thin = (
+        not tube
+        and major / minor >= 20
+        and len(first) == len(last)
+        and ny == 4
+        and len(first) >= 9
+    )
+    chord = {}
+    stride = 1
+    if thin:
+        nx = 2 * (len(first) - 1)
+        if high - low <= math.pi / 2 + 1e-6:
+            stride = 2
+        for rim in (first, last):
+            for a, b in zip(rim[:-1], rim[1:]):
+                mid = tuple((u + v) / 2 for u, v in zip(a, b))
+                chord[mid] = [
+                    (x + y) / 2 for x, y in zip(project(frame, a), project(frame, b))
+                ]
+                rim.append(mid)
+            rim.sort()
     prev = first
     faces = []
-    for j in range(1, ny + 1):
-        row = (
-            last
-            if j == ny
-            else [
-                (first[0][0] + (first[-1][0] - first[0][0]) * i / nx, sides[0][j])
-                for i in range(nx + 1)
-            ]
-        )
-        a = b = 0
-        while a + 1 < len(prev) or b + 1 < len(row):
-            tri = [prev[a], row[b]]
-            if b + 1 == len(row) or (
-                a + 1 < len(prev)
-                and abs(prev[a + 1][0] - row[b][0]) <= abs(prev[a][0] - row[b + 1][0])
-            ):
-                a += 1
-                tri.append(prev[a])
-            else:
-                b += 1
-                tri.append(row[b])
-            faces.append([project(frame, p) for p in tri])
+    for j in range(stride, ny + 1, stride):
+        if j == ny:
+            row = last
+        else:
+            if tube:
+                nx = round(((len(first) - 1) * (ny - j) + (len(last) - 1) * j) / ny)
+            shift = 0.5 if tube and (bool(j % 2) != reverse) else 0
+            row = [(first[0][0], sides[0][j])]
+            row.extend(
+                (first[0][0] + span * (i + shift) / nx, sides[0][j])
+                for i in range(0 if shift else 1, nx)
+            )
+            row.append((first[-1][0], sides[0][j]))
+        for tri in strip_triangles(prev, row):
+            parts = [tri]
+            # Restore the skipped meridian sample on both bounding seams.
+            # The right seam is the closing edge of the final triangle.
+            if stride == 2:
+                for i in range(3):
+                    a, b, c = tri[i:] + tri[:i]
+                    if any(
+                        abs(a[0] - x) < 1e-7 and abs(b[0] - x) < 1e-7
+                        for x in (first[0][0], first[-1][0])
+                    ):
+                        mid = (a[0], sides[0][j - 1])
+                        parts = [[a, mid, c], [mid, b, c]]
+                        break
+            for part in parts:
+                faces.append([chord.get(p) or project(frame, p) for p in part])
         prev = row
     return faces
 

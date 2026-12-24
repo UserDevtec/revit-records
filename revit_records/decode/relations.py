@@ -796,23 +796,40 @@ class Document:
 
                 groups = [filled_region(cache)]
             faces = [face for group in groups for face in group]
-            if (
-                native
-                and faces
-                and any(
-                    not lo - 0.1 <= x <= hi + 0.1
+
+            def inside_bounds():
+                return all(
+                    lo - 0.1 <= x <= hi + 0.1
                     for face in faces
                     for pt in face
                     for x, lo, hi in zip(pt, *box)
                 )
-            ):
-                groups = surface_mesh(
-                    cache, wall=True, repair=True, recover_tapers=True, trim_chords=True
-                )
-                faces = [face for group in groups for face in group]
+
+            # A curved tube may extend beyond the box of its sampled edges.
+            # Check this against all six trim limits before falling back.
             recovered = False
-            if kind == "FreeFormElement" and (
-                b"\x04\x00\x08\x01" in cache or b"\x04\x86\x08\x00" in cache
+            if native and faces and not inside_bounds():
+                if kind == "FreeFormElement" and cache.count(b"\x04\x00\x08\x01") == 2:
+                    from revit_records.geometry.surface import recover_freeform
+
+                    patch_counts = {}
+                    replacement = recover_freeform(cache, [], box, patch_counts)
+                    if replacement:
+                        recovered = True
+                        faces = replacement
+                if not recovered:
+                    groups = surface_mesh(
+                        cache,
+                        wall=True,
+                        repair=True,
+                        recover_tapers=True,
+                        trim_chords=True,
+                    )
+                    faces = [face for group in groups for face in group]
+            if (
+                not recovered
+                and kind == "FreeFormElement"
+                and (b"\x04\x00\x08\x01" in cache or b"\x04\x86\x08\x00" in cache)
             ):
                 from revit_records.geometry.surface import recover_freeform
 
@@ -821,16 +838,7 @@ class Document:
                 if replacement:
                     recovered = True
                     faces = replacement
-            if (
-                recovered
-                or faces
-                and all(
-                    lo - 0.1 <= x <= hi + 0.1
-                    for f in faces
-                    for p in f
-                    for x, lo, hi in zip(p, *box)
-                )
-            ):
+            if recovered or (faces and inside_bounds()):
                 item = self.items.setdefault(ident, dict(id=ident, kind=kind))
                 item.update(
                     geometry_source=(
