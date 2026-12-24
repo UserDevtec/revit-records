@@ -19,11 +19,13 @@ class SiteRoutes(unittest.TestCase):
             copyfile(ROOT / "site/index.html", out / "index.html")
             copyfile(ROOT / "site/app.js", out / "app.js")
             for demo in routes["DEMOS"]:
-                if demo in ("Plate", "Pivot", "Support"):
-                    build = run_path(str(ROOT / "site" / (demo.lower() + ".py")))["build_" + demo.lower()]
+                if demo in ("Plate", "Pivot", "Support", "Reach"):
+                    module = "pivot" if demo == "Reach" else demo.lower()
+                    build = run_path(str(ROOT / "site" / (module + ".py")))["build_" + module]
+                    kwargs = {"reach": True} if demo == "Reach" else {}
                     template = ROOT / "revit_records/reports/templates/webgl.html"
                     (out / (demo + ".html")).write_text(
-                        build(template.read_text(encoding="utf8")), encoding="utf8"
+                        build(template.read_text(encoding="utf8"), **kwargs), encoding="utf8"
                     )
                     continue
                 path = next(
@@ -46,6 +48,7 @@ class SiteRoutes(unittest.TestCase):
             self.assertIn("view-filters/clash-review", data)
             self.assertEqual(data["parametric-plate"][0], "Plate")
             self.assertEqual(data["rotating-reference-line"][0], "Pivot")
+            self.assertEqual(data["multiple-solutions"][0], "Reach")
             self.assertEqual(data["reference-dimensions"][0], "Rail")
             self.assertEqual(data["adjustable-support"][0], "Support")
             self.assertEqual(

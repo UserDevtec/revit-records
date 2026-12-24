@@ -152,8 +152,60 @@ test("a trig-driven plane converts drag travel to degrees on its local branch",(
     {candidates:[],meshes:{}});
   const driver=solver.referenceDrivers().get("11:-1");
   assert.ok(driver.angular);
+  assert.deepEqual([...driver.solutions()].map(x=>Math.round(x)),[30,150]);
+  const atZero=solver.referenceDrivers(solver.solve("A",{1:0}).values).get("11:-1");
+  assert.deepEqual([...atZero.solutions()].map(x=>Math.round(x)),[0,180]);
   assert.ok(Math.abs(driver.invert((Math.sqrt(7500)-50)/driver.motion[0])-60)<.0001);
   assert.throws(()=>driver.invert(60/driver.motion[0]),/continuous/);
+});
+
+test("a coupled chain honours its anchored side and rejects a conflicting loop",()=>{
+  // The outer pair happens to be symmetric in the saved state. An anchored
+  // span on the left fixes which side can actually move.
+  const f={parameters:[length(1,100,125),length(2,50,50),length(3,50,75)],
+    planes:[-50,0,50].map((x,i)=>({id:i+10,start:[x,0,0],end:[x,1,0],cut_vector:[0,0,1]})),
+    dimensions:[[10,12,100],[10,11,50],[11,12,50]].map(([a,b,value_mm],i)=>({
+      id:40+i,kind:"Linear",references:[a,b],value_mm,label_id:i+1}))};
+  for(let k=0;k<2;k++){
+    const engine=create(f,{candidates:[],meshes:{}});
+    const v=engine.solve("B");
+    assert.equal(v.traces.get(10)[0][0],-50);
+    assert.equal(v.traces.get(12)[0][0],75);
+    assert.throws(()=>engine.solve("A",{3:80}),/Conflicting/);
+    f.dimensions.reverse();
+  }
+});
+
+test("two travel values hold a rail endpoint while a coupled dimension moves",()=>{
+  const travel=length(1,80,120);
+  const reach=Object.assign(length(2,104,104),{inputs:[1],calculation:[
+    ["ref",1],["number",100],["-",2],["number",2],["^",2],
+    ["number",100],["/",2],["number",100],["+",2]]});
+  const seat=Object.assign(length(3,40,60),{inputs:[1],calculation:[
+    ["ref",1],["number",2],["/",2]]});
+  const f={parameters:[travel,reach,seat],
+    planes:[0,104,40].map((x,i)=>({id:i+10,start:[x,0,0],end:[x,1,0],cut_vector:[0,0,1]})),
+    lines:[{id:15,start:[0,0,0],end:[104,0,0]}],
+    dimensions:[{kind:"Constraint",locked:true,references:[11,15]},
+      ...[104,40].map((value_mm,i)=>({id:40+i,kind:"Linear",references:[10,11+i],value_mm,label_id:2+i}))]};
+  const engine=create(f,{candidates:[],meshes:{}});
+  const solutions=engine.referenceDrivers().get("15:1").solutions();
+  assert.deepEqual([...solutions],[80,120]);
+  const second=engine.solve("A",{1:solutions[1]});
+  assert.equal(second.traces.get(15)[1][0],104);
+  assert.equal(second.traces.get(12)[0][0],60);
+  const turn=engine.solve("A",{1:100});
+  const grip=engine.referenceDrivers(turn.values).get("15:1");
+  assert.deepEqual([...grip.solutions()],[100]);
+  assert.ok(Math.abs(grip.invert(4/grip.motion[0])-120)<1e-4);
+  // A second lock moves the endpoint in y. Equal x is no longer enough.
+  f.planes.push({id:16,start:[0,0,0],end:[30,0,0],cut_vector:[0,0,1]},
+    {id:17,start:[0,40,0],end:[30,40,0],cut_vector:[0,0,1]});
+  f.lines[0].end[1]=40;
+  f.dimensions.push({kind:"Linear",references:[16,17],label_id:3,value_mm:40},
+                    {kind:"Constraint",locked:true,references:[15,17]});
+  const locked=create(f,{candidates:[],meshes:{}});
+  assert.deepEqual([...locked.referenceDrivers().get("15:1").solutions()],[80]);
 });
 
 const box=[[0,0,0],[0,2,0],[2,2,0],[2,0,0],[0,0,6],[0,2,6],[2,2,6],[2,0,6]];

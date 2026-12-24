@@ -2,6 +2,8 @@
 
 Run python -m tools.validation.drag_preview viewer/webgl.html reference-folder [--prefer-linked]
 on a locally generated page. Each edit state can include multiple lengths.
+For a controlled pair of roots whose sum is known, pass --paired-sum=200
+to start from the opposite input and exercise the solution buttons and undo.
 The browser receives only the gesture target, never the reference geometry.
 """
 
@@ -99,7 +101,52 @@ def drag(page, key, target, index, prefer_linked=False):
     return dict(reference=ident, end=end, available=count, input=key, target=target, fine=fine)
 
 
-def check(browser, viewer, folder, prefer_linked=False):
+def choose_solution(page, key, target, paired_sum):
+    """Use a known fixture symmetry independent of the browser's search."""
+    # Apply the saved type's visibility flags before choosing a plane.
+    page.click("#flexApply")
+    frame(page)
+    ident = page.evaluate("""key=>{
+        const options=[...referenceEdit.choices.values()].flat()
+          .filter(d=>d.key===key&&d.solutions&&d.end===-1);
+        // Prefer visible geometry when a hidden array member lies beyond the frame.
+        return (options.find(d=>{
+          const p=info.family.planes.find(p=>p.id===d.id);
+          return p.start.every((x,j)=>Math.abs(x-p.end[j])>.001||Math.abs(p.cut_vector[j])>.001||
+            (x>=datumBox[0][j]-.01&&x<=datumBox[1][j]+.01));
+        })||options[0])?.id;
+    }""", key)
+    if ident is None:
+        raise ValueError(f"No nonlinear plane for {key}")
+    page.select_option("#refDimension", value=f"ref:{ident}")
+    if page.is_visible("#refDriver"):
+        page.select_option("#refDriver", value=str(key))
+    field = page.locator(f'[data-parameter="{key}"]')
+    other = paired_sum - target
+    if page.evaluate("k=>info.family.parameters.find(p=>p.id===k)?.values.some(v=>v.degrees!=null)", key):
+        other %= 360
+    field.fill(str(other))
+    page.click("#flexApply")
+    frame(page)
+    def trace():
+        return page.evaluate("id=>referenceState.traces.get(id).flat()", ident)
+    original = trace()
+    if other == target:
+        if page.is_visible("#refSolutions") or not page.locator(f'[data-drag-ref="{ident}"]').count():
+            raise AssertionError("Expected one solution and a grip at the turning point")
+    else:
+        matches = page.locator("#refSolutions button").evaluate_all(
+            "(buttons,t)=>buttons.map(b=>+b.dataset.solution).findIndex(x=>Math.abs(x-t)<1e-5)", target)
+        if matches < 0:
+            raise AssertionError(f"Missing second solution for {ident} at {target}")
+        page.locator("#refSolutions button").nth(matches).click()
+        frame(page)
+        if math.dist(original, trace()) > .0001:
+            raise AssertionError("Reference position changed between solutions")
+    return dict(reference=ident, input=key, target=target, other=other)
+
+
+def check(browser, viewer, folder, prefer_linked=False, paired_sum=None):
     page = browser.new_page(viewport={"width": 1560, "height": 1060})
     page.set_default_timeout(6000)
     errors = []
@@ -118,7 +165,12 @@ def check(browser, viewer, folder, prefer_linked=False):
             if page.input_value("#flexType") != state["type"]:
                 raise ValueError("The browser and reference type differ")
             for key, value in state["edits_mm"].items():
-                gesture = drag(page, int(key), value, index, prefer_linked)
+                if paired_sum is not None:
+                    if len(state["edits_mm"]) != 1:
+                        raise ValueError("Expected a single paired input")
+                    gesture = choose_solution(page, int(key), value, paired_sum)
+                else:
+                    gesture = drag(page, int(key), value, index, prefer_linked)
                 gestures.append(dict(gesture, state=index))
             # A later edit to a shared datum must preserve earlier inputs.
             for key, value in state["edits_mm"].items():
@@ -127,6 +179,10 @@ def check(browser, viewer, folder, prefer_linked=False):
                     raise AssertionError(f"Earlier input {key} drifted to {actual}")
             snapshot = page.evaluate(SNAPSHOT)
             (Path(tmp)/f"{index}.json").write_text(snapshot, encoding="utf8")
+            if paired_sum is not None and gesture["other"] != gesture["target"]:
+                page.click("#refUndo")
+                if abs(float(page.input_value(f'[data-parameter="{key}"]'))-gesture["other"]) > .001:
+                    raise AssertionError("Undo failed to restore the prior solution")
             page.click("#flexRestore")
             frame(page)
         if errors:
@@ -145,5 +201,6 @@ if __name__ == "__main__":
         browser = pw.chromium.launch(channel=os.environ.get("PLAYWRIGHT_CHANNEL"),
                                      args=["--enable-unsafe-swiftshader"])
         check(browser, Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve(),
-              "--prefer-linked" in sys.argv[3:])
+              "--prefer-linked" in sys.argv[3:],
+              next((float(s.split("=")[1]) for s in sys.argv[3:] if s.startswith("--paired-sum=")), None))
         browser.close()

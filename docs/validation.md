@@ -180,6 +180,36 @@ The 907 plane traces, five line traces and 2,067 dimensions include 1,615 change
 
 Set both `"datums": true` and `"parameters": true` in a variation case to include `WriteFamily` numeric readouts. The validator checks each numeric formula result for the active type, including values without dimension labels. The tolerance is 0.01 mm for lengths and 0.00001 in internal units otherwise. The browser test uses forward displacement to target a gesture, then independently checks the recovered input, rendered geometry and readouts against the C# snapshots.
 
+### Shared constraints and multiple solutions
+
+In [Two arm positions](https://userdevtec.github.io/revit-records/multiple-solutions/), the pin centre follows `X = 300 + 230 sin(θ)` and `Y = 300 + 230 cos(θ)` in millimetres. The angles 30° and 150° both give X = 415 mm. Selecting the second angle changes Y from 499.19 to 100.81 mm. This is a public synthetic demonstration.
+
+The solver represents parallel-plane spans as signed differences. It propagates from anchored datums before considering a centred pair. A conflicting loop rejects the edit. The browser keeps dragging on a local branch. When a nonlinear reference is selected, it also searches for alternative values of one independent input and checks their full three-dimensional displacement. The check applies to a particular plane or line endpoint. Other constraints and hosted geometry can move.
+
+The search samples angles in [0°, 360°) and positive lengths from 0.1 mm to the greater of 500 mm or four times the current input, capped at 10 million mm. It refines local minima of the positional error and checks the full preview before offering an alternative. It has a limit of 1,200 position evaluations and 12 candidates. It may miss narrow, distant or closely spaced solutions. Cyclic formula dependencies, free-floating networks without an anchor or symmetry, and arbitrary simultaneous equations remain outside this solver.
+
+#### Revit 2026 comparison
+
+Seven private nested families supplied eight test variants. The experiments added formulas to disposable copies. Revit regenerated each test state and the C# exporter captured geometry, datums and numeric formula results. The offline viewer received the RFA alone. The tests compared 78 changes between solutions and nine states at a turning point. Each switch checked the six coordinates of the selected plane trace within 0.0001 mm and tested undo. At a turning point the test required a single solution and an available grip.
+
+| Nested assembly | States passed | Objects | Datums | Formula values |
+|---|---:|---:|---:|---:|
+| Bracket set | 10 / 10 | 30 | 70 | 30 |
+| Anchor bolt | 10 / 10 | 40 | 300 | 210 |
+| Cable basket | 10 / 10 | 220 | 300 | 150 |
+| Cable lug, two lengths | 10 / 10 | 60 | 70 | 30 |
+| Cable lug, angle | 12 / 12 | 72 | 84 | 36 |
+| Steel post and bracket | 15 / 15 | 900 | 270 | 225 |
+| Bolt connection | 10 / 10 | 50 | 320 | 230 |
+| Threaded rod connection | 10 / 10 | 110 | 500 | 290 |
+| **Total** | **87 / 87** | **1,482** | **1,914** | **1,201** |
+
+The 1,123 plane traces, 22 line traces and 769 dimensions include 612 changed observations. All met the limits. The largest object bounds difference was below 0.00053 mm and the largest relative surface area difference was below 0.97%. These checks include unchanged and hidden objects. They do not prove identical mesh topology.
+
+To reproduce the length experiment, add a length named Travel with an initial value of 80 mm. Save two existing dimensions as SpanBase and SeatBase for each type. Replace the first dimension with `SpanBase + ((Travel - 100 mm) ^ 2 - (20 mm) ^ 2) / 20 mm` and the second with `SeatBase + (Travel - 80 mm)` for the bracket set. Adjust the divisors to suit the geometry. Run the variation probe with datums and parameters enabled, then run `python -m tools.validation.drag_preview viewer/webgl.html reference-folder --paired-sum=200`. The test uses the known sum to set the starting input and selects the requested counterpart through the viewer.
+
+In the steel post experiment the two divisors were 40 mm and 5. The plane follows half the tube diameter minus the bracket correction, so complementary inputs sum to 216 mm. For the second cable lug experiment, the rotation was converted to a type parameter on a separate copy. The dimensions were `4 mm + (3 mm / 2) * sin(Rotation)` and `8 mm + 2 mm * cos(Rotation)`. The paired sum is 180° modulo 360°.
+
 ### Nested steel supports
 
 The [adjustable support](https://userdevtec.github.io/revit-records/adjustable-support/) is a synthetic teaching model. The following measurements come from three private RFA copies. This focused test overlaps the earlier runs and includes additional combinations of dimensions. Revit 2026 regenerated the reference cases with a C# extractor. The browser solver used the source RFA alone.

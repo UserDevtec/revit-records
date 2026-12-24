@@ -84,6 +84,10 @@ PAGES = {
         "Adjustable steel support",
         "Drag the top plane to change the post height. Watch the clamps repeat along the rail in this synthetic 3D family example.",
     ),
+    "Reach": (
+        "Two arm positions",
+        "Choose between two angles for the same pin position along one axis. Drag a reference plane to recalculate a synthetic rotating arm in 3D.",
+    ),
     "Pivot": (
         "Rotating reference line",
         "Drag a reference line endpoint to rotate a nested arm and follow its angle around a fixed pivot in this synthetic 3D example.",

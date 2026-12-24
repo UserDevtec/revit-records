@@ -107,6 +107,12 @@ footer{padding:5px 14px;border-top:1px solid var(--border);gap:16px;font-size:11
 #refTools label{display:flex;align-items:center;gap:6px;margin:0;font-size:12px;font-weight:600}
 #refTools select{width:100%;margin-top:8px;font-size:12px}
 #refTools small{display:block;margin-top:6px}
+#refSolutions{margin-top:8px;padding:8px;background:#edf5ff;border-radius:6px;color:#164b94}
+#refSolutions strong{font-size:12px}
+#refSolutions div{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+#refSolutions button{flex:1;padding:5px;font-size:12px;min-width:55px;color:#1347a0;background:white;border:1px solid #bdcff1}
+#refSolutions button[aria-pressed=true]{color:white;background:#2355c7;border-color:#2355c7}
+#refSolutions button:not([aria-pressed=true]):hover{background:#d6e5ff}
 #refUndo{width:100%;margin-top:7px;font-size:12px}
 #refDriverBox{margin-top:8px;padding:8px;background:#edf5ff;border-radius:6px;color:#164b94}
 #refDriverBox select{background-color:white;margin-top:5px}
@@ -192,6 +198,7 @@ footer{padding:5px 14px;border-top:1px solid var(--border);gap:16px;font-size:11
 <select id="refDimension" aria-label="Focus on a family reference"><option value="">Overview</option></select>
 <div id="refDriverBox" hidden><label for="refDriver">Drag changes</label>
 <select id="refDriver"></select></div>
+<div id="refSolutions" hidden></div>
 <small id="refHint">Click a plane edge or dimension to inspect it.</small>
 <button id="refUndo" type="button" hidden>Undo drag</button></div>
 </div>
@@ -1986,10 +1993,10 @@ function installPreview(){
   if(keep&&(visible.includes(keep)||traces.has(keep.id)))select(keep);
   return [changed,hidden]
  }
- function solveInputs(){
+ function solveInputs(override){
   const edits={};
   for(const [id,{input,initial}] of inputs){
-   const value=input.type==="checkbox"?Number(input.checked):input.valueAsNumber;
+   const value=override?.key===id?override.value:input.type==="checkbox"?Number(input.checked):input.valueAsNumber;
    if(value!==initial)edits[id]=value
   }
   return {preview:engine.solve(type.value,edits),edited:Object.keys(edits).length>0};
@@ -2094,7 +2101,7 @@ function installPreview(){
      window.removeEventListener("blur",abort);
      readout.hidden=true;
      if(cancel&&accepted)restoreDrag(session);
-     else if(accepted){previous=session;undo.hidden=false}
+     else if(accepted){previous=session;undo.textContent="Undo drag";undo.hidden=false}
      else if(!moved&&!cancel)pick(id);
      if(accepted)refreshDrivers();
      paint();
@@ -2112,6 +2119,7 @@ function installPreview(){
    overlay.onpointercancel=overlay.onlostpointercapture=event=>{if(event.pointerId===session.pointer)abort()};
  }
  const picker=$("refDimension"),choice=$("refDriver");
+ let pendingInputs=false;
  const drivers=new Map();
  let choices=new Map(),focus="",linked=new Set();
  const pick=id=>{
@@ -2120,6 +2128,43 @@ function installPreview(){
      if(compact.matches)panel("browser",true);
    }else select(rows.get(id));
  };
+ // Search only the focused reference. A full forward solve filters out
+ // roots with an impossible dependent mesh before the user can pick one.
+ function showSolutions(focused){
+   const box=$("refSolutions");
+   box.replaceChildren();box.hidden=true;
+   if(pendingInputs)return;
+   const driver=[...drivers.values()].find(d=>d.id===focused&&d.solutions);
+   if(!driver)return;
+   const {key,id,angular,end}=driver,input=inputs.get(key)?.input;
+   if(!input||!Number.isFinite(input.valueAsNumber))return;
+   const original=input.valueAsNumber;
+   const values=driver.solutions().filter(x=>{
+     if(Math.abs(x-original)<1e-5)return true;
+     try{solveInputs({key,value:x});return true}catch{return false}
+   });
+   if(values.length<2)return;
+   box.hidden=false;
+   el("strong",end<0?"Same plane position":end?"Same end position":"Same start position",box);
+   el("small",params.get(key).name,box);
+   const options=el("div","",box);
+   for(const x of values){
+     const label=Number(x.toFixed(5))+(angular?"°":" mm");
+     const item=el("button",label,options);
+     item.type="button";item.dataset.solution=String(x);
+     item.setAttribute("aria-pressed",String(Math.abs(x-original)<1e-5));
+     item.onclick=()=>{
+       if(referenceDrag||Math.abs(x-original)<1e-5)return;
+       const snapshot={id,key,original,before:referenceState,edited:displayedEdit};
+       try{
+         const state=solveInputs({key,value:x});
+         syncInput(key,x);
+         displayState(state.preview,state.edited,true);
+         previous=snapshot;undo.textContent="Undo solution";undo.hidden=false;refreshDrivers();
+       }catch(e){syncInput(key,original);showMessage(e.message,true)}
+     };
+   }
+ }
  function chooseDriver(){
    const token=picker.value;
    const focused=token.startsWith("ref:")?Number(token.slice(4)):null;
@@ -2138,7 +2183,10 @@ function installPreview(){
      const active=list.length===1?list[0]:list.find(d=>d.id===focused&&choice.value===String(d.key));
      if(active)drivers.set(name,active);
    }
-   if(candidates.size){
+   showSolutions(focused);
+   if(!$("refSolutions").hidden){
+     $("refHint").textContent="Choose a value to compare the linked geometry, or drag an arrow.";
+   }else if(candidates.size){
      const nonlinear=[...drivers.values()].some(d=>d.id===focused&&d.invert);
      $("refHint").textContent=!choice.value?"Choose which parameter to change, then drag an arrow.":
        nonlinear?"Drag to solve the formula. Other inputs stay fixed. Hold Shift for fine steps.":
@@ -2150,6 +2198,7 @@ function installPreview(){
    paint();
  }
  function refreshDrivers(){
+   pendingInputs=false;
    choices=engine.referenceOptions(referenceState?.values);
    linked=new Set([...choices.values()].filter(list=>list.length>1).map(list=>list[0].id));
    for(const option of picker.options){
@@ -2183,7 +2232,7 @@ function installPreview(){
  type.onchange=()=>{buildInputs();applyPreview()};
  $("flexApply").onclick=()=>{for(const {input} of inputs.values())if(!input.reportValidity())return;applyPreview()};
  fields.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();$("flexApply").click()}};
- fields.oninput=()=>{clearUndo();showMessage("Select Update 3D to apply your edits.")};
+ fields.oninput=()=>{pendingInputs=true;$("refSolutions").hidden=true;clearUndo();showMessage("Select Update 3D to apply your edits.")};
  fields.onchange=e=>{if(e.target.type==="checkbox")$("flexApply").click()};
  tag.onclick=()=>{panel("browser",true);panelNode.open=true;panelNode.scrollIntoView({block:"nearest"})};
  $("flexRestore").onclick=()=>{
@@ -2194,7 +2243,7 @@ function installPreview(){
   showMessage(engine.unique?"Showing the original geometry.":"Showing the original geometry. Several types fit the saved dimensions.")
  }
  buildInputs();originalNote();refreshDrivers();
- if(info.focusReference&&linked.has(info.focusReference)){
+ if(info.focusReference&&[...choices.values()].some(list=>list[0].id===info.focusReference)){
    picker.value="ref:"+info.focusReference;
    chooseDriver();
    if(info.dragParameter!=null){

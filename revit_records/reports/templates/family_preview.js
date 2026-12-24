@@ -186,8 +186,12 @@ function createFamilyPreview(f, scene) {
   function solveReferences(values){
     const traces=new Map(),delta=new Map(),measures=new Map();
     const zero=[0,0,0];
-    const put=(id,n,x)=>delta.set(id,n.map(v=>v*x));
-    const remaining=[];
+    const remaining=[],centred=[];
+    function pin(id,n,distance){
+      if(delta.has(id)&&!close(dot(delta.get(id),n),distance))
+        throw Error("Conflicting reference dimensions.");
+      if(!delta.has(id))delta.set(id,n.map(x=>x*distance));
+    }
     for(const span of spans){
       const {a,b,normal:n,x,y,key,labelled,saved}=span;
       const dist=labelled?values.get(key):saved;
@@ -198,22 +202,39 @@ function createFamilyPreview(f, scene) {
         const moving=planeMoves.get(a)||planeMoves.get(b);
         if(moving&&moving.key===key){
           const id=planeMoves.has(a)?a:b;
-          put(id,[0,1,2].map(j=>+(j===moving.axis)),moving.direction*dist);
+          pin(id,[0,1,2].map(j=>+(j===moving.axis)),moving.direction*dist);
         }
-      }else if(close(x,0))put(b,n,change);
-      else if(close(y,0))put(a,n,-change);
-      else if(close(x,-y)&&labelled){put(a,n,-change/2);put(b,n,change/2)}
-      else remaining.push({a,b,n,change});
-    }
-    // A chain can be stored in either order. Propagate offsets only from a
-    // resolved datum and never treat an unlocked measurement as a driver.
-    for(let i=0;i<64;i++){
-      const count=delta.size;
-      for(const {a,b,n,change} of remaining){
-        if(delta.has(a)&&!delta.has(b))put(b,n,dot(delta.get(a),n)+change);
-        else if(delta.has(b)&&!delta.has(a))put(a,n,dot(delta.get(b),n)-change);
+        continue;
       }
-      if(count===delta.size)break;
+      if(close(x,0))pin(a,n,0);
+      if(close(y,0))pin(b,n,0);
+      const edge={a,b,n,change};
+      remaining.push(edge);
+      if(close(x,-y)&&labelled)centred.push(edge);
+    }
+    // A chain of parallel planes is a graph of signed differences. Resolve
+    // anchored components first. Symmetry is only a fallback for a free pair.
+    const adjacency=new Map();
+    for(const {a,b,n,change} of remaining){
+      for(const [from,to,amount] of [[a,b,change],[b,a,-change]]){
+        if(!adjacency.has(from))adjacency.set(from,[]);
+        adjacency.get(from).push({to,n,amount});
+      }
+    }
+    function propagate(queue){
+      for(let i=0;i<queue.length;i++){
+        const id=queue[i];
+        for(const {to,n,amount} of adjacency.get(id)||[]){
+          const next=dot(delta.get(id),n)+amount;
+          if(!delta.has(to))queue.push(to);
+          pin(to,n,next);
+        }
+      }
+    }
+    propagate([...delta.keys()]);
+    for(const {a,n,change} of centred)if(!delta.has(a)){
+      pin(a,n,-change/2);
+      propagate([a]);
     }
     for(const p of planes.values()){
       const move=delta.get(p.id)||zero;
@@ -1147,7 +1168,7 @@ function createFamilyPreview(f, scene) {
     if(r.parent==null||!scene.meshes[r.id]||rules.has(r.id)) continue;
     rules.set(r.id,{id:r.id,pts:scene.meshes[r.id][0],moves:[],origin:r.origin_mm||[0,0,0]});
   }
-  function calculate(values,edits) {
+  function calculate(values,edits,readouts=true) {
     const changed=new Set(),pending=new Set();
     for(const [key,value] of Object.entries(edits)){
       const id=Number(key);
@@ -1202,7 +1223,7 @@ function createFamilyPreview(f, scene) {
     for(const id of driven)visit(id);
     // Include independent numeric readouts such as a doubled input length.
     // Omit unsupported readouts rather than showing stale saved values.
-    if(changed.size)for(const p of params.values()){
+    if(readouts&&changed.size)for(const p of params.values()){
       if(!p.formula||driven.has(p.id))continue;
       try{visit(p.id)}catch{pending.clear();values.delete(p.id)}
     }
@@ -1378,6 +1399,51 @@ function createFamilyPreview(f, scene) {
       throw Error("No continuous solution for this position.");
     };
   }
+  // A fixed reference position may correspond to several inputs. Search
+  // separately from dragging so a gesture never silently changes branches.
+  // Minimize the full 3D error, not just its projection onto the screen.
+  function matchingInputs(start,angular,offset){
+    const lower=angular?0:.1,upper=angular?359.999999:Math.min(1e7,Math.max(500,4*start));
+    let budget=1200;
+    const residual=x=>{
+      if(--budget<0)return Infinity;
+      try{return Math.hypot(...offset(x))}catch{return Infinity}
+    };
+    const roots=[start],tolerance=1e-6;
+    function accept(x){
+      if(!Number.isFinite(x))return;
+      if(angular&&x>360-1e-5&&residual(0)<=tolerance)x=0;
+      if(roots.some(r=>Math.abs(r-x)<1e-4)||!(residual(x)<=tolerance))return;
+      // Do not list arbitrary points along a constant, clipped interval.
+      const h=Math.max(.001,Math.abs(x)*1e-5);
+      if(residual(x-h)<1e-9||residual(x+h)<1e-9)return;
+      roots.push(x);
+    }
+    const grid=new Set([lower,upper,start]);
+    const n=angular?180:128;
+    for(let i=1;i<n;i++)grid.add(lower+(upper-lower)*i/n);
+    for(let h=.001;h<(upper-lower)/n*2;h*=2){
+      if(start-h>lower)grid.add(start-h);
+      if(start+h<upper)grid.add(start+h);
+    }
+    const xs=[...grid].sort((a,b)=>a-b),ys=xs.map(residual);
+    for(let i=0;i<xs.length&&roots.length<12;i++){
+      const left=ys[i-1]??Infinity,right=ys[i+1]??Infinity;
+      if(!Number.isFinite(ys[i])||ys[i]>left||ys[i]>right||ys[i]===left&&ys[i]===right)continue;
+      if(xs[i]===start)continue;
+      let a=xs[i-1]??lower,b=xs[i+1]??upper;
+      if(ys[i]===0){accept(xs[i]);continue}
+      // A bounded minimum also finds repeated roots without a sign change.
+      const phi=(Math.sqrt(5)-1)/2;
+      let x=b-phi*(b-a),y=a+phi*(b-a),fx=residual(x),fy=residual(y);
+      for(let j=0;j<64&&b-a>1e-10;j++){
+        if(fx<fy){b=y;y=x;fy=fx;x=b-phi*(b-a);fx=residual(x)}
+        else{a=x;x=y;fx=fy;y=a+phi*(b-a);fy=residual(y)}
+      }
+      accept(fx<fy?x:y);
+    }
+    return roots.map(x=>x===start?x:Number(x.toFixed(9))).sort((a,b)=>a-b);
+  }
   // Retain every independent input which can move a reference. A two-input
   // formula is only inverted after the user picks which input may change.
   function referenceOptions(current=base){
@@ -1448,7 +1514,7 @@ function createFamilyPreview(f, scene) {
       // mesh once, after the input has been recovered.
       function sample(input){
         const values=new Map(current);
-        calculate(values,{[key]:input});
+        calculate(values,{[key]:input},false);
         const traces=solveReferences(values).traces;
         const pt=id=>traces.get(id)?.[0]||origins.get(id);
         for(const s of spans){
@@ -1463,7 +1529,7 @@ function createFamilyPreview(f, scene) {
         zero=range?sample(range[0]):solveReferences(current).traces;
         moved=sample((range?range[0]:start)+h);
         if(curved){
-          back=sample(start-h);
+          if(start>=h)back=sample(start-h);
           const baseline=sample(start);
           for(const [id,pair] of baseline)if(pair.some((p,j)=>Math.hypot(...minus(p,zero.get(id)[j]))>.006))
             throw Error("Formula differs from the saved reference");
@@ -1476,12 +1542,18 @@ function createFamilyPreview(f, scene) {
         if(!plane&&(angleLines.has(id)||!locks.get(id)?.some(ref=>allowed.has(ref))))continue;
         for(const end of plane?[-1]:[0,1]){
           const j=Math.max(end,0),origin=zero.get(id)[j];
-          const motion=minus(pair[j],back?back.get(id)[j]:origin).map(x=>x/(back?2*h:h));
+          let motion=minus(pair[j],back?back.get(id)[j]:origin).map(x=>x/(back?2*h:h));
+          // At a turning point the central derivative vanishes. Keep a
+          // one-sided grip so the user can move away from the touching root.
+          if(curved&&Math.hypot(...motion)<=1e-6&&Math.hypot(...minus(pair[j],origin))>1e-11){
+            try{motion=minus(sample(start+1).get(id)[j],origin)}catch{continue}
+          }
           if(!(Math.hypot(...motion)>1e-6))continue;
           if(!curved){register(id,end,{key,motion,range});continue}
           const offset=input=>minus(sample(input).get(id)[j],origin);
           const invert=inverseTravel(start,angular,input=>dot(offset(input),motion)/dot(motion,motion));
-          register(id,end,{key,motion,angular,invert,offset});
+          const solutions=()=>matchingInputs(start,angular,offset);
+          register(id,end,{key,motion,angular,invert,offset,solutions});
         }
       }
     }

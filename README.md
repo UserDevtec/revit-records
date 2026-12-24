@@ -24,6 +24,12 @@ Select **Bolt centre line**, choose **Thickness** and pull the line upwards. Its
 
 Choose **Outside span · right** in the reference menu. Select **Hole diameter** to resize the corner holes with their centres fixed, or **Horizontal spacing** to move their centres while keeping the diameter. Select the plate to inspect the resulting openings. Choose **Solid blank** to remove the holes.
 
+### Find a second position
+
+Open [Two arm positions](https://userdevtec.github.io/revit-records/multiple-solutions/). The pin hole sits on a blue plane at **415 mm**. Choose **150°** under **Same plane position**. The arm swings to the other side while the hole stays on the plane. Choose **Undo solution** to go back to **30°**.
+
+Drag the plane to find a different pair of angles. Switch to **Pin Y** to hold the other coordinate fixed. On supported families the viewer checks the selected plane or line endpoint and offers alternative inputs that also fit the geometry. A bounded search can miss solutions.
+
 ### Follow a dimension through a family
 
 Open the [line-based rail](https://userdevtec.github.io/revit-records/reference-dimensions/), a small family created in Revit. Set **Length** to **1640 mm** and click **Update 3D**. The orange reference line grows and the right plane moves. Click the blue length label to inspect the two references, the saved value and your edited value.
