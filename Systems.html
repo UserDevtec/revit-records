@@ -1026,14 +1026,31 @@ function select(r){
   isolate=new Set(members);filter();fit();select(r)
  });
  if(isolate)button(atlas?"Back to group":"Show all",acts,()=>{isolate=null;filter()});
- if(r.decoded_frames>0 && r.rendered_patches!=null){
+ if(r.kind==="FreeFormElement" && scene.meshes[r.id]){
   const recovery=section(d,"Curved surfaces");
   recovery.open=true;
-  const count=r.rendered_patches.toLocaleString("en-US")+" of "+r.decoded_frames.toLocaleString("en-US");
-  el("p",count+" detected surface patches drawn.",recovery);
-  el("p",r.rendered_patches<r.decoded_frames?"Some curved surfaces are missing.":"Curves are approximated with triangles. Check critical dimensions in the original model.",recovery);
+  if(r.decoded_frames>0 && r.rendered_patches!=null){
+   const count=fmt(r.rendered_patches)+" of "+fmt(r.decoded_frames);
+   el("p",count+" detected surface patches drawn.",recovery);
+  }
+  if(!r._measures){
+   const [points,faces]=scene.meshes[r.id];
+   let area=0,triangles=0;
+   for(const face of faces){
+    const a=points[face[0]];
+    for(let i=2;i<face.length;i++){
+     const b=points[face[i-1]],c=points[face[i]];
+     const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2];
+     const vx=c[0]-a[0],vy=c[1]-a[1],vz=c[2]-a[2];
+     area+=Math.hypot(uy*vz-uz*vy,uz*vx-ux*vz,ux*vy-uy*vx)/2;
+     triangles++;
+    }
+   }
+   r._measures=[["Triangles",fmt(triangles)],["Mesh area",area.toLocaleString("en-US",{maximumFractionDigits:2})+" mm²"]];
+  }
+  properties(recovery,r._measures);
+  el("p",r.rendered_patches<r.decoded_frames?"Some curved surfaces are missing.":"Area is estimated from the triangles. Check critical dimensions in the original model.",recovery);
  }
-
  for(let [key,id] of [["Parent",r.parent],["Host",r.host],...(r.upstream_ids||[]).map(i=>["Supply",i]),...(r.downstream_ids||[]).map(i=>["Feeds",i]),...(r.load_ids||[]).map(i=>["Load",i]),["Load set",r.load_set_id],["Air",r.air_system_id],["Heating",r.hot_water_loop_id],...(r.system_ids||[]).map(i=>["System",i]),["Level",r.level],...(r.children||[]).map(i=>["Child",i]),
   ...(r.input_ids||[]).map(i=>["Input",i]),...(r.member_ids||[]).map(i=>["Member",i]),...(r.shaft_ids||[]).map(i=>["Shaft",i]),...(r.cut_floor_ids||[]).map(i=>["Cut floor",i]),
   ...(r.opening_ids||[]).map(i=>["Opening",i])]){
