@@ -17,6 +17,7 @@ DEMOS = {
     "DrawingSet": "drawing-set",
     "Filters": "view-filters",
     "Stages": "phases-worksets",
+    "Coordination": "coordination",
     "Nested": "nested-families",
     "Bay": "reference-planes",
 }
@@ -80,7 +81,7 @@ def build_routes(out):
             index = index.replace("<!-- detail links -->", links)
         for title in info.get("study", {}):
             add(path + "/" + slug(title), demo, "", title)
-        if demo == "Filters":
+        if demo in ("Filters", "Coordination"):
             add(path + "/all-geometry", demo, "", "all")
             for view in info["project"]["views"]:
                 if view.get("visibility"):

@@ -9,5 +9,5 @@ if (!$runtime) {throw 'Install .NET 10 runtime for Revit 2026.5'}
 $refs = foreach ($assembly in 'System.Private.CoreLib','System.Runtime','System.Collections','System.Linq','System.Text.Json','System.Runtime.InteropServices','System.ObjectModel','System.Memory') {
     "/reference:$($runtime.FullName)\$assembly.dll"
 }
-dotnet $compiler /nologo /target:library /nullable:enable /optimize+ /nostdlib $refs "/reference:$api" "/out:$PSScriptRoot\RevitRecords.dll" "$PSScriptRoot\Extractor.cs" "$PSScriptRoot\ViewFilters.cs" "$PSScriptRoot\DetailReference.cs" "$PSScriptRoot\ProjectBrowser.cs"
+dotnet $compiler /nologo /target:library /nullable:enable /optimize+ /nostdlib $refs "/reference:$api" "/out:$PSScriptRoot\RevitRecords.dll" "$PSScriptRoot\Extractor.cs" "$PSScriptRoot\ViewFilters.cs" "$PSScriptRoot\DetailReference.cs" "$PSScriptRoot\ProjectBrowser.cs" "$PSScriptRoot\Coordination.cs"
 if ($LASTEXITCODE) {throw 'Compilation failed'}

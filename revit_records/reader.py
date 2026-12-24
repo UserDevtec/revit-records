@@ -22,11 +22,11 @@ def inflate(data):
     return result, len(data) - len(d.unused_data)
 
 
-def run(source, out, display_name=None, *, archive_raw=False):
+def run(source, out, display_name=None, *, archive_raw=False, backup=None):
     if out.exists():
         raise FileExistsError(out)
     try:
-        dumps = _decode(source, out, display_name)
+        dumps = _decode(source, out, display_name, backup)
     except ValueError as exc:
         if (
             str(exc) != "table length"
@@ -47,7 +47,7 @@ def run(source, out, display_name=None, *, archive_raw=False):
             print(f"Raw cleanup stopped. Check the report directory. {exc}")
 
 
-def _decode(source, out, display_name=None):
+def _decode(source, out, display_name=None, backup=None):
     out.mkdir(exist_ok=False, parents=True)
     dumps = RawDumps(out)
 
@@ -312,7 +312,7 @@ def _decode(source, out, display_name=None):
         )
         from revit_records.decode.lifecycle import assignments
 
-        assignments(document, details, index, partition_table, items, table)
+        assignments(document, details, index, partition_table, items, table, project_records, backup)
         for material in details["materials"]:
             material.update(document.appearances.get(material["id"], {}))
         (out / "project_info.json").write_text(
@@ -494,8 +494,9 @@ def main():
     parser.add_argument("output", type=Path, help="A new directory")
     parser.add_argument("--keep-raw", action="store_true",
                         help="Keep loose binary dumps instead of archiving them")
+    parser.add_argument("--ownership", type=Path, help="Local Revit backup folder containing users.dat and worksetperms.dat. Includes owner names in the report.")
     args = parser.parse_args()
-    run(args.source, args.output, archive_raw=not args.keep_raw)
+    run(args.source, args.output, archive_raw=not args.keep_raw, backup=args.ownership)
 
 
 if __name__ == "__main__":

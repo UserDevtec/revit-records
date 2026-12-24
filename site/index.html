@@ -29,14 +29,14 @@ details{position:relative}summary::-webkit-details-marker{display:none}
 <svg style="width:29px;height:32px;stroke:none" viewBox="0 0 32 36" aria-hidden="true"><path fill="#548aff" d="M0 9 16 0 32 9 16 18Z"/><path fill="#163689" d="M0 12 14.5 20V36L0 28Z"/><path fill="#265ee8" d="M32 12 17.5 20V36L32 28Z"/></svg><b>Revit Records</b>
 <span id="file"></span>
 <details id="examples"><summary>Examples <svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary>
-<div class="menu"><a data-demo="house">Four-storey house</a><a data-demo="Finishes">Wall materials</a><a data-demo="DetailLevels">Family detail levels</a><a data-demo="Steel">Steel joints</a><a data-demo="Systems">Systems</a><a data-demo="Atlas">Category atlas</a><a data-demo="DrawingSet">Views, sheets &amp; schedules</a><a data-demo="Filters">View filters</a><a data-demo="Stages">Phases &amp; worksets</a><a data-demo="Nested">Nested families</a><a data-demo="Bay">Reference planes</a>
+<div class="menu"><a data-demo="house">Four-storey house</a><a data-demo="Finishes">Wall materials</a><a data-demo="DetailLevels">Family detail levels</a><a data-demo="Steel">Steel joints</a><a data-demo="Systems">Systems</a><a data-demo="Atlas">Category atlas</a><a data-demo="DrawingSet">Views, sheets &amp; schedules</a><a data-demo="Filters">View filters</a><a data-demo="Stages">Phases &amp; worksets</a><a data-demo="Coordination">Workset visibility &amp; links</a><a data-demo="Nested">Nested families</a><a data-demo="Bay">Reference planes</a>
 <div class="detailGroup"><a data-demo="Details">Construction details</a><!-- detail links --></div>
 <a href="LICENSE-pyodide.txt" target="_blank">Pyodide license ↗</a></div></details>
 <a id="github" href="https://github.com/UserDevtec/revit-records" target="_blank" title="GitHub" aria-label="GitHub"><svg viewBox="0 0 24 24"><path d="M9 18 3 12l6-6m6 12 6-6-6-6"/></svg></a>
 <button id="switchView" hidden>Details</button>
 <a id="save" title="Save page with model data" aria-label="Save page"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg><span>Save page</span></a>
 <button id="open" title="Open a trusted RVT or RFA locally. Optionally include a matching steel JSONL."><svg viewBox="0 0 24 24"><path d="M3 19V5h7l2 3h8v3M3 19l3-8h16l-3 8Z"/></svg>Open file</button>
-<input hidden type="file" multiple accept=".rvt,.rfa,.jsonl" aria-label="Choose model"></header>
+<input hidden type="file" multiple accept=".rvt,.rfa,.jsonl,.dat" aria-label="Choose model"></header>
 <iframe id="model" title="Interactive model" sandbox="allow-scripts allow-downloads"></iframe>
 <div id="drop">Drop an RVT or RFA here · Optional steel JSONL</div>
 <div id="message" hidden><button id="cancel">Cancel</button><span role="status"></span><span id="error" role="alert"></span></div>

@@ -74,6 +74,7 @@ def worksets(data):
     for _ in range(count):
         if pos + 45 > len(data):
             return {}
+        guid = data[pos : pos + 16].hex()
         key, _, _, _, kind, _, size = struct.unpack_from("<5iBI", data, pos + 16)
         name = read_text(data, pos + 37)
         pos += 45 + 2 * size
@@ -82,13 +83,18 @@ def worksets(data):
         category = {0: "User", 2: "Family", 1001: "View", 1002: "View"}.get(
             kind, "System"
         )
-        result[key] = dict(id=key, name=name, kind=category, kind_code=kind)
+        result[key] = dict(id=key, name=name, kind=category, kind_code=kind, guid=guid)
     return result
 
 
-def assignments(document, details, index, partition_table, items, table):
+def assignments(
+    document, details, index, partition_table, items, table, records, backup=None
+):
     sets = worksets(partition_table)
     phases = {v["id"]: v["name"] for v in details["phases"]}
+    from revit_records.decode.coordination import coordination
+
+    coordination(details, records, sets, phases, table, backup)
     options = {-1: "Main Model"}
     for key, (title, parent) in document.options.items():
         group = document.option_sets.get(parent)
@@ -101,6 +107,8 @@ def assignments(document, details, index, partition_table, items, table):
         if entry[-1] in sets:
             workset = sets[entry[-1]]
             row.update(workset_id=workset["id"], workset=workset["name"])
+            if "owner_snapshot" in workset:
+                row["workset_owner_snapshot"] = workset["owner_snapshot"]
             workset["elements"] = workset.get("elements", 0) + 1
         created, removed = document.lifecycle.get(key, (None, None))
         if created in phases and (removed == -1 or removed in phases):
@@ -117,7 +125,7 @@ def assignments(document, details, index, partition_table, items, table):
         values[key] = row
     for item in items:
         item.update(values.get(item["id"], {}))
-    fields = "workset_id workset phase_created_id phase_created phase_demolished_id phase_demolished design_option_id design_option"
+    fields = "workset_id workset phase_created_id phase_created phase_demolished_id phase_demolished design_option_id design_option workset_owner_snapshot"
     table(
         "lifecycle",
         "id " + fields,
@@ -125,9 +133,17 @@ def assignments(document, details, index, partition_table, items, table):
     )
     table(
         "worksets",
-        "id name kind kind_code elements",
+        "id name kind kind_code elements visible_by_default owner_snapshot",
         (
-            (k, w["name"], w["kind"], w["kind_code"], w.get("elements", 0))
+            (
+                k,
+                w["name"],
+                w["kind"],
+                w["kind_code"],
+                w.get("elements", 0),
+                w.get("visible_by_default"),
+                w.get("owner_snapshot"),
+            )
             for k, w in sets.items()
         ),
     )
