@@ -311,6 +311,15 @@ class Document:
                 b"\x04\x82\x08\x00" in v
                 or self.record_tags.get(ident)
                 in (
+                    "ac0f",
+                    "f010",
+                    "3009",
+                    "b303",
+                    "c70f",
+                    "b10f",
+                    "e60f",
+                    "450d",
+                    "500d",
                     "0404",
                     "590e",
                     "930c",
@@ -673,6 +682,11 @@ class Document:
         from revit_records.geometry.stair_profiles import resolve_profiles
 
         resolve_profiles(self.stair_records, self.items, self.headers)
+        if not family_document:
+            from revit_records.geometry.placements import resolve_placements
+
+            resolve_placements(self.cached, self.record_tags, self.headers, self.items)
+
         # Native host and spatial caches already use project coordinates.
         # Check both category and record class to avoid drawing symbol definitions.
         hosts = {
@@ -769,7 +783,9 @@ class Document:
                 or surface_mesh(cache, wall=True)
                 or surface_mesh(cache, wall=True, repair=True, recover_tapers=native)
             )
-            if not groups and tag == "b50d":
+            if not groups and tag in ("da0f", "8310"):
+                groups = surface_mesh(cache, wall=True, symbol_details=True)
+            if not groups and tag in ("b50d", "0c0d"):
                 groups = surface_mesh(cache, wall=True, extra_edges=True)
             if not groups and tag == "ee04":
                 groups = surface_mesh(cache, wall=True, direct_shape=True)
