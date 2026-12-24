@@ -156,7 +156,7 @@ def position(v):
     }
 
 
-def view(v, tag, key):
+def view_header(v):
     anchor = v.find(bytes.fromhex("ffffffffd10c"), 100, 2000)
     if anchor < 0:
         return
@@ -170,6 +170,14 @@ def view(v, tag, key):
     end = name_offset + 4 + len(name.encode("utf-16le"))
     if end + 142 > len(v) or v[end : end + 6] != bytes.fromhex("ffffffffd011"):
         return
+    return anchor, title, name, end
+
+
+def view(v, tag, key, header=None):
+    header = header or view_header(v)
+    if not header:
+        return
+    anchor, title, name, end = header
     if name == "???" and tag in ("7c04", "6f0d"):
         name = {"7c04": "Project View", "6f0d": "System Browser"}[tag]
     row = dict(id=key, name=name, kind=VIEWS[tag], record_kind=VIEWS[tag])
@@ -288,6 +296,9 @@ def material_catalog(builtins):
         row = dict(id=k, name=values[-1140355])
         for pid, label in [
             (-1002551, "transparency"),
+            (-1002552, "glow"),
+            (-1019012, "export_to_ifc"),
+            (-1001205, "cost"),
             (-1002553, "smoothness"),
             (-1002554, "shininess"),
         ]:

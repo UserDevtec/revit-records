@@ -11,6 +11,7 @@
 1. **Choose a file.** Go to [Revit Records](https://userdevtec.github.io/revit-records/) and select **Open a file**. An **RVT** is a whole project. An **RFA** is a reusable component, such as a door or window.
 2. **Look around.** Drag to rotate and scroll to zoom. Select a wall, door or floor to read its properties. Use **Fit** if you lose sight of the model.
 3. **Find a drawing.** In a project, open **Project Browser** to look for floor plans, sheets and schedules. A schedule is a table of items in the project, such as a list of walls and their lengths.
+4. **Inspect a family.** In an RFA file, expand **Family structure → Materials** or **View settings**. Search by name or element ID. You can check the material’s transparency and IFC export setting, or look up a view’s scale and detail level.
 
 No file handy? [Open the house](https://userdevtec.github.io/revit-records/four-storey-house/), turn **Levels** on and off, then select a window. The original model stays unchanged.
 

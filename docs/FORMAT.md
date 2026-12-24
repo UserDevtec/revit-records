@@ -175,7 +175,24 @@ Some configurable symbols store several alternatives in the same surface cache. 
 
 The viewer reports the number of active surface patches drawn after this retry. Independent indexed triangles contribute to the displayed area. A partial patch count is a reason to check the original geometry, even when the bounds and total area agree. Append `#element-123` to a standalone viewer URL to isolate element 123.
 
-In the 232-file Revit 2026 study the offline meshes and native Fine export had the same 7,694 IDs. Of these, 7,657 agreed within the existing thresholds of less than 0.1 mm on all six bounds and at most 1% on triangle area. The remaining 37 differences involved 32 free forms, four nested instances and one revolution. These comparisons do not verify topology or individual triangle correspondence. All 664 reference instance origins agreed within 0.001 mm. The independent family structure checks covered 6,756 parameter definitions, 45,385 type values, 574 formulas and 854 associations. Built-in extraction remains partial.
+### Family validation against Revit 2026
+
+The offline reader and the C# Fine export produced the same 7,694 mesh IDs across 232 family files. The check requires a difference below 0.1 mm on all six bounds and at most 1% on total triangle area. It does not verify topology or individual triangle correspondence.
+
+| Check | Matched | Compared |
+| --- | ---: | ---: |
+| Mesh bounds and area | 7,680 | 7,694 |
+| Instance origins within 0.001 mm | 664 | 664 |
+| Custom parameter values | 70,600 | 70,600 |
+| Family type values | 45,385 | 45,385 |
+| Populated built-in values | 8,296,983 | 8,538,005 |
+| Populated built-in values outside the Material class | 1,442,435 | 1,683,430 |
+
+The tube mesher retains the saved trim polygons and varies the spacing of interior rows with the bend radius and chord length. This brought 23 more meshes within tolerance. The 14 remaining differences involve nine free forms, four nested instances and one revolution. The family structure comparison also matched 6,756 parameter definitions, 574 formulas and 854 associations.
+
+The built-in audit compares owner ID, parameter ID and internal value. Repeated materials account for most of the observations. Of 374 distinct built-in IDs, 42 have at least one match and 21 match every populated occurrence. The reader leaves 241,022 values unresolved. Common gaps include family names, sheet references and view display options.
+
+For materials, the glow flag follows shininess. The IFC export mode is an optional integer before the counted name. A validated material block without that slot uses the default mode. The viewer reports these settings as properties. For free forms, a counted face list locates the shape handles flag before optional material associations. View records reference their graphical proxies and share a subset of the same fields. Internal browser views can expose a scale value while the view scale itself is unassigned.
 
 ## Project information in RVT files
 

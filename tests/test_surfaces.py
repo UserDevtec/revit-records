@@ -153,6 +153,21 @@ class SurfaceTests(unittest.TestCase):
                     min(math.dist(p, project(frame, uv)) for p in points), 1e-8
                 )
 
+    def test_coarse_tube_preserves_every_boundary_segment(self):
+        from collections import Counter
+
+        frame = ((0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1, 1, 0.22, -math.pi / 2))
+        edges = [[(i * math.pi / 5, y) for i in range(6)] for y in (0, math.pi)]
+        edges.extend([[(x, i * math.pi / 12) for i in range(13)] for x in (0, math.pi)])
+        faces = refined_bend(frame, edges, tube=True)
+        def segment(a, b):
+            return tuple(sorted(tuple(round(x, 7) for x in p) for p in (a, b)))
+        counts = Counter(segment(a, b) for f in faces for a, b in zip(f, f[1:] + f[:1]))
+        expected = {segment(project(frame, a), project(frame, b))
+                    for e in edges for a, b in zip(e, e[1:])}
+        self.assertEqual({e for e, n in counts.items() if n == 1}, expected)
+        self.assertEqual(set(counts.values()), {1, 2})
+
     def test_thin_fillet_preserves_chords_and_side_samples(self):
         frame = ((0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1, 1, 0.025, 0))
         edges = [[(i / 8, y) for i in range(9)] for y in (0, 1)]

@@ -2,6 +2,7 @@
 
 from collections import defaultdict, ChainMap
 from revit_records.decode import project_parameters
+from revit_records.decode import builtin_fields
 import re, struct
 from revit_records.decode.semantics import interpret, metadata, read_text
 from revit_records.geometry.primitives import mm, transform_marker
@@ -289,6 +290,7 @@ class Document:
         self.headers = {}
         self.lifecycle = {}
         self.builtins = {}
+        self.view_proxies = {}
         self.cached = {}
         self.record_tags = {}
         self.form_records = {}
@@ -371,10 +373,19 @@ class Document:
                 from revit_records.decode.builtin_fields import appearance
 
                 self.appearances[ident] = appearance(v)
-        if tag in ("dd0d", "e50d", "ec0d"):
-            label = read_text(v, 133)
-            if label and label.isprintable():
+        if tag in builtin_fields.TYPE_END or tag in builtin_fields.TYPE_UNIT:
+            label = builtin_fields.style_name(v, tag)
+            if label is not None:
                 self.builtins[ident] = {-1002001: label}
+        if tag in ("7804", "8204", "6504", "7c04", "6f0d"):
+            slots, proxy = builtin_fields.view_slots(v, tag, ident)
+            self.builtins[ident] = slots
+            if proxy and proxy > 0:
+                self.view_proxies[proxy] = ident
+        if tag in ("d402", "7b11", "180f"):
+            pos = v.find(struct.pack("<q", -1012202), 100)
+            if pos >= 0 and pos + 16 <= len(v):
+                self.builtins[ident] = {-1012202: struct.unpack_from("<q", v, pos + 8)[0]}
         if tag in ("9006", "bc07"):
             self.form_records[ident] = v
         if tag == "6e08":
@@ -512,6 +523,14 @@ class Document:
                 self.instances[ident] = v
 
     def resolve(self, family_document=False, current_ids=None):
+        # A view and its graphical proxy expose the same view settings.
+        for proxy, ident in self.view_proxies.items():
+            if self.record_tags.get(proxy) in ("d402", "7b11", "180f"):
+                slots = self.builtins[ident]
+                other = self.builtins.setdefault(proxy, {})
+                if -1012202 in other:
+                    slots[-1012202] = other[-1012202]
+                other.update({k: v for k, v in slots.items() if k != -1005199})
         for ident, obj in list(self.items.items()):
             group_type, view = obj.pop("_record_links", (-1, -1))
             if not family_document:

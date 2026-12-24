@@ -1891,6 +1891,7 @@ def refined_bend(frame, edges, tube=False):
     # On a tube the two semicircles share exactly the stored end profiles.
     # Stagger the interior rows to avoid continuous longitudinal ridges.
     span = first[-1][0] - first[0][0]
+    coarse = False
     reverse = False
     if tube and len(frame[-1]) != 6:
         return []
@@ -1899,8 +1900,11 @@ def refined_bend(frame, edges, tube=False):
             abs(high - low - math.pi) > 1e-6
             or ny % 2
             or ny < 4
-            or major / minor * (span / max(len(first) - 1, len(last) - 1)) ** 2 > 1
         ):
+            return []
+        sag = major / minor * (span / max(len(first) - 1, len(last) - 1)) ** 2
+        coarse = sag > 1
+        if coarse and (sag > 2 or ny % 6 or ny < 12):
             return []
         # Keep a sample at the outermost point of a symmetric U-bend.
         crown = math.cos((low + high) / 2 + frame[-1][5]) * frame[-1][4]
@@ -1916,7 +1920,9 @@ def refined_bend(frame, edges, tube=False):
         and len(first) >= 9
     )
     chord = {}
-    stride = 1
+    # Long chords on coarse bends amplify area errors if densely staggered.
+    # Use aligned strips and keep the full end profiles at both caps.
+    stride = 3 if coarse else 1
     if thin:
         nx = 2 * (len(first) - 1)
         if high - low <= math.pi / 2 + 1e-6:
@@ -1938,25 +1944,45 @@ def refined_bend(frame, edges, tube=False):
             if tube:
                 nx = round(((len(first) - 1) * (ny - j) + (len(last) - 1) * j) / ny)
             shift = 0.5 if tube and (bool(j % 2) != reverse) else 0
+            y = sides[0][j]
+            if tube:
+                radial = math.cos(y + frame[-1][5]) * frame[-1][4] * 304.8
+                if coarse:
+                    shift = 0
+                elif radial < 0 and abs(math.cos(low + frame[-1][5])) < 1e-6:
+                    nx = max(2, round(nx * (1 + radial / major)))
+                elif radial > minor * 0.999 and span < math.pi / 2:
+                    shift = 0.25
+                elif radial > minor * 0.95 and j in (1, ny - 1) and abs(span - math.pi) > 1e-6:
+                    # Bias samples toward the outside seam. Even grids
+                    # already sample the middle, so taper off near caps.
+                    rim = low if j == 1 else high
+                    y += (rim - y) / 4
             row = [(first[0][0], sides[0][j])]
             row.extend(
-                (first[0][0] + span * (i + shift) / nx, sides[0][j])
+                (first[0][0] + span * (i + shift) / nx,
+                 y if nx % 2 or nx / 4 < i + shift < 3 * nx / 4 else sides[0][j])
                 for i in range(0 if shift else 1, nx)
             )
+            if coarse and nx % 2 and radial > minor * 0.999:
+                # Split the central interval symmetrically at the crown.
+                row.extend((first[0][0] + span * (0.5 + u / nx), y) for u in (-0.25, 0.25))
+                row.sort()
             row.append((first[-1][0], sides[0][j]))
         for tri in strip_triangles(prev, row):
             parts = [tri]
             # Restore the skipped meridian sample on both bounding seams.
             # The right seam is the closing edge of the final triangle.
-            if stride == 2:
+            if stride > 1:
                 for i in range(3):
                     a, b, c = tri[i:] + tri[:i]
                     if any(
                         abs(a[0] - x) < 1e-7 and abs(b[0] - x) < 1e-7
                         for x in (first[0][0], first[-1][0])
                     ):
-                        mid = (a[0], sides[0][j - 1])
-                        parts = [[a, mid, c], [mid, b, c]]
+                        seam = [(a[0], sides[0][j - k]) for k in range(1, stride)]
+                        edge = sorted([a, b, *seam], reverse=a > b)
+                        parts = [[u, w, c] for u, w in zip(edge, edge[1:])]
                         break
             for part in parts:
                 faces.append([chord.get(p) or project(frame, p) for p in part])

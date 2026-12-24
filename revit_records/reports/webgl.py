@@ -12,6 +12,27 @@ def dump(data):
     ).replace("<", "\\u003c")
 
 
+def family_views(folder):
+    """Keep view fields available even when the owner has no display mesh."""
+    path = folder / "builtin_values.csv"
+    if not path.exists():
+        return []
+    views = {}
+    with path.open(encoding="utf-8-sig", newline="") as src:
+        for r in csv.DictReader(src):
+            pid = int(r["parameter_id"])
+            if pid not in (-1005112, -1005114, -1005151, -1011002, -1005199, -1012202, -1002000):
+                continue
+            key = int(r["owner_id"])
+            views.setdefault(key, {})[pid] = r["value_internal"]
+    return [
+        dict(id=k, name=v[-1005112], title=v.get(-1005114), scale=v.get(-1005151),
+             detail=v.get(-1011002), template=v[-1005199], scope=v.get(-1012202),
+             type=v.get(-1002000))
+        for k, v in views.items() if -1005199 in v and -1005112 in v and v[-1005112] != "???"
+    ]
+
+
 def catalog_page(folder, name):
     """Offer the embedded type catalog when the binary layout is unsupported."""
     from html import escape
@@ -92,6 +113,7 @@ def render(folder, name, data=None):
                 svg=drawing(view), unsupported=len(view["unsupported"])
             )
     meta = dict(
+        family_views=family_views(folder) if fam.exists() else [],
         materials=json.loads((folder / "materials.json").read_text(encoding="utf8"))
         if (folder / "materials.json").exists() else [],
         drawings=drawings,
