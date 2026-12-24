@@ -80,6 +80,10 @@ PAGES = {
         "Reference lines and dimensions",
         "Stretch a line-based Revit family in 3D. Change the length, inspect the labelled dimensions and follow the locked planes as they move.",
     ),
+    "Support": (
+        "Adjustable steel support",
+        "Change a post height, tube diameter or plate thickness in 3D. Watch the clamps repeat along the rail in this synthetic family example.",
+    ),
     "Pivot": (
         "Rotating reference line",
         "Change an angular dimension and watch the nested arm rotate around a fixed pivot. Explore the angle and references in this synthetic 3D example.",

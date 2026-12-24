@@ -25,6 +25,7 @@ DEMOS = {
     "Plate": "parametric-plate",
     "Rail": "reference-dimensions",
     "Pivot": "rotating-reference-line",
+    "Support": "adjustable-support",
 }
 
 

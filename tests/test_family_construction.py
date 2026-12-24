@@ -13,6 +13,7 @@ from revit_records.decode.family_structure import (
     section_loops,
     dimension,
     linear_array,
+    nested_placements,
     formulas,
     records,
     resolve_values,
@@ -46,6 +47,17 @@ def dimension_record():
 
 
 class ConstructionTests(unittest.TestCase):
+    def test_nested_frames_convert_feet_and_reject_non_rigid_axes(self):
+        prefix = b"\x0b\x0c" + bytes(16)
+        body = struct.pack("<12dq", 0, 1, 0, -1, 0, 0, 0, 0, 1, 2, 0, -1, 41)
+        record = prefix + body + b"\x3e\xe0"
+        placement, = nested_placements(record)
+        self.assertEqual(placement["origin"], [609.6, 0, -304.8])
+        self.assertEqual(placement["basis"][0], (0, -1, 0))
+        self.assertEqual(placement["id"], 41)
+        self.assertFalse(list(nested_placements(record[:-1])))
+        self.assertFalse(list(nested_placements(prefix + struct.pack("<d", 1) + body[8:] + b"\x3e\xe0")))
+
     def test_combination_requires_known_solids_and_cutters(self):
         data = bytes(111) + struct.pack("<IqIqq", 1, 21, 2, 22, 23)
         tags = dict.fromkeys((21, 22, 23), "9006")

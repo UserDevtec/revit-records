@@ -859,18 +859,29 @@ def decode(folder):
     return result
 
 
-def line_symbols(result, caches):
-    """Keep local surface coordinates for alternate line-hosted symbols."""
-    from revit_records.geometry.surface import recover_symbol, surface_mesh
-
+def line_symbols(result, caches, *, all_hosts=False):
+    """Keep local surfaces for alternate symbols, including empty containers."""
     selectors = result.get("type_selectors", {})
-    ids = {selectors[k] for k in result.get("line_hosts", {}) if k in selectors}
+    ids = set(selectors.values()) if all_hosts else {
+        selectors[k] for k in result.get("line_hosts", {}) if k in selectors}
     symbols = {v["value"] for p in result["parameters"] if p["id"] in ids
                for v in p["values"] if v["value"] in caches}
+    return cached_meshes(symbols, caches, all_hosts)
+
+
+def cached_meshes(symbols, caches, all_hosts):
+    from revit_records.geometry.surface import recover_symbol, surface_mesh, symbol_solids
+
     meshes = {}
     total = 0
     for symbol in sorted(symbols)[:64]:
         data = caches[symbol]
+        if all_hosts:
+            tags = {tag for tag, _ in symbol_solids(data)}
+            if b"\x04\x80" in tags and tags <= {b"\x04\x80", b"\xe4\x80"}:
+                # All direct solids are hidden. Shared descendants can still draw.
+                meshes[symbol] = [[], []]
+                continue
         faces = surface_mesh(data, family_symbol=True)
         repair = recover_symbol(data, faces)
         if repair:
@@ -892,10 +903,86 @@ def line_symbols(result, caches):
     return meshes
 
 
+def nested_placements(data):
+    """Rigid local frames preceding a nested family symbol ID."""
+    for match in re.finditer(b"\x0b\x0c" + bytes(16), data):
+        pos = match.end()
+        if pos + 106 > len(data) or data[pos+104:pos+106] != b"\x3e\xe0":
+            continue
+        *values, symbol = struct.unpack_from("<12dq", data, pos)
+        if symbol <= 0 or not all(math.isfinite(x) for x in values):
+            continue
+        axes = [values[i:i+3] for i in range(0, 9, 3)]
+        if any(abs(sum(x*y for x, y in zip(a, b)) - int(i == j)) > 1e-6
+               for i, a in enumerate(axes) for j, b in enumerate(axes)):
+            continue
+        origin = [x*304.8 for x in values[9:]]
+        if max(map(abs, origin)) < 1e8:
+            yield {"id": symbol, "basis": list(zip(*axes)), "origin": origin}
+
+
+def nested_variants(folder, result, caches):
+    """Decode shared placements present only in an alternate container."""
+    meshes = result["line_symbols"]
+    empty = [k for k, mesh in meshes.items() if not mesh[0]]
+    plates = any(l.get("target_name") == "TP nummer"
+                 for p in result["parameters"] for l in p["links"])
+    if not empty and not plates:
+        return
+    symbols = {k: v for k, v in records(folder) if v[:2] == b"\xe6\x07" and k in caches}
+    def name(k):
+        record = symbols[k]
+        pos = record.find(b"\xe8\x07")
+        return (read_text(record, pos + 2) if pos >= 0 else None) or str(k)
+
+    extra = set()
+    tree = {}
+    def children(k):
+        return [r for r in nested_placements(symbols.get(k, b"")) if r["id"] in symbols]
+
+    for p in result["parameters"]:
+        options = {v["value"] for v in p["values"] if v["value"] in meshes}
+        for k in options.intersection(empty):
+            # Existing shared occurrences are already drawn by the document.
+            others = [children(q) for q in options if q != k and meshes[q][0]]
+            if not others:
+                continue
+            for placement in children(k):
+                if any(placement in siblings for siblings in others):
+                    continue
+                q = placement["id"]
+                placement["children"] = children(q)
+                tree.setdefault(k, []).append(placement)
+                extra.add(q)
+                extra.update(c["id"] for c in placement["children"])
+    choices = {}
+    if plates:
+        # Dutch numbered support-plate convention. Require a unique symbol
+        # for each recognized profile, never infer by record ordering.
+        for number, token in [(2, "vs"), (3, "rond"), (4, "it"), (5, "ut")]:
+            matches = [k for k in symbols if "staalplaat " + token in name(k).lower()]
+            if len(matches) == 1:
+                k = matches[0]
+                choices[number] = {"id": k, "name": name(k), "sign": -1 if token == "ut" else 1}
+                extra.add(k)
+    if not extra:
+        return
+    decoded = cached_meshes(extra, caches, True)
+    if choices:
+        result["support_plates"] = {
+            n: dict(row, mesh=decoded[row["id"]]) for n, row in choices.items()
+            if row["id"] in decoded and decoded[row["id"]][0]}
+    if tree:
+        result["symbol_children"] = tree
+        result["child_symbols"] = {
+            k: {"name": name(k), "mesh": mesh} for k, mesh in decoded.items() if mesh[0]}
+
+
 def write(folder, symbol_rows=None, caches=None):
     result = decode(folder)
-    if caches and result.get("line_hosts"):
-        result["line_symbols"] = line_symbols(result, caches)
+    if caches and result.get("type_selectors"):
+        result["line_symbols"] = line_symbols(result, caches, all_hosts=True)
+        nested_variants(folder, result, caches)
     if symbol_rows and result.get("type_selectors"):
         selectors = set(result["type_selectors"].values())
         ids = {

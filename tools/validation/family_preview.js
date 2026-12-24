@@ -157,7 +157,7 @@ for(const state of states){
       // Revit allocates new IDs during regeneration. Pair generated members
       // by the original symbol and world placement, once per member.
       const candidates=[...unused].filter(copy=>
-        scene.candidates.find(r=>r.id===copy.source)?.type_id===item.type_id&&
+        (copy.type_id??scene.candidates.find(r=>r.id===copy.source)?.type_id)===item.type_id&&
         copy.origin.every((v,j)=>Math.abs(v-item.location.origin[j])<.001));
       if(candidates.length===1){
         part=candidates[0];geometry=[part.points,part.faces];unused.delete(part)

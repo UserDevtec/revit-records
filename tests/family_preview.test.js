@@ -7,6 +7,28 @@ const create=vm.runInNewContext(engine+"\ncreateFamilyPreview");
 const length=(id,a,b)=>({id,links:[],values:[{type:"A",value_mm:a},{type:"B",value_mm:b}]});
 const box=[[0,0,0],[0,2,0],[2,2,0],[2,0,0],[0,0,6],[0,2,6],[2,2,6],[2,0,6]];
 
+test("nested symbol selection composes placements and preserves shared children",()=>{
+  const basis=[[1,0,0],[0,1,0],[0,0,1]],mesh=[box,[[0,1,2]]];
+  const selector={id:1,storage:"ElementId",links:[],values:[{type:"A",value:10},{type:"B",value:11}]};
+  const visible={id:2,storage:"Integer",links:[{owner:5,id:-1006205}],
+    values:["A","B"].map(type=>({type,value:1,boolean:true}))};
+  const row={kind:"FamilyInstance",id:5,type_id:10,origin_mm:[2,0,1],basis_rows:basis};
+  const scene={candidates:[row,{...row,id:6,parent:5,type_id:20}],meshes:{5:mesh,6:mesh}};
+  const child={id:12,basis:[[0,-1,0],[1,0,0],[0,0,1]],origin:[10,5,0],
+    children:[{id:13,basis,origin:[2,3,4]}]};
+  const solver=create({parameters:[selector,visible],planes:[],dimensions:[],type_selectors:{5:1},
+    line_symbols:{10:mesh,11:[[],[]]},symbol_children:{11:[child]},
+    child_symbols:{12:{mesh},13:{mesh}}},scene);
+  const b=solver.solve("B");
+  assert.ok(b.parts.get(5).suppressed);
+  assert.equal(b.parts.get(6).hidden,false);
+  assert.deepEqual([...b.copies[1].origin],[9,7,5]);
+  assert.equal(b.copies[1].type_id,13);
+  const off=solver.solve("B",{2:0});
+  assert.ok(off.parts.get(6).hidden&&off.copies.every(c=>c.hidden));
+  assert.equal(solver.solve("A").copies.length,0);
+});
+
 test("type and formula changes always start from the original mesh",()=>{
   const width=length(1,3,7),height=length(2,6,14);
   Object.assign(height,{formula:"Width * 2",inputs:[1],calculation:[["ref",1],["number",2],["*",2]],

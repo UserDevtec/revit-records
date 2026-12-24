@@ -1666,7 +1666,7 @@ function installPreview(){
    if(!g||!r)continue;
    if(!saved.has(id))saved.set(id,g);
    if(part.hidden)hidden++;
-   if(part.faces||part.points.some((p,i)=>p.some((x,j)=>Math.abs(x-g[0][i][j])>.0001)))changed++;
+   if(part.faces||part.points.length!==g[0].length||part.points.some((p,i)=>p.some((x,j)=>Math.abs(x-g[0][i][j])>.0001)))changed++;
    scene.meshes[id]=[part.points,part.faces||g[1]];
    r._flexHidden=part.hidden;delete r._measures;
    const selector=params.get(f.type_selectors?.[id]);
@@ -1674,7 +1674,7 @@ function installPreview(){
    r._previewValues=[["Family type",typeLabel(type.value)]];
    if(part.contours){
     r._previewValues.push(["Openings",part.contours.length-1]);
-    for(const [j,[x,y,radius]] of part.holes.entries()){
+    for(const [j,[x,y,radius]] of (part.holes||[]).entries()){
      const mm=x=>Number(x.toFixed(3));
      r._previewValues.push(["Hole "+(j+1),"Ø"+mm(2*radius)+" mm · ("+mm(x)+", "+mm(y)+") mm"]);
     }
@@ -1698,6 +1698,11 @@ function installPreview(){
     _previewType:"Array copy "+copy.index+" · preview",_search:original._search+" array copy",
     _previewValues:[["Source", "#"+copy.source],["Array position",copy.index]]};
    delete row.unique_id;delete row.ifc_guid;delete row._measures;
+   if(copy.label){
+    row.type_id=copy.type_id;row._previewType=copy.label+" · preview";row.family=copy.label;
+    row._previewValues=[["Replacement for","#"+copy.source]];
+    row.instance_parameters=[];row.type_parameters=[];row.builtin_parameters=[];
+   }
    generated.push(row);byIndex.push(row);rows.set(id,row);scene.meshes[id]=[copy.points,copy.faces];
    if(copy.hidden)hidden++;
   }

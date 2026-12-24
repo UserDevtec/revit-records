@@ -103,7 +103,7 @@ The [rail fixture generator](../tools/revit/generate_reference_rail.py) builds a
 
 The preview reads the built-in Length slot from the family type table, follows parallel plane offsets and applies locked endpoint constraints. It supports a horizontal rotating line centred on a datum and instances attached via the line's sketch plane. For those instances the reader can load alternate symbol surfaces from the file. The overview projects shortened guides near the model. The reference trace scope shows the full endpoints. The overlay uses viewer-generated labels and positions.
 
-Two Revit 2026 runs covered 26 private families and the new rail. The 667 states include 586 type selections and 81 edit sets, including repeated baselines. The browser accepted 666 states and rejected one unsupported assembly edit. The validator compared 13,121 plane traces, 29 reference lines and 14,079 labelled dimension values against independent C# exports. All 27,229 comparisons met the limits, including 20,338 changed observations. A trace check compares all six endpoint coordinates. The limits are 0.01 mm for linear quantities and 0.00001 radians for angles. For pairs of resolved planes the validator also checks projected separation against the same dimension.
+Two Revit 2026 runs covered 26 private families and the new rail. The 667 states include 586 type selections and 81 edit sets, including repeated baselines. The browser accepted all 667 states. The validator compared 13,126 plane traces, 29 reference lines and 14,080 labelled dimension values against independent C# exports. All 27,235 comparisons met the limits, including 20,338 changed observations. A trace check compares all six endpoint coordinates. The limits are 0.01 mm for linear quantities and 0.00001 radians for angles. For pairs of resolved planes the validator also checks projected separation against the same dimension.
 
 | Geometry check | Passing states |
 |---|---:|
@@ -111,9 +111,23 @@ Two Revit 2026 runs covered 26 private families and the new rail. The 667 states
 | Hollow rail with built-in length | 5 / 5 |
 | Line-hosted cable lug with eight symbol meshes | 19 / 19 |
 | Five clamp families, additional diameter sweep | 35 / 35 |
-| Full runs, including the cases above | 644 / 667 |
+| Full runs, including the cases above | 666 / 667 |
 
-Across both runs, 2,170 of 2,899 measured objects met the geometry limits. The failures were concentrated in two large nested assemblies and a hidden plate with an outer tessellation difference. Matching reference endpoints does not establish that every hosted component regenerated correctly. The solver assumes supported anchor positions and plane relationships. General angular networks, arbitrary work planes and partial-depth cuts remain unresolved.
+Across both runs, 2,946 of 2,947 measured objects met the geometry limits. The remaining difference is on an insulator rim. General angular networks, arbitrary work planes and partial-depth cuts remain unresolved.
+
+### Nested steel supports
+
+The [adjustable support](https://userdevtec.github.io/revit-records/adjustable-support/) is a synthetic teaching model. The following measurements come from three private RFA copies. This focused test overlaps the earlier runs and includes additional combinations of dimensions. Revit 2026 regenerated the reference cases with a C# extractor. The browser solver used the source RFA alone.
+
+| Family | States passed | Objects within limits |
+|---|---:|---:|
+| Plate with hidden variants and edge cuts | 25 / 25 | 75 / 75 |
+| Tubular support with paired arrays | 26 / 26 | 1,530 / 1,530 |
+| Equipment on a nested support | 18 / 19 | 923 / 924 |
+
+Across 35 type selections and 35 edits, all 2,932 datum comparisons and 2,529 local visibility flags matched. No measured components were missing or extra. For regenerated IDs, the validator pairs a unique symbol and world origin before checking geometry. All 170 tested caps agreed on opening count and extents. Twenty earlier plate snapshots have compact metrics only. Counts include hidden and unchanged parts. One insulator exceeded the 0.1 mm bound limit by about 0.40 mm. Its positive Y extent differed by 0.501 mm and its surface area differed by 0.081%, within the 1% area limit.
+
+The solver recognizes a specific Dutch support convention using named associations, saved dimensions, section orientation and repeated pitch. It rebuilds tube and plate sections, moves rail hardware, and adjusts straight cable legs around a fixed bend. Alternate equipment and special plate profiles use stored symbol surfaces. The reader also composes rigid transforms for two levels of shared occurrences in supported empty containers. These checks do not prove identical mesh topology, inherited view visibility or regeneration of arbitrary family constraints.
 
 ### Extended Revit 2026 checks
 

@@ -1925,7 +1925,7 @@ function createFamilyPreview(f, scene) {
   }
   // Replace each intercepted arc on a circular plate by the inward arc
   // of the through cutter. Keep the four quadrant extrema of surviving arcs.
-  function trimDisc(ring,cuts){
+  function trimDisc(ring,cuts,union=false){
     const [lo,hi]=box(ring.map(p=>[...p,0]));
     const x=(lo[0]+hi[0])/2,y=(lo[1]+hi[1])/2,R=(hi[0]-lo[0])/2;
     const intervals=cuts.map(([u,w,r])=>{
@@ -1943,11 +1943,20 @@ function createFamilyPreview(f, scene) {
       }
     }
     intervals.forEach(({u,w,r,t,end,inner},i)=>{
-      arc(u,w,r,t+Math.PI+inner,-2*inner,Math.max(3,Math.ceil(48*inner/tau)));
+      const turn=(union?tau:0)-2*inner;
+      arc(u,w,r,t+Math.PI+inner,turn,Math.max(3,Math.ceil(24*Math.abs(turn)/tau)));
       const stop=intervals[i+1]?.start??intervals[0].start+tau;
       if(stop<=end)throw Error("Intersecting rim cuts");
-      const n=Math.max(2,2*Math.ceil(16*(stop-end)/tau));
-      arc(x,y,R,end,stop-end,n);
+      // The two semicircles have seams at 0 and pi. Sample the leading
+      // half arc of each sweep with its extra end division.
+      let a=end;
+      while(a<stop-1e-10){
+        const seam=(Math.floor(a/Math.PI+1e-10)+1)*Math.PI;
+        const b=Math.min(stop,seam);
+        const n=Math.ceil(24*(b-a)/tau)+Number(Math.sin((a+b)/2)>0);
+        arc(x,y,R,a,b-a,Math.max(2,n));
+        a=b;
+      }
     });
     return path;
   }
@@ -2168,10 +2177,10 @@ function createFamilyPreview(f, scene) {
     const changes={id:row.id,pts,origin,moves,visible:map.get(-1006205)};
     if (changes.visible!=null) flag(changes.visible);
     changes.rotation=angleLines.get(f.line_hosts?.[row.id]);
-    if(changes.rotation&&selector!=null&&f.line_symbols?.[base.get(selector)]&&row.basis_rows){
+    if(selector!=null&&f.line_symbols?.[base.get(selector)]&&row.basis_rows){
       changes.symbol=selector;
     }
-    let active=changes.visible!=null||!!changes.rotation;
+    let active=changes.visible!=null||!!changes.rotation||changes.symbol!=null;
     if (nested) {
       const toggle=one([...map].filter(([key,id])=>key>0&&params.get(id)?.values.some(v=>v.boolean!=null)&&
         row.instance_parameters?.some(p=>p.id===key&&p.group?.includes(":visibility-")&&p.value===1&&
@@ -2474,7 +2483,188 @@ function createFamilyPreview(f, scene) {
       }
     }
   }
-  if ((!rules.size&&!spans.length&&!angleLines.size)||!controls.size) return null;
+  // A bolted tubular support can be the document root, or a shared symbol
+  // with associations on its type. Resolve both into the same local frame.
+  function supportFrame(host){
+    const keys=new Map();
+    for(const p of params.values()){
+      if(!host)keys.set(p.support_role||p.name,p.id);
+      else for(const l of p.links)if(l.owner===host.type_id)keys.set(l.target_name,p.id);
+    }
+    const group=scene.candidates.filter(r=>r.kind==="FamilyInstance"&&
+      (r.parent??null)===(host?.id??null)&&r.origin_mm&&scene.meshes[r.id]);
+    const inst=(r,key)=>r?.instance_parameters?.find(p=>p.name===key)?.value_mm;
+    const tube=group.find(r=>inst(r,"HOOGTE BUIS")!=null);
+    const strip=group.find(r=>inst(r,"AARDSTRIP LENGTE STAANDER")!=null);
+    const H="Staalconstructie hoogte",D="Ronde buis diameter",W="Ronde buis dikte";
+    const B="VP hoogte",T="TP hoogte",C="UPN160 correctie afstand";
+    const initial=k=>base.get(keys.get(k));
+    if(!tube||!strip||![H,D,W,B,T,C,"VP lengte","VP breedte","UPN160 offset"].every(k=>Number.isFinite(initial(k)))||
+       !close(tube.origin_mm[2],initial(B))||!close(tube.basis_rows?.[2]?.[2],1)||
+       !close(inst(tube,"HOOGTE BUIS"),initial(H)-initial(B)-initial(T))||
+       !close(inst(tube,"DIAMETER BUIS"),initial(D))||
+       !close(strip.origin_mm[1],-initial(D)/2+initial(C)-inst(strip,"AARDSTRIP BREEDTE")))return;
+    const saved=new Map(group.map(r=>[r.id,scene.meshes[r.id]]));
+    const s=inst(strip,"AARDSTRIP LENGTE STAANDER");
+    const slot=initial(D)/2-initial(C), offset=initial("UPN160 offset");
+    const series=new Map();
+    for(const r of group){
+      const [x,y,z]=r.origin_mm;
+      if(!close(x,0)||z<strip.origin_mm[2]||!(close(y,-slot)||close(y,strip.origin_mm[1]-inst(strip,"AARDSTRIP DIKTE"))))continue;
+      if(!series.has(r.type_id))series.set(r.type_id,[]);
+      series.get(r.type_id).push(r);
+    }
+    const runs=[...series.values()].map(a=>a.sort((a,b)=>a.origin_mm[2]-b.origin_mm[2])).filter(a=>
+      a.length>=3&&Math.abs(a[0].origin_mm[2]-offset)<100&&a.every((r,i)=>
+        close(r.origin_mm[2],a[0].origin_mm[2]+i*(a[1].origin_mm[2]-a[0].origin_mm[2]))));
+    if(runs.length!==2)return;
+    const pitch=runs[0][1].origin_mm[2]-runs[0][0].origin_mm[2];
+    if(pitch<=0||runs.some(a=>a.length!==Math.round(s/pitch)||!close(a[1].origin_mm[2]-a[0].origin_mm[2],pitch)))return;
+    const members=new Set(runs.flat());
+    const equipment=host?scene.candidates.filter(r=>!r.parent&&r!==host&&
+      close(r.origin_mm?.[2],initial(H))&&f.type_selectors?.[r.id]!=null):[];
+    for(const r of equipment){
+      const key=links.get(r.id)?.get(-1001364);
+      if(key!=null)flag(key);
+    }
+    for(const [name,id] of keys)if([H,D,W,B,T,C,"UPN160 offset"].includes(name)||
+      /^(VP |TP |Afwatering|Aardkabel |Afstand .*aarding|Afstand kortsluit|Aardingsgat)/.test(name))flag(id);
+    return (v,parts,copies)=>{
+      const value=k=>v.get(keys.get(k)),change=k=>value(k)-initial(k);
+      const h=value(H),b=value(B),t=value(T),R=value(D)/2,w=value(W);
+      const count=Math.round((s+change(H))/pitch),dy=slot-R+value(C);
+      if(!(h>b+t&&t>0&&b>0&&R>w&&w>0&&count>=2&&count<=100))throw Error("Check support height, plate thickness and tube dimensions.");
+      const shift=(points,d)=>points.map(p=>p.map((x,j)=>x+d[j]));
+      function section(loops,z0,z1,holes=[]){
+        return {...extrudeSection(loops,z0,z1),contours:loops,holes};
+      }
+      // Half-circle chord budget for the support sections (~1.6 mm sag).
+      const segments=r=>2*Math.max(12,Math.ceil(Math.sqrt(r)*.88));
+      function plate(top,round){
+        const prefix=top?"TP ":"VP ",a=value(prefix+"breedte")/2,l=value(prefix+"lengte")/2;
+        const x=value(prefix+"h.o.h. gaten breedte")/2,y=value(prefix+"h.o.h. gaten lengte")/2;
+        const radius=value(prefix+"diameter boutgaten")/2;
+        const outer=value("TP rond diameter")/2,bolt=value("TP rond diameter gaten h.o.h.")/2;
+        const holes=[];
+        function cut(u,v,r){
+          if(![u,v,r].every(Number.isFinite)||r<=0)throw Error("Invalid plate opening");
+          if(holes.some(([x,y,d])=>Math.hypot(u-x,v-y)+r<=d+.001))return;
+          if(holes.some(([x,y,d])=>Math.hypot(u-x,v-y)<r+d)||
+             (round?Math.hypot(u,v)+r>=outer:Math.abs(u)+r>=a||Math.abs(v)+r>=l))
+            throw Error("Check hole diameters and edge distances.");
+          holes.push([u,v,r]);
+        }
+        if(value("Afwateringsgaten")){
+          for(const sign of [-1,1])cut(sign*value("Afwatering gaten h.o.h. breedte")/2,
+            sign*value("Afwatering gaten h.o.h. lengte")/2,value("Afwatering gaten diameter")/2);
+        }
+        let rim;
+        if(round){
+          rim=circle(0,0,outer,segments(outer));
+          for(const [u,v] of circle(0,0,bolt,8))cut(u,v,radius);
+        }else{
+          const corner=inst(group.find(r=>inst(r,"Radius afschuining")!=null),"Radius afschuining");
+          if(!(Math.min(a,l)>corner&&corner>0))throw Error("Check plate corner radius.");
+          rim=[];
+          for(let j=0;j<4;j++){
+            const sx=j===0||j===3?1:-1,sy=j<2?1:-1;
+            for(let i=0;i<=6;i++){
+              const theta=(6*j+i)*tau/24;
+              rim.push([sx*(a-corner)+corner*Math.cos(theta),sy*(l-corner)+corner*Math.sin(theta)]);
+            }
+            cut(sx*x,sy*y,radius);
+          }
+          // The earthing hole stays on a fixed datum, even on smaller plates.
+          if(top&&value("Aardingsgat doorlussing")&&a>218&&l>143){
+            const j=holes.findIndex(([x,y,d])=>Math.hypot(x-225,y+150)<d+7);
+            if(j<0)cut(225,-150,7);
+            else{
+              const rings=holes.map(([x,y,d])=>circle(x,y,d));
+              rings[j]=trimDisc(rings[j],[[225,-150,7]],true);
+              return section([rim,...rings],h-t,h);
+            }
+          }
+        }
+        return section([rim,...holes.map(([x,y,r])=>circle(x,y,r))],top?h-t:0,top?h:b,holes);
+      }
+      for(const r of group){
+        const id=r.id,[pts,faces]=saved.get(id),[x,y,z]=r.origin_mm;
+        const part=parts.get(id)||{};
+        const [lo,hi]=box(pts);
+        let mesh={points:pts,faces},d=[0,0,0];
+        if(r===tube){
+          mesh=section([circle(0,0,R,segments(R)),circle(0,0,R-w,segments(R-w))],b,h-t,[[0,0,R-w]]);
+        }else if(close(z,initial(H))||close(z,0)){
+          const top=z>0;
+          if(inst(r,"Radius afschuining")!=null&&inst(r,"LENGTE")!=null)mesh=plate(top,false);
+          else if(inst(r,"TP diameter")!=null)mesh=plate(true,true);
+          else if(top&&close(hi[2]-lo[2],initial(T)))
+            mesh.points=pts.map(([x,y,z])=>[x,y,h+(z-hi[2])*t/initial(T)]);
+          if(host&&top&&value("TP nummer")!==initial("TP nummer")){
+            const alt=f.support_plates?.[value("TP nummer")];
+            if(!alt)throw Error("This plate type has no saved section.");
+            const [vertices,polys]=alt.mesh,[low,high]=box(vertices);
+            const body=value("TP nummer")===3?plate(true,true):{
+              points:vertices.map(([x,y,z])=>[x*alt.sign,-y*alt.sign,h-(z-low[2])*t/(high[2]-low[2])]),faces:polys};
+            copies.push({...body,source:id,type_id:alt.id,label:alt.name,index:1,origin:[x,y,h],hidden:!!part.hidden,ownHidden:false});
+            part.suppressed=part.hidden=true;
+          }
+        }else if(r===strip){
+          mesh.points=pts.map(([x,y,z])=>[x,y,z+change(H)*(z-lo[2])/s]);d[1]=dy;
+        }else if(z<strip.origin_mm[2]-.01){
+          d[2]=change(B);
+          const j=Math.abs(x)>Math.abs(y)?0:1;
+          d[j]=Math.sign(r.origin_mm[j])*change(j?"VP lengte":"VP breedte")/2;
+        }else{
+          d[1]=dy;
+          if(members.has(r))d[2]=change("UPN160 offset");
+          for(const name of keys.keys()){
+            if(!/^Afstand (kortsluit|vereffenings)/.test(name)||!close(x,0)||members.has(r))continue;
+            const distance=initial(name)-z;
+            if(close(distance,0)||name.startsWith("Afstand kortsluit")&&[100,200].some(t=>close(t,distance)))d[2]=change(name);
+          }
+        }
+        // Between the two straight legs of a bent cable the whole elbow
+        // translates rigidly. Preserve the end profiles and the bend radius.
+        if(inst(r,"L1")!=null&&inst(r,"L2")!=null){
+          const prefix=z<strip.origin_mm[2]?"Aardkabel VP lengte ":"Aardkabel aardstrip lengte ";
+          const a=change(prefix+"1"),b=change(prefix+"2");
+          const axis=r.basis_rows.map(row=>row[2]);
+          if(Number.isFinite(a+b)&&close(axis[2],-Math.SQRT1_2)){
+            const cap=pts.map(p=>Math.abs(dot(axis,p.map((x,j)=>x-r.origin_mm[j])))<.01);
+            if(cap.some(Boolean))mesh.points=pts.map((p,i)=>p.map((x,j)=>x+(cap[i]?0:a*axis[j])-
+              (j===2&&close(p[2],lo[2])?b:0)));
+          }
+        }
+        Object.assign(part,mesh,{points:shift(mesh.points,d),delta:d});
+        parts.set(id,part);
+      }
+      for(const run of runs){
+        // A shared host retains its end member when regenerating the middle.
+        const first=run[0],source=parts.get(first.id),last=run.at(-1);
+        for(let i=0;i<run.length;i++){
+          const part=parts.get(run[i].id);
+          if(host&&run[i]===last){
+            const dz=(count-run.length)*pitch;
+            part.points=shift(part.points,[0,0,dz]);part.delta[2]+=dz;
+          }else if(i>=count-Number(!!host))part.suppressed=part.hidden=true;
+        }
+        for(let i=run.length-Number(!!host);i<count-Number(!!host);i++){
+          const dz=i*pitch,origin=first.origin_mm.map((x,j)=>x+source.delta[j]+(j===2?dz:0));
+          copies.push({...source,points:shift(source.points,[0,0,dz]),source:first.id,index:i+1,origin});
+        }
+      }
+      for(const r of equipment){
+        const key=links.get(r.id)?.get(-1001364);
+        const dz=change(H)+(key==null?0:v.get(key)-base.get(key));
+        for(const [id,p] of parts)if(id===r.id||rows.get(id).parent===r.id){
+          p.points=shift(p.points,[0,0,dz-p.delta[2]]);p.delta[2]=dz;
+        }
+      }
+    };
+  }
+  const frames=[supportFrame(null),...scene.candidates.filter(r=>!r.parent&&links.has(r.type_id)).map(supportFrame)].filter(Boolean);
+  if ((!rules.size&&!spans.length&&!angleLines.size&&!frames.length)||!controls.size) return null;
   // Propagate placement and visibility through the nested instance hierarchy.
   for (const r of scene.candidates) {
     if(r.parent==null||!scene.meshes[r.id]||rules.has(r.id)) continue;
@@ -2614,8 +2804,7 @@ function createFamilyPreview(f, scene) {
           if(u[i]!=null){p[1]=R*Math.sin(a*u[i]);p[2]=Z+R*Math.cos(a*u[i])}
         });
       }
-      if(rule.rotation){
-        const {mid,turn}=rule.rotation;
+      if(rule.rotation||rule.symbol!=null){
         if(rule.symbol!=null&&base.get(rule.symbol)!==values.get(rule.symbol)){
           const mesh=f.line_symbols[values.get(rule.symbol)];
           if(!mesh)throw Error("No saved geometry for this nested symbol.");
@@ -2623,15 +2812,39 @@ function createFamilyPreview(f, scene) {
           points=mesh[0].map(p=>basis.map((axis,j)=>dot(axis,p)+rule.origin[j]+delta[j]));
           faces=mesh[1];
         }
-        points=points.map(p=>rotate(p,mid,turn(values)));
+        if(rule.rotation){
+          const {mid,turn}=rule.rotation;
+          points=points.map(p=>rotate(p,mid,turn(values)));
+        }
       }
       const ownHidden=values.get(rule.visible)===0;
-      const suppressed=values.get(rule.component)===0;
-      const part={points,faces,delta,ownHidden,suppressed,hidden:!!parent?.hidden||ownHidden||suppressed};
+      const disabled=values.get(rule.component)===0;
+      const suppressed=!points.length||disabled;
+      // An empty symbol suppresses only its own faces. A visibility switch
+      // on that same symbol still hides the entire occurrence tree.
+      const inherited=!!(parent?.branchHidden??parent?.hidden)||ownHidden||disabled;
+      const part={points,faces,delta,ownHidden,suppressed,branchHidden:inherited,hidden:inherited||suppressed};
       parts.set(id,part);busy.delete(id);return part
     }
     for(const id of rules.keys())build(id);
     const copies=[];
+    for(const frame of frames)frame(values,parts,copies);
+    let childPoints=0;
+    for(const [id,rule] of rules){
+      const selected=values.get(rule.symbol),children=f.symbol_children?.[selected];
+      if(!children||selected===base.get(rule.symbol))continue;
+      const parent=parts.get(id),basis=rows.get(id).basis_rows;
+      const world=p=>basis.map((axis,j)=>dot(axis,p)+rule.origin[j]+parent.delta[j]);
+      function place(child,transform){
+        const symbol=f.child_symbols[child.id];
+        if(!symbol||(childPoints+=symbol.mesh[0].length)>1000000)throw Error("Nested symbol unavailable or too large.");
+        const apply=p=>transform(child.basis.map((axis,j)=>dot(axis,p)+child.origin[j]));
+        copies.push({source:id,type_id:child.id,origin:transform(child.origin),label:symbol.name,
+          points:symbol.mesh[0].map(apply),faces:symbol.mesh[1],hidden:parent.branchHidden,ownHidden:false});
+        for(const sub of child.children||[])place(sub,apply);
+      }
+      for(const child of children)place(child,world);
+    }
     solveBasket?.(values,parts,copies);
     let allocated=0;
     for(const a of arrays){
@@ -2752,7 +2965,7 @@ function installPreview(){
    if(!g||!r)continue;
    if(!saved.has(id))saved.set(id,g);
    if(part.hidden)hidden++;
-   if(part.faces||part.points.some((p,i)=>p.some((x,j)=>Math.abs(x-g[0][i][j])>.0001)))changed++;
+   if(part.faces||part.points.length!==g[0].length||part.points.some((p,i)=>p.some((x,j)=>Math.abs(x-g[0][i][j])>.0001)))changed++;
    scene.meshes[id]=[part.points,part.faces||g[1]];
    r._flexHidden=part.hidden;delete r._measures;
    const selector=params.get(f.type_selectors?.[id]);
@@ -2760,7 +2973,7 @@ function installPreview(){
    r._previewValues=[["Family type",typeLabel(type.value)]];
    if(part.contours){
     r._previewValues.push(["Openings",part.contours.length-1]);
-    for(const [j,[x,y,radius]] of part.holes.entries()){
+    for(const [j,[x,y,radius]] of (part.holes||[]).entries()){
      const mm=x=>Number(x.toFixed(3));
      r._previewValues.push(["Hole "+(j+1),"Ø"+mm(2*radius)+" mm · ("+mm(x)+", "+mm(y)+") mm"]);
     }
@@ -2784,6 +2997,11 @@ function installPreview(){
     _previewType:"Array copy "+copy.index+" · preview",_search:original._search+" array copy",
     _previewValues:[["Source", "#"+copy.source],["Array position",copy.index]]};
    delete row.unique_id;delete row.ifc_guid;delete row._measures;
+   if(copy.label){
+    row.type_id=copy.type_id;row._previewType=copy.label+" · preview";row.family=copy.label;
+    row._previewValues=[["Replacement for","#"+copy.source]];
+    row.instance_parameters=[];row.type_parameters=[];row.builtin_parameters=[];
+   }
    generated.push(row);byIndex.push(row);rows.set(id,row);scene.meshes[id]=[copy.points,copy.faces];
    if(copy.hidden)hidden++;
   }

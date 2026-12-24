@@ -4,6 +4,7 @@ from pathlib import Path
 from routes import build_routes
 from plate import build_plate
 from pivot import build_pivot
+from support import build_support
 from shutil import copyfile
 from zipfile import ZipFile, ZIP_DEFLATED
 
@@ -44,6 +45,7 @@ template = template.replace("/*__FAMILY_ENGINE__*/", (package / "reports/templat
 copyfile("examples/atlas/Atlas.html", out / "Atlas.html")
 (out / "Plate.html").write_text(build_plate(template), encoding="utf8")
 (out / "Pivot.html").write_text(build_pivot(template), encoding="utf8")
+(out / "Support.html").write_text(build_support(template), encoding="utf8")
 for source in (
     Path("site/house.html"),
     Path("examples/stages/Stages.html"),
