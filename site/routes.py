@@ -56,6 +56,12 @@ def build_routes(out):
         if demo == "DrawingSet":
             for section in ("Views", "Sheets", "Schedules"):
                 add(path + "/" + slug(section), demo, section)
+            for sheet in info["project"]["sheets"]:
+                add(path + "/sheets/" + slug(sheet["number"]), demo, "Sheets", sheet["number"])
+            for view in info["project"]["views"]:
+                if view.get("record_kind") in ("Plan", "Drafting", "Section", "3D", "Legend"):
+                    title = view["name"] + " · " + str(view["id"])
+                    add(path + "/views/" + slug(title), demo, "Views", title)
             for table in info["project"]["schedules"]:
                 add(
                     path + "/schedules/" + slug(table["name"]),

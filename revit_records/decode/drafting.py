@@ -189,8 +189,16 @@ def valid(x):
 
 
 def decode(records, headers):
+    from revit_records.decode.project_info import view as read_view
+
     views = {}
     for i, v in records.items():
+        if v[:2] == b"\x77\x04":
+            legend = read_view(v, "7704", i)
+            if legend and legend.get("scale") and not legend.get("is_template"):
+                views[i] = dict(id=i, name=legend["name"], scale=legend["scale"],
+                                items=[], unsupported=[], kind="Legend")
+            continue
         if v[:2] != b"\x6c\x04" or headers.get(i, {}).get("category_id") != -2000279:
             continue
         try:

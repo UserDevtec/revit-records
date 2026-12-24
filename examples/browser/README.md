@@ -4,6 +4,18 @@ Explore [views](https://userdevtec.github.io/revit-records/drawing-set/views/), 
 
 ## What was checked
 
+Open **Project Browser** on an imported project to search the drawing tree.
+Select a view to open a tab. Pick a viewport on [A-501](https://userdevtec.github.io/revit-records/drawing-set/sheets/a-501/) to see its drafting graphics.
+Use the wheel to zoom a drawing and **Fit** to reset it. Select **3D model**
+to return to the interactive scene. The sample has six drafting views and
+no legend views. The Legends branch appears in projects containing legends.
+
+The browser shows decoded detail lines, supported fills, notes and dimensions
+for legends and drafting views. Legend components, symbols and some styles
+can be missing. Plans and sections use approximate projections of model
+meshes. Sheets normalize placement coordinates to a preview page and use
+schematic viewport sizes. Unsupported schedules show field headings only.
+
 The [base fixture](comparison.json) includes a floor plan, 3D view, section, drafting views, sheets, sheet and view registers and two wall schedules. The reader decodes the records in the RVT. The API export is used only during validation.
 
 | Independent Revit 2026 run | View records including sheets | Viewports | Schedule placements | Data cells matched |

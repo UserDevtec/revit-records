@@ -72,6 +72,7 @@ def build(folder):
     info = dict(
         name="DrawingSet.rvt",
         browserDemo=True,
+        drawings=info["drawings"],
         project=project,
         categories={-2000011: "Walls", -2003100: "Sheets", -2000279: "Views"},
         inventory=[],

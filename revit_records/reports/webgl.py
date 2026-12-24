@@ -73,7 +73,17 @@ def render(folder, name, data=None):
             )
     fam = folder / "family_structure.json"
     project = folder / "project_info.json"
+    drafting = folder / "drafting.json"
+    drawings = {}
+    if drafting.exists():
+        from revit_records.reports.drafting import drawing
+
+        for view in json.loads(drafting.read_text(encoding="utf8")):
+            drawings[view["id"]] = dict(
+                svg=drawing(view), unsupported=len(view["unsupported"])
+            )
     meta = dict(
+        drawings=drawings,
         project=(
             json.loads(project.read_text(encoding="utf8")) if project.exists() else None
         ),

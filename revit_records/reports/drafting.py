@@ -165,8 +165,10 @@ def drawing(view):
         return ""
     left, right = map(lambda fn: fn(p[0] for p in pts), (min, max))
     low, high = map(lambda fn: fn(p[1] for p in pts), (min, max))
+    pad = max(60, 5 * scale)
     return (
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{left-60} {-high-60} {right-left+120} {high-low+120}" fill="none" stroke="#273847" stroke-width="1.45">'
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{left-pad} {-high-pad} {right-left+2*pad} {high-low+2*pad}" fill="none" stroke="#273847" stroke-width="1.45">'
+        '<style>text{fill:#162f40;stroke:none;white-space:pre}</style>'
         + "".join(body)
         + "</svg>"
     )

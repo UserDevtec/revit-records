@@ -17,7 +17,7 @@ copyfile(tools / "LICENSE-pyodide.txt", out / "LICENSE-pyodide.txt")
 # Include only the offline reader, never desktop code or local reports.
 package = Path("revit_records")
 modules = {
-    "": "__init__ reader",
+    "": "__init__ reader raw_archive",
     "decode": "__init__ builtin_fields drafting fabrication family_structure parameters project_info relations schedules semantics settings systems view_filters",
     "geometry": "__init__ analytical flights measure mesh primitives ruled stair_profiles surface",
     "reports": "__init__ model drafting steel webgl",

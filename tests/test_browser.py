@@ -7,6 +7,21 @@ import struct
 
 
 class BrowserTests(unittest.TestCase):
+    def test_legend_uses_shared_view_header(self):
+        from revit_records.decode.drafting import decode
+
+        payload = bytearray(
+            bytes.fromhex("7704") + bytes(128) + bytes.fromhex("ffffffffd10c")
+            + struct.pack("<II", 0, 7) + "Symbols".encode("utf-16le")
+            + bytes.fromhex("ffffffffd011") + bytes(270)
+        )
+        end = len(payload) - 276
+        struct.pack_into("<d", payload, end + 134, 1 / 50)
+        row, = decode({39: bytes(payload)}, {})
+        self.assertEqual((row["kind"], row["name"], row["scale"]), ("Legend", "Symbols", 50))
+        payload[end + 235] = 1
+        self.assertEqual(decode({39: bytes(payload)}, {}), [])
+
     def test_title_on_sheet_and_name(self):
         def string(s):
             return struct.pack("<I", len(s)) + s.encode("utf-16le")
@@ -48,6 +63,11 @@ class BrowserTests(unittest.TestCase):
         self.assertNotIn("rows", s)
 
     def test_gallery(self):
+        info = read(Path("examples/browser/DrawingSet.html"), "info")
+        self.assertEqual(len(info["drawings"]), 6)
+        for drawing in info["drawings"].values():
+            self.assertIn("<svg", drawing["svg"])
+            self.assertIn("text{fill:", drawing["svg"])
         p = read(
             Path(__file__).resolve().parents[1] / "examples/browser/DrawingSet.html",
             "info",
