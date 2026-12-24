@@ -59,7 +59,7 @@ def _decode(source, out, display_name=None, backup=None):
             w.writerow(fields.split())
             w.writerows(rows)
 
-    document = Document()
+    document = Document(project=source.suffix.lower() == ".rvt")
     project_records = {}
     if source.suffix.lower() == ".rvt":
         from revit_records.decode import project_info
@@ -297,6 +297,7 @@ def _decode(source, out, display_name=None, backup=None):
             duplicates,
         )
     items = document.resolve(family_document=source.suffix.lower() == ".rfa")
+    record_parameters = None
     if family_category and source.suffix.lower() == ".rfa":
         for item in items:
             if item.get("kind") in (
@@ -320,6 +321,9 @@ def _decode(source, out, display_name=None, backup=None):
             write(out, drawings)
         extend(document, project_records, items)
         attach(out, items, document)
+        from revit_records.decode import project_parameters
+
+        record_parameters = project_parameters.attach(document, items, index, table)
         details = project_info.decode(
             project, project_records, items, document.builtins
         )
@@ -461,6 +465,7 @@ def _decode(source, out, display_name=None, backup=None):
                     "type_parameters",
                     "instance_parameters",
                     "builtin_parameters",
+                    "type_builtin_parameters",
                     "local_extrusions",
                     "_faces",
                     "_finish_ids",
@@ -492,6 +497,7 @@ def _decode(source, out, display_name=None, backup=None):
             matched_ids=len(found.intersection(index)),
         ),
         source_name=display_name or source.name,
+        record_parameters=record_parameters,
     )
     print(
         f"{len(found.intersection(index))}/{len(index)} table IDs matched. {len(items)} candidates. Open {out/'webgl.html'}"

@@ -8,6 +8,8 @@ Drop a trusted Revit 2026 project or family onto the page. A temporary Python se
 
 Filter by category and level, cut the model by height, or select an element to inspect its decoded values and family links. Room volumes and analytical geometry have separate filters. **Bounds only** draws boxes. **Records without geometry** includes metadata for types, views and other elements. Some categories still have only numeric IDs.
 
+Try the [four-storey house](https://userdevtec.github.io/revit-records/four-storey-house/). Search for `Construction Type Id DOOR`, select door **#9240** and expand **Built-in type parameters**. Its type is 850 mm wide and 2,100 mm high. Choose **Type #4180** to inspect the shared type, then **Show instances** to see where it is used. To look up an unused type, switch to **Records without geometry** and search for its type mark. Searches apply within the current scope.
+
 The reader is experimental. It does not yet reproduce every mesh, built-in parameter, family constraint or Revit view. The C# reference is used for testing only.
 
 ## Try it in a minute

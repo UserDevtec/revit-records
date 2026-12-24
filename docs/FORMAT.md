@@ -183,6 +183,16 @@ Build the native extractor and set REVIT_FIXTURES to a new, empty directory. Run
 
 The three metric Revit 2026 examples cover a blank project and two variations with a wall, a plan on a sheet, a revision and changed project and site properties. The checks compare selected values by element ID. They do not measure total coverage. Layouts are version-sensitive. Missing entries may indicate unsupported records. Sheet rendering, arbitrary view types, annotations and complete graphics overrides remain outside this report.
 
+### Project built-ins and type links
+
+The Revit 2026 project reader exports `project_builtins.csv`. Each row identifies the owning element or type, signed parameter ID, English label, storage, internal value and display value. The viewer separates instance values from shared type values and also exposes records without a mesh. Lengths use millimetres and angles use degrees. Display conversions are independent of project formatting.
+
+The observed layouts include counted UTF-16 text after a parameter ID, host offsets stored as doubles before an ID, and typed family value arrays. The direct decoders require a recognized record class and an owner ID in the header. Type arrays exclude instance defaults. An explicitly empty text slot clears earlier text for that key. Positive definition IDs remain in the custom parameter tables.
+
+Run `python -m tools.validation.audit_project_builtins <report-folder> <reference.jsonl> [probe.jsonl ...]` to write `builtin_checks.csv`. The optional files are C# `WriteProbe` exports for IDs missing from a collector export. The audit compares owner scope, parameter ID, name, storage and internal value. It also checks whether placed elements point to the expected type. It reports absent reference data separately.
+
+On the Snowdon Towers architectural sample, 12,663 values across 85 parameter IDs and 3,421 type links matched the C# exports. The 39 smaller projects contributed 2,198 values and 436 links. These counts measure the emitted fields only. Other parameters, units and record layouts can still be missing.
+
 ## Project unit formats and view settings
 
 The [settings experiments](../examples/settings/README.md) vary the inputs in 16 Revit 2026 projects. The decoder reads RVT payloads independently of C#.

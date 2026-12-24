@@ -1,6 +1,7 @@
 """Resolve record references only inside a single input document."""
 
-from collections import defaultdict
+from collections import defaultdict, ChainMap
+from revit_records.decode import project_parameters
 import re, struct
 from revit_records.decode.semantics import interpret, metadata, read_text
 from revit_records.geometry.primitives import mm, transform_marker
@@ -267,7 +268,8 @@ def independent_operands(v):
 
 
 class Document:
-    def __init__(self):
+    def __init__(self, project=False):
+        self.project_fields = {} if project else None
         self.items = {}
         self.project_defs = {}
         self.definitions = {}
@@ -341,6 +343,10 @@ class Document:
         from revit_records.decode.lifecycle import lifecycle
 
         self.record_tags[ident] = tag
+        if self.project_fields is not None:
+            values = project_parameters.direct(v, tag, ident)
+            if values or ident in self.project_fields:
+                self.project_fields[ident] = values
         self.lifecycle[ident] = lifecycle(v, ident) or (None, None)
         if tag == "7a09":
             self.cad_instances[ident] = v
@@ -484,6 +490,11 @@ class Document:
                 self.instances[ident] = v
 
     def resolve(self, family_document=False):
+        definitions = (
+            self.definitions
+            if self.project_fields is None
+            else ChainMap(self.definitions, project_parameters.SLOTS)
+        )
         symbols = {}
         for ident, v in self.symbols.items():
             family, _ = reference(v, self.families, 100, len(v))
@@ -500,7 +511,12 @@ class Document:
                     v[j : j + 2] == b"\x8b\x07" for j in range(start + 9, start + 29, 6)
                 ):
                     start += 29
-                self.symbol_rows[ident] = entries(v, start, self.definitions)
+                slots = entries(v, start, definitions)
+                if self.project_fields is not None:
+                    slots = project_parameters.split_slots(
+                        ident, slots, self.project_fields, True
+                    )
+                self.symbol_rows[ident] = slots
             # A symbol may also carry counted text and thumbnail overrides
             # before its typed slot array. Require the exact definition ID.
             extra = []
@@ -623,7 +639,11 @@ class Document:
                         obj["_profile_bodies"] = True
                     if shapes[shape_key]:
                         obj["_faces"] = shapes[shape_key]
-            values = instance_entries(v, marker + 118, self.definitions)
+            values = instance_entries(v, marker + 118, definitions)
+            if self.project_fields is not None:
+                values = project_parameters.split_slots(
+                    ident, values, self.project_fields, False
+                )
             if values:
                 obj["instance_parameters"] = values
             type_id, pos = reference(v, self.symbols, 150, marker)

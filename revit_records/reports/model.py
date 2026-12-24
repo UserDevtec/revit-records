@@ -6,12 +6,14 @@ import json
 from revit_records.geometry.mesh import export
 
 
-def report(out, items, counts, source_name="Local model"):
+def report(out, items, counts, source_name="Local model", record_parameters=None):
     meshes = export(out, items)
     for r in items:
         r.pop("_faces", None)
     counts["drawn_objects"] = len(meshes)
     model = dict(counts=counts, candidates=items)
+    if record_parameters:
+        model["record_parameters"] = record_parameters
     (out / "model.json").write_text(
         json.dumps(model, indent=2, allow_nan=False), encoding="utf-8"
     )
