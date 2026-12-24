@@ -1,6 +1,8 @@
 """Generate real directory indexes for GitHub Pages, including project subpaths."""
 
 import hashlib
+from pathlib import Path
+from runpy import run_path
 from html import escape
 import json
 import re
@@ -34,6 +36,7 @@ def slug(name):
 def build_routes(out):
     index = (out / "index.html").read_text(encoding="utf8")
     routes = {}
+    notes = {}
 
     def add(path, demo, section="", title=""):
         if path in routes:
@@ -54,6 +57,9 @@ def build_routes(out):
                 add(path + "/" + slug(section), demo, section)
             for card in info["catalog"]:
                 section, title = card["section"], card["title"]
+                notes[path + "/" + slug(section) + "/" + slug(title)] = card.get(
+                    "note", ""
+                )
                 add(
                     path + "/" + slug(section) + "/" + slug(title), demo, section, title
                 )
@@ -61,9 +67,20 @@ def build_routes(out):
             for section in ("Views", "Sheets", "Schedules"):
                 add(path + "/" + slug(section), demo, section)
             for sheet in info["project"]["sheets"]:
-                add(path + "/sheets/" + slug(sheet["number"]), demo, "Sheets", sheet["number"])
+                add(
+                    path + "/sheets/" + slug(sheet["number"]),
+                    demo,
+                    "Sheets",
+                    sheet["number"],
+                )
             for view in info["project"]["views"]:
-                if view.get("record_kind") in ("Plan", "Drafting", "Section", "3D", "Legend"):
+                if view.get("record_kind") in (
+                    "Plan",
+                    "Drafting",
+                    "Section",
+                    "3D",
+                    "Legend",
+                ):
                     title = view["name"] + " · " + str(view["id"])
                     add(path + "/views/" + slug(title), demo, "Views", title)
             for table in info["project"]["schedules"]:
@@ -81,6 +98,9 @@ def build_routes(out):
             index = index.replace("<!-- detail links -->", links)
         for title in info.get("study", {}):
             add(path + "/" + slug(title), demo, "", title)
+            study = info["study"][title]
+            if isinstance(study, dict):
+                notes[path + "/" + slug(title)] = study.get("note", "")
         if demo in ("Filters", "Coordination"):
             add(path + "/all-geometry", demo, "", "all")
             for view in info["project"]["views"]:
@@ -90,7 +110,12 @@ def build_routes(out):
         # A legacy direct URL goes to the same shell. Offline downloads stay standalone.
         redirect = f'<script data-legacy>if(self===top && /^https?:$/.test(location.protocol))location.replace("{path}/"+location.search)</script>'
         file.write_text(
-            page.replace("</title>", "</title>" + redirect, 1), encoding="utf8"
+            page.replace(
+                "</title>",
+                '</title><meta name="robots" content="noindex">' + redirect,
+                1,
+            ),
+            encoding="utf8",
         )
 
     (out / "routes.js").write_text(
@@ -107,13 +132,9 @@ def build_routes(out):
     version = digest.hexdigest()[:12]
     for script in ("routes.js", "app.js"):
         index = index.replace(f'src="{script}"', f'src="{script}?v={version}"')
-    for path in ["", *routes, "local"]:
-        folder = out / path
-        folder.mkdir(parents=True, exist_ok=True)
-        base = "../" * len(path.split("/")) if path else "./"
-        (folder / "index.html").write_text(
-            index.replace("<title>", f'<base href="{base}"><title>', 1), encoding="utf8"
-        )
+    run_path(str(Path(__file__).with_name("discovery.py")))["render"](
+        out, index, routes, notes
+    )
     # Preserve bookmarks to the retired plumbing probes in the two test grids.
     for old, grid in [
         ("plumbing-equipment-frame", "families"),

@@ -31,3 +31,11 @@ Browse to http://127.0.0.1:8000/ and exercise the house example, then try a trus
 GitHub Pages serves the root of the gh-pages branch. To update it, use a checkout of that branch at output/pages before running the build. Review the diff and publish only the generated site. The bundled examples come from synthetic models. Do not copy user reports into the site directory.
 
 The [Pyodide runtime](https://github.com/pyodide/pyodide/tree/0.27.7) is distributed with its MPL license. The reader archive includes olefile and its license.
+
+## Search and page previews
+
+The homepage lets visitors choose a file or explore an example without fetching a sample model on first load. The [example directory](https://userdevtec.github.io/revit-records/examples/) has static links and a client-side search. The query stays in the directory URL so a filtered list can be bookmarked.
+
+The build uses `discovery.py` to generate titles, descriptions, canonical links, structured data and [sitemap.xml](https://userdevtec.github.io/revit-records/sitemap.xml). Update its SITE constant for a different deployment. Public pages use the same site preview image. Local imports have a noindex directive and do not appear in the sitemap. The hero diagram is an illustration of the sample building.
+
+When the public site changes, the verified site owner can submit the sitemap in Google Search Console and review indexing, queries and clicks there. No visitor tracking is built into the viewer.

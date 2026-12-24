@@ -1,16 +1,48 @@
 # Revit Records
 
-Read geometry, parameters and project information from trusted Revit 2026 RVT and RFA files. The offline reader runs without Revit and produces interactive HTML, OBJ, CSV and JSON reports.
+**Open a Revit project or family in your browser.** Explore a building in 3D, select a wall to check its properties, or find a drawing in a set of sheets. You can start with a sample in seconds. No Revit installation, account or coding experience required.
 
-**[Open the browser viewer](https://userdevtec.github.io/revit-records/)** · [Steel joints](https://userdevtec.github.io/revit-records/steel-joints/) · [3D category atlas](https://userdevtec.github.io/revit-records/atlas/) · [Explore sample models](examples/README.md) · [Read a file locally](docs/usage.md)
+### [Open the free viewer →](https://userdevtec.github.io/revit-records/) &nbsp; · &nbsp; [Try a four-storey house](https://userdevtec.github.io/revit-records/four-storey-house/) &nbsp; · &nbsp; [Browse all examples](https://userdevtec.github.io/revit-records/examples/)
 
-The browser processes files on your device. Large models may exceed browser memory. Exported reports can contain project addresses, author names and other private data.
+[![Revit Records browser viewer. Open a file or try a sample.](site/preview.png)](https://userdevtec.github.io/revit-records/)
 
-Try [wall materials](https://userdevtec.github.io/revit-records/material-finishes/) and [family detail levels](https://userdevtec.github.io/revit-records/family-detail-levels/). The [material study](examples/finishes/README.md) explains the display modes and validation limits.
+## Open your first model
 
-![Curved wall, rectangular wall opening, slab voids and a rotated nested family](examples/advanced/preview.png)
+1. **Choose a file.** Go to [Revit Records](https://userdevtec.github.io/revit-records/) and select **Open a file**. An **RVT** is a whole project. An **RFA** is a reusable component, such as a door or window.
+2. **Look around.** Drag to rotate and scroll to zoom. Select a wall, door or floor to read its properties. Use **Fit** if you lose sight of the model.
+3. **Find a drawing.** In a project, open **Project Browser** to look for floor plans, sheets and schedules. A schedule is a table of items in the project, such as a list of walls and their lengths.
 
-## Quick start
+No file handy? [Open the house](https://userdevtec.github.io/revit-records/four-storey-house/), turn **Levels** on and off, then select a window. The original model stays unchanged.
+
+## What would you like to check?
+
+| Your question | Interactive example |
+| --- | --- |
+| Which walls are being demolished? | [Choose a phase and filter by status](https://userdevtec.github.io/revit-records/phases-worksets/) |
+| Why does a wall disappear in another view? | [Switch between views with different workset settings](https://userdevtec.github.io/revit-records/coordination/) |
+| What is inside this wall? | [Inspect materials and cut through the layers](https://userdevtec.github.io/revit-records/material-finishes/) |
+| Where are the dimensions on this detail? | [Open a window sill drawing](https://userdevtec.github.io/revit-records/construction-details/d02-window-sill/) |
+| How long are the walls? | [Read a wall schedule](https://userdevtec.github.io/revit-records/drawing-set/schedules/wall-lengths/) |
+| How are components connected? | [Inspect nested families](https://userdevtec.github.io/revit-records/nested-families/) or [look at a steel joint](https://userdevtec.github.io/revit-records/steel-joints/) |
+
+## Files, privacy and sharing
+
+- **Your model stays on your device.** The website loads the reader into your browser and opens the file locally. Reloading the tab closes the model.
+- **To share an example**, copy its web address. A link to your own local file will not give someone else access.
+- **To keep a copy**, choose **Save page**. The resulting HTML file contains model data. Check for private details, including names and addresses, before sending it to anyone.
+
+## Will my file work?
+
+The reader is experimental and tested primarily with **Revit 2026** files. Use trusted files and a current browser with WebGL 2. A large project may need more memory than the browser has available. Try the [desktop reader](docs/usage.md) if it cannot open.
+
+Geometry, annotations, materials and visibility can differ from Revit. Verify measurements and other critical information in the original project before relying on them.
+
+[Report a problem](https://github.com/UserDevtec/revit-records/issues) with your browser, Revit version and a description of what you expected to see. Please leave private files and identifying screenshots out of public issues.
+
+## Desktop tools and development
+
+<details>
+<summary>Run locally or export OBJ, CSV and JSON reports</summary>
 
 From the repository root with Python 3.11, run
 
@@ -23,7 +55,10 @@ For a single report, run `python reader.py building.rvt output/building` with a 
 
 On Windows, install PyInstaller and run `./package.ps1` to build the desktop ZIP. See the [usage guide](docs/usage.md) for output formats and the [Open CAD Studio guide](docs/open-cad-studio.md) for DWG export.
 
-Try [the four-view example](https://userdevtec.github.io/revit-records/view-filters/). Switch **View graphics** to compare category, filter and individual overrides. [Reproduce the C# checks](examples/filters/README.md).
+</details>
+
+<details>
+<summary>Project structure, testing and validation</summary>
 
 ## Repository map
 
@@ -43,3 +78,7 @@ Try [the four-view example](https://userdevtec.github.io/revit-records/view-filt
 Run `python -m unittest discover` from the repository root. See the [architecture guide](docs/architecture.md) for module boundaries and the [validation guide](docs/validation.md) for comparisons against C#.
 
 This is an experimental reader. Geometry, visibility, parameters and constraints can be incomplete. Compare critical values with Revit. Keep private models, exports and generated reports outside version control.
+
+</details>
+
+Revit Records is an independent project and is unaffiliated with Autodesk.

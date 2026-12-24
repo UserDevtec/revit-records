@@ -41,6 +41,33 @@ class SiteRoutes(unittest.TestCase):
                 data["drawing-set/schedules/wall-lengths"],
                 ["DrawingSet", "Schedules", "Wall lengths"],
             )
+            from xml.etree import ElementTree as ET
+
+            sitemap = ET.parse(out / "sitemap.xml")
+            urls = [node.text for node in sitemap.findall(".//{*}loc")]
+            self.assertEqual(len(urls), len(data) + 2)
+            self.assertEqual(len(set(urls)), len(urls))
+            self.assertFalse(any(url.endswith("/local/") for url in urls))
+            self.assertIn(
+                "noindex", (out / "local/index.html").read_text(encoding="utf8")
+            )
+            directory = (out / "examples/index.html").read_text(encoding="utf8")
+            self.assertGreater((out / "preview.png").stat().st_size, 1000)
+            titles = set()
+            for path in data:
+                html = (out / path / "index.html").read_text(encoding="utf8")
+                self.assertIn(f'href="{path}/"', directory)
+                self.assertIn(
+                    f'rel="canonical" href="https://userdevtec.github.io/revit-records/{path}/"',
+                    html,
+                )
+                self.assertIn('name="description"', html)
+                self.assertEqual(html.count("<h1 "), 1)
+                titles.add(html.split("<title>")[1].split("</title>")[0])
+                json.loads(
+                    html.split('type="application/ld+json">')[1].split("</script>")[0]
+                )
+            self.assertEqual(len(titles), len(data))
             menu = (out / "index.html").read_text(encoding="utf8")
             self.assertEqual(menu.count("<a data-detail "), 6)
             for slug in (
