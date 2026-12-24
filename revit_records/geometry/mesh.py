@@ -185,6 +185,10 @@ def detail_solids(components, category):
 
 
 def family_mesh(r):
+    # Definition members are in the group's local coordinate system. Placed
+    # instances have their own records, including for array groups.
+    if "group_definition_id" in r:
+        return []
     result = []
     cache = r.get("_faces")
     components = cache or [

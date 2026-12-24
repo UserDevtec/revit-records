@@ -296,7 +296,9 @@ def _decode(source, out, display_name=None, backup=None):
             "id kind previous candidate selected generation_match",
             duplicates,
         )
-    items = document.resolve(family_document=source.suffix.lower() == ".rfa")
+    items = document.resolve(
+        family_document=source.suffix.lower() == ".rfa", current_ids=index
+    )
     record_parameters = None
     if family_category and source.suffix.lower() == ".rfa":
         for item in items:

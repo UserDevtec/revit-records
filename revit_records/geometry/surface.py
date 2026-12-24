@@ -537,8 +537,53 @@ def surface_mesh(
     return components
 
 
+def split_cylinder_loops(edges):
+    """Reconnect split bores only when both sides identify the same two rims.
+
+    A cached seam can stop 0.1 mm short of its circular trim. Keep the rim
+    samples and require a unique match at each end of every axial edge.
+    """
+    arcs = [edge for edge in edges if len(edge) > 2]
+    seams = [edge for edge in edges if len(edge) == 2]
+    if len(arcs) != 4 or len(seams) != 4:
+        return []
+    if any(abs(y - arc[0][1]) > 1e-8 for arc in arcs for x, y in arc):
+        return []
+    ends = [(idx, pt) for idx, arc in enumerate(arcs) for pt in (arc[0], arc[-1])]
+    pairs = defaultdict(list)
+    for seam in seams:
+        if abs(seam[0][0] - seam[1][0]) > 1e-8:
+            return []
+        linked = []
+        for u, v in seam:
+            hits = [
+                (idx, pt)
+                for idx, pt in ends
+                if abs(pt[0] - u) < 1e-8 and abs(pt[1] - v) * 304.8 <= 0.100001
+            ]
+            if len(hits) != 1:
+                return []
+            linked.append(hits[0])
+            ends.remove(hits[0])
+        (a, start), (b, end) = linked
+        if a == b:
+            return []
+        pairs[tuple(sorted((a, b)))].append([start, end])
+    if len(pairs) != 2 or any(len(sides) != 2 for sides in pairs.values()):
+        return []
+    return rings(
+        [list(arc) for arc in arcs] + [e for sides in pairs.values() for e in sides]
+    )
+
+
 def component_mesh(
-    planes, paths, modes, family_form=False, trim_chords=False, symbol_details=False, owners=None
+    planes,
+    paths,
+    modes,
+    family_form=False,
+    trim_chords=False,
+    symbol_details=False,
+    owners=None,
 ):
     result = []
     previous = None
@@ -825,7 +870,14 @@ def component_mesh(
             if all(abs(u[0] - w[0]) <= 1e-6 for u, w in zip(a, b)):
                 faces = [[a[i], a[i + 1], b[i + 1], b[i]] for i in range(len(a) - 1)]
         if faces is None:
-            loops = rings(edges)
+            split = (
+                len(edges) == 8
+                and len(frame[-1] or ()) == 4
+                and not modes[key]
+            )
+            loops = rings([list(edge) for edge in edges] if split else edges)
+            if not loops and split:
+                loops = split_cylinder_loops(edges)
             if not loops:
                 return []
             # Shared endpoints can differ by a few floating point bits.

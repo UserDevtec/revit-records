@@ -235,11 +235,23 @@ def family_name(v):
         if not 0 < n <= 255:
             continue
         j = i + 4 + 2 * n
-        if j + 10 <= len(v) and v[j + 6 : j + 10] == b":\0\\\0":
+        # In-place copies can have an empty source directory. Verify the
+        # following family metadata marker before accepting a pathless name.
+        if v[j + 6 : j + 10] == b":\0\\\0" or v.startswith(
+            bytes(24) + bytes.fromhex("ffffffffeb0701000000"), j
+        ):
             name = read_text(v, i)
             if name and name.isprintable():
                 return name
     return None
+
+
+def family_record_links(v, ident):
+    """Return the group definition and owner view from a family record header."""
+    header = v.find(bytes.fromhex("fd0201000000") + struct.pack("<q", ident), 30, 82)
+    if header >= 0 and header + 46 <= len(v):
+        return struct.unpack_from("<qq", v, header + 30)
+    return -1, -1
 
 
 def reference(v, valid, begin, end):
@@ -466,6 +478,10 @@ class Document:
         else:
             obj = interpret(v, ident)
         if obj:
+            if tag in ("c507", "ba03"):
+                group_type, view = family_record_links(v, ident)
+                if group_type > 0 or view > 0:
+                    obj["_record_links"] = group_type, view
             if obj["kind"] == "Level":
                 h = v.find(struct.pack("<q", ident), 36, 60)
                 if h >= 0 and struct.unpack_from("<q", v, h + 56)[0] == -4:
@@ -489,7 +505,25 @@ class Document:
             if tag == "c507":
                 self.instances[ident] = v
 
-    def resolve(self, family_document=False):
+    def resolve(self, family_document=False, current_ids=None):
+        for ident, obj in list(self.items.items()):
+            group_type, view = obj.pop("_record_links", (-1, -1))
+            if not family_document:
+                continue
+            if obj["kind"] == "FamilyInstance":
+                # Incremental saves can leave retired placements in a stream.
+                if current_ids and ident not in current_ids:
+                    self.items.pop(ident)
+                    self.instances.pop(ident, None)
+                    continue
+                if self.record_tags.get(group_type) == "de05":
+                    obj["group_definition_id"] = group_type
+            elif (
+                obj["kind"] == "ModelLine"
+                and self.headers.get(ident, {}).get("category_id") == -2000051
+                and self.record_tags.get(view) == "6e04"
+            ):
+                obj.update(kind="DetailLine", owner_view_id=view)
         definitions = (
             self.definitions
             if self.project_fields is None
@@ -585,7 +619,7 @@ class Document:
             if marker >= 0 and marker + 110 <= len(v):
                 geometry_id = struct.unpack_from("<q", v, marker + 102)[0]
                 obj["geometry_id"] = geometry_id
-                if geometry_id in self.cached:
+                if geometry_id in self.cached and "group_definition_id" not in obj:
                     mullion = self.headers.get(ident, {}).get("category_id") == -2000171
                     category = self.headers.get(ident, {}).get("category_id")
                     shape_key = (geometry_id, category)
