@@ -1461,6 +1461,15 @@ function drawReferenceOverlay(project,svg,badge){
    const [a,b]=referenceState?.traces.get(ref.id)??[ref.start,ref.end],u=project(a),v=project(b);
    const color=activeId===ref.id?blue:ink;
    if($("refLines").checked){
+     if(ref.pitch_circle&&activeId===ref.id){
+       const mid=a.map((x,j)=>(x+b[j])/2),r=Math.hypot(...sub(b,a))/2;
+       const points=Array.from({length:96},(_,i)=>{
+         const t=i*Math.PI/48;
+         return project([mid[0]+r*Math.cos(t),mid[1]+r*Math.sin(t),mid[2]]).join(",");
+       }).join(" ");
+       svg("polygon",{points,fill:"none",stroke:"white","stroke-width":2.5,"stroke-opacity":.8,"pointer-events":"none"});
+       svg("polygon",{points,fill:"none",stroke:color,"stroke-width":1.4,"stroke-dasharray":"7 4 2 4","pointer-events":"none"});
+     }
      line(u,v,color,2.2);point(u,color);point(v,color);
      const edge=svg("line",{"data-reference-line":ref.id,x1:u[0],y1:u[1],x2:v[0],y2:v[1],
        stroke:"transparent","stroke-width":8,"pointer-events":"stroke",style:"cursor:pointer"});
@@ -1468,7 +1477,7 @@ function drawReferenceOverlay(project,svg,badge){
      edge.onclick=()=>referenceEdit?referenceEdit.pick(ref.id):select(rows.get(ref.id));
      grip(ref.id,0,[u],null,a);
      grip(ref.id,1,[v],edge,b);
-     if(activeId===ref.id)labels.push([v[0],v[1]-16,"Line · "+Number(Math.hypot(...sub(b,a)).toFixed(2))+" mm",color,rows.get(ref.id)]);
+     if(activeId===ref.id)labels.push([v[0],v[1]-16,(ref.pitch_circle?"Pitch Ø ":"Line · ")+Number(Math.hypot(...sub(b,a)).toFixed(2))+" mm",color,rows.get(ref.id)]);
    }
    if(!measure)continue;
    if(d&&Number.isFinite(referenceState?.values.get(d.label_id)??d.value)){
@@ -2024,13 +2033,25 @@ function createFamilyPreview(f, scene) {
       const motion=angleLines.get(l.id);
       const points=[l.start,l.end].map(pt=>{
         if(motion)return rotate(pt,motion.mid,motion.turn(values));
-        const result=pt.slice();
+        // Resolve all incident plane equations together. Reprojecting onto
+        // a second oblique plane would otherwise break the first lock.
+        const result=pt.slice(),basis=[];
         for(const ref of locks.get(l.id)||[]){
-          if(!delta.has(ref))continue;
           const n=normals.get(ref);
-          if(!close(dot(minus(pt,origins.get(ref)),n),0))continue;
-          const shift=dot(minus(delta.get(ref),minus(result,pt)),n);
-          for(let j=0;j<3;j++)result[j]+=n[j]*shift;
+          if(!n||!close(dot(minus(pt,origins.get(ref)),n),0))continue;
+          const shift=dot(minus(delta.get(ref)||zero,minus(result,pt)),n);
+          const free=n.slice();
+          for(const direction of basis){
+            const along=dot(free,direction);
+            for(let j=0;j<3;j++)free[j]-=along*direction[j];
+          }
+          if(Math.hypot(...free)<1e-7){
+            if(!close(shift,0))throw Error("Incompatible endpoint locks.");
+            continue;
+          }
+          const direction=unit(free),travel=shift/dot(n,direction);
+          for(let j=0;j<3;j++)result[j]+=direction[j]*travel;
+          basis.push(direction);
         }
         return result;
       });
@@ -2278,6 +2299,35 @@ function createFamilyPreview(f, scene) {
       return {...mesh,contours,axis:j,holes:[]};
     }};
   }
+  // A through cut can break out through one straight side of an alternate
+  // profile. Insert the exact intersections and the arc inside the plate.
+  // Leave cuts across corners or more than one edge unsupported.
+  function notch(path,x,y,r){
+    let cross,area=0;
+    for(let i=0;i<path.length;i++){
+      const [a,b]=path[i],[u,w]=path[(i+1)%path.length];
+      area+=a*w-b*u;
+      const length=Math.hypot(u-a,w-b);
+      if(!length)continue;
+      const dx=(u-a)/length,dy=(w-b)/length;
+      const mid=(x-a)*dx+(y-b)*dy,d=(y-b)*dx-(x-a)*dy;
+      if(Math.abs(d)>=r)continue;
+      const half=Math.sqrt(r*r-d*d);
+      if(mid+half<0||mid-half>length)continue;
+      if(cross||mid-half<=0||mid+half>=length)return;
+      cross={i,dx,dy,d,half};
+    }
+    if(!cross||!area)return;
+    const {i,dx,dy,d,half}=cross,sign=Math.sign(area);
+    const start=Math.atan2(-half*dy-d*dx,-half*dx+d*dy);
+    const turn=-2*sign*Math.acos(-sign*d/r);
+    const n=Math.max(4,Math.ceil(24*Math.abs(turn)/tau));
+    const arc=Array.from({length:n+1},(_,k)=>{
+      const t=start+turn*k/n;
+      return [x+r*Math.cos(t),y+r*Math.sin(t)];
+    });
+    return [...path.slice(0,i+1),...arc,...path.slice(i+1)];
+  }
   function sectionRule(row,pts){
     const group=f.combinations?.[row.id],solid=group?.solid??row.id;
     const section=f.sections?.[solid];
@@ -2332,10 +2382,14 @@ function createFamilyPreview(f, scene) {
             if((b>w)!==(d>w)&&u<a+(c-a)*(w-b)/(d-b))inside=!inside;
           });
           return inside;
-        }))throw Error("A hole crosses the profile edge. Check diameter and spacing.");
+        })){
+          const trimmed=notch(loops[0],x,y,r);
+          if(!trimmed)throw Error("A hole crosses the profile edge. Check diameter and spacing.");
+          rim.push([x,y,r]);loops[0]=trimmed;continue;
+        }
         holes.push([x,y,r]);loops.push(ring);
       }
-      if(rim.length)loops[0]=trimDisc(loops[0],rim);
+      if(rim.length&&section.loops[0].length===2)loops[0]=trimDisc(loops[0],rim);
       return {...extrudeSection(loops,0,height(v)),holes,contours:loops};
     }};
   }
@@ -2938,6 +2992,7 @@ function createFamilyPreview(f, scene) {
         switch(op){
           case "+":answer=a+b;break;case "-":answer=a-b;break;
           case "*":answer=a*b;break;case "/":answer=a/b;break;
+          case "^":answer=Math.pow(a,b);break;
           case "neg":answer=-a;break;case "()":answer=a;break;
           case "sin":answer=Math.sin(a);break;case "cos":answer=Math.cos(a);break;
           case "tan":answer=Math.tan(a);break;case "sqrt":answer=Math.sqrt(a);break;
@@ -2948,6 +3003,7 @@ function createFamilyPreview(f, scene) {
           case "and":answer=+args.every(Boolean);break;case "or":answer=+args.some(Boolean);break;
           default:throw Error("Unsupported operation in "+p.name)
         }
+        if(!Number.isFinite(answer))throw Error("Outside the formula domain of "+p.name);
         stack.push(answer);
       }
       if(stack.length!==1||!Number.isFinite(stack[0]))throw Error("Cannot recalculate "+p.name);
@@ -3096,10 +3152,46 @@ function createFamilyPreview(f, scene) {
     }
     return {parts,values,changed,copies,...solveReferences(values)}
   }
-  // Retain every independent length which can move a reference. A two-input
-  // formula is only inverted after the user picks which length may change.
+  // Invert displacement on the local, monotone branch. Travel is measured
+  // in multiples of the projected tangent, not in input millimetres. Reject
+  // a reversal, invalid domain or jump instead of seeking a different root.
+  function inverseTravel(start,angular,displacement){
+    return travel=>{
+      if(!Number.isFinite(travel))throw Error("Invalid drag distance.");
+      if(Math.abs(travel)<1e-8)return start;
+      const direction=Math.sign(travel),goal=Math.abs(travel);
+      const cap=angular?2:Math.max(1,start*.125);
+      const limit=direction>0?(angular?359.999:1e7)-start:start-(angular?0:.1);
+      const tolerance=1e-7*Math.max(1,goal);
+      let lo=0,low=0,hi=0,high=0,step=Math.min(cap,goal*.5);
+      const at=t=>start+direction*t;
+      function measure(t){
+        try{return direction*displacement(at(t))}catch{return NaN}
+      }
+      for(let i=0;i<64;i++){
+        hi=Math.min(limit,lo+step);
+        if(hi<=lo)break;
+        high=measure(hi);
+        if(!Number.isFinite(high)||high<=low){step/=2;continue}
+        if(Math.abs(high-goal)<tolerance)return at(hi);
+        if(high>goal){
+          for(let j=0;j<40;j++){
+            const mid=(lo+hi)/2,y=measure(mid);
+            if(!Number.isFinite(y)||y<low-tolerance||y>high+tolerance)break;
+            if(Math.abs(y-goal)<tolerance)return at(mid);
+            if(y<goal){lo=mid;low=y}else{hi=mid;high=y}
+          }
+          break;
+        }
+        lo=hi;low=high;step=Math.min(cap,step*2);
+      }
+      throw Error("No continuous solution for this position.");
+    };
+  }
+  // Retain every independent input which can move a reference. A two-input
+  // formula is only inverted after the user picks which input may change.
   function referenceOptions(current=base){
-    const choices=new Map(),limits=new Map(),memo=new Map();
+    const choices=new Map(),limits=new Map(),memo=new Map(),nonlinear=new Set();
     function register(id,end,driver){
       const token=id+":"+end;
       if(!choices.has(token))choices.set(token,[]);
@@ -3110,7 +3202,7 @@ function createFamilyPreview(f, scene) {
       if(memo.has(id))return memo.get(id);
       const p=params.get(id);
       if(!p||depth>32||p.reporting)return null;
-      if(controls.has(id))return new Set(p.values.some(v=>v.value_mm!=null)?[id]:[]);
+      if(controls.has(id))return new Set(p.values.some(v=>v.value_mm!=null||v.degrees!=null)?[id]:[]);
       if(!p.calculation?.length)return p.storage==="Integer"&&!p.formula?new Set():null;
       const refs=p.calculation.filter(([op])=>op==="ref").map(([,key])=>key);
       if(!p.inputs?.length||p.inputs.some(k=>!refs.includes(k))||refs.some(k=>!p.inputs.includes(k)))return null;
@@ -3121,8 +3213,8 @@ function createFamilyPreview(f, scene) {
           .every(([op,n],i)=>p.calculation[i][0]===op&&p.calculation[i][1]===n)){
         limits.set(input,[lo,hi]);return sources(input,depth+1);
       }
-      // Only a constant factor or divisor is allowed. A switch may choose
-      // between affine branches when its condition is independent of length.
+      // Only continuous numeric operations are invertible. A switch must
+      // have a fixed condition throughout the drag.
       const stack=[];
       memo.set(id,null);
       for(const [op,num] of p.calculation){
@@ -3134,11 +3226,14 @@ function createFamilyPreview(f, scene) {
         }
         if(!Number.isInteger(num)||num<=0||num>stack.length)return null;
         const args=stack.splice(-num),[a,b]=args;
-        if(!["()","neg","+","-","*","/","if"].includes(op)){
-          if(args.some(s=>s.size)||!["<",">","=","not","and","or"].includes(op))return null;
+        const keys=union(args);
+        if(["sqrt","sin","cos","tan","^"].includes(op)||op==="*"&&a.size&&b.size||op==="/"&&b.size){
+          for(const k of keys)nonlinear.add(k);
+        }else if(op==="if"&&a.size)return null;
+        else if(!["()","neg","+","-","*","/","if"].includes(op)){
+          if(keys.size||!["<",">","=","not","and","or"].includes(op))return null;
         }
-        if(op==="*"&&a.size&&b.size||op==="/"&&b.size||op==="if"&&a.size)return null;
-        stack.push(union(args));
+        stack.push(keys);
       }
       if(stack.length!==1)return null;
       memo.set(id,stack[0]);return stack[0];
@@ -3155,26 +3250,48 @@ function createFamilyPreview(f, scene) {
     // current values. This handles paired planes and compound endpoint locks.
     for(const [key,allowed] of anchored){
       if(!Number.isFinite(current.get(key)))continue;
-      const values=new Map(current),range=limits.get(key);
-      let moved,zero;
+      const range=limits.get(key),angular=params.get(key).values.some(v=>v.degrees!=null);
+      const start=current.get(key)*(angular?180/Math.PI:1);
+      const curved=nonlinear.has(key)||angular;
+      if(curved&&range)continue;
+      // Only recompute the datum graph during root finding. Build the full
+      // mesh once, after the input has been recovered.
+      function sample(input){
+        const values=new Map(current);
+        calculate(values,{[key]:input});
+        const traces=solveReferences(values).traces;
+        const pt=id=>traces.get(id)?.[0]||origins.get(id);
+        for(const s of spans){
+          const length=Math.abs(dot(minus(pt(s.a),pt(s.b)),s.normal));
+          if(!matches(length,s.labelled?values.get(s.key):s.saved))throw Error("Conflicting constraints");
+        }
+        return traces;
+      }
+      const h=curved?(angular ? .001:Math.max(.001,Math.abs(start)*1e-5)):1;
+      let zero,moved,back;
       try{
-        if(range)calculate(values,{[key]:range[0]});
-        zero=solveReferences(values).traces;
-        calculate(values,{[key]:values.get(key)+1});
-        moved=solveReferences(values).traces;
+        zero=range?sample(range[0]):solveReferences(current).traces;
+        moved=sample((range?range[0]:start)+h);
+        if(curved){
+          back=sample(start-h);
+          const baseline=sample(start);
+          for(const [id,pair] of baseline)if(pair.some((p,j)=>Math.hypot(...minus(p,zero.get(id)[j]))>.006))
+            throw Error("Formula differs from the saved reference");
+          zero=baseline;
+        }
       }catch{continue}
-      if(spans.some(s=>{
-        const pt=id=>moved.get(id)?.[0]||origins.get(id);
-        const length=Math.abs(dot(minus(pt(s.a),pt(s.b)),s.normal));
-        return !matches(length,s.labelled?values.get(s.key):s.saved);
-      }))continue;
       for(const [id,pair] of moved){
         const plane=planes.has(id);
         if(plane&&!allowed.has(id))continue;
         if(!plane&&(angleLines.has(id)||!locks.get(id)?.some(ref=>allowed.has(ref))))continue;
         for(const end of plane?[-1]:[0,1]){
-          const j=Math.max(end,0),motion=minus(pair[j],zero.get(id)[j]);
-          if(Math.hypot(...motion)>1e-6)register(id,end,{key,motion,range});
+          const j=Math.max(end,0),origin=zero.get(id)[j];
+          const motion=minus(pair[j],back?back.get(id)[j]:origin).map(x=>x/(back?2*h:h));
+          if(!(Math.hypot(...motion)>1e-6))continue;
+          if(!curved){register(id,end,{key,motion,range});continue}
+          const offset=input=>minus(sample(input).get(id)[j],origin);
+          const invert=inverseTravel(start,angular,input=>dot(offset(input),motion)/dot(motion,motion));
+          register(id,end,{key,motion,angular,invert,offset});
         }
       }
     }
@@ -3421,7 +3538,7 @@ function installPreview(){
  undo.onclick=()=>{if(previous&&!referenceDrag){restoreDrag(previous);clearUndo();refreshDrivers()}};
  function startReference(e,driver,control){
    if(e.button!==0||!e.isPrimary||referenceDrag||drag||hand)return;
-   const {key,id,range,mid}=driver,input=inputs.get(key)?.input;
+   const {key,id,range,mid,invert,angular}=driver,input=inputs.get(key)?.input;
    if(!input||!Number.isFinite(input.valueAsNumber))return;
    e.preventDefault();e.stopPropagation();
    const original=input.valueAsNumber;
@@ -3440,20 +3557,20 @@ function installPreview(){
      const {dx,dy,fine}=latest;
      const step=precision||fine ? .1 : 1;
      const travel=control.change(dx,dy)*(precision ? .1 : 1);
-     let value=Math.round((start+travel)/step)*step;
-     value=Number(value.toFixed(3));
-     if(mid)value=Number(((value%360+360)%360).toFixed(3));
-     else value=clamp(Math.max(.1,value));
-     if(!Number.isFinite(value))return;
      const last=input.valueAsNumber;
      readout.hidden=false;
      try{
+       const requested=invert?invert(travel):start+travel;
+       let value=Number((Math.round(requested/step)*step).toFixed(3));
+       if(mid)value=Number(((value%360+360)%360).toFixed(3));
+       else if(!angular)value=clamp(Math.max(.1,value));
+       if(!Number.isFinite(value))throw Error("Invalid input.");
        syncInput(key,value);
        const state=solveInputs();
        displayState(state.preview,state.edited,true);
        accepted=true;
        readout.classList.remove("bad");
-       readout.textContent=params.get(key).name+" · "+value+(mid?"°":" mm")+(precision?" · Fine":"");
+       readout.textContent=params.get(key).name+" · "+value+(mid||angular?"°":" mm")+(precision?" · Fine":"");
      }catch(error){
        syncInput(key,last);
        readout.classList.add("bad");readout.textContent=error.message;
@@ -3522,7 +3639,10 @@ function installPreview(){
      if(active)drivers.set(name,active);
    }
    if(candidates.size){
-     $("refHint").textContent=choice.value?"Drag an arrow. Other inputs stay fixed. Hold Shift before dragging for fine steps.":"Choose which parameter to change, then drag an arrow.";
+     const nonlinear=[...drivers.values()].some(d=>d.id===focused&&d.invert);
+     $("refHint").textContent=!choice.value?"Choose which parameter to change, then drag an arrow.":
+       nonlinear?"Drag to solve the formula. Other inputs stay fixed. Hold Shift for fine steps.":
+       "Drag an arrow. Other inputs stay fixed. Hold Shift before dragging for fine steps.";
    }else if(choices.size){
      $("refHint").textContent="Drag an arrow to edit. Shift for fine steps. Esc cancels."+
        (linked.size?" Select a ◆ reference to choose the input.":f.planes.length>8?" Choose All references to see every plane.":"");
