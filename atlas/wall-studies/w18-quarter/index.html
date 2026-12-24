@@ -1,7 +1,17 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<base href="../../../"><title>Revit Records · Model viewer</title>
+<base href="../../../"><link rel="icon" href="icon.svg" type="image/svg+xml"><title>W18 · quarter · Wall studies – Revit category atlas | Revit Records</title>
+<meta name="description" content="W18 · quarter · Wall studies. Rotate the wall in 3D and select it to inspect the shape, dimensions and stored properties.">
+<link rel="canonical" href="https://userdevtec.github.io/revit-records/atlas/wall-studies/w18-quarter/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Revit Records">
+<meta property="og:title" content="W18 · quarter · Wall studies – Revit category atlas | Revit Records">
+<meta property="og:description" content="W18 · quarter · Wall studies. Rotate the wall in 3D and select it to inspect the shape, dimensions and stored properties.">
+<meta property="og:url" content="https://userdevtec.github.io/revit-records/atlas/wall-studies/w18-quarter/">
+<meta property="og:image" content="https://userdevtec.github.io/revit-records/preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebPage", "name": "W18 \u00b7 quarter \u00b7 Wall studies \u2013 Revit category atlas | Revit Records", "description": "W18 \u00b7 quarter \u00b7 Wall studies. Rotate the wall in 3D and select it to inspect the shape, dimensions and stored properties.", "url": "https://userdevtec.github.io/revit-records/atlas/wall-studies/w18-quarter/", "inLanguage": "en"}</script>
 <style>
 [hidden]{display:none!important}*{box-sizing:border-box}body{margin:0;height:100dvh;display:flex;flex-direction:column;color:#202936;font:13px/1.5 "Segoe UI",sans-serif}
 header,button,a,summary{display:flex;align-items:center;gap:8px}header{height:54px;padding:0 16px;gap:12px;border-bottom:1px solid #dce1e8;position:relative;z-index:2}
@@ -24,20 +34,89 @@ details{position:relative}summary::-webkit-details-marker{display:none}
 .over #drop{display:grid}.over iframe{pointer-events:none}
 @media(max-width:760px){header{padding:0 8px;gap:4px}b,#save span,#github{display:none}#file{padding-left:6px}#open{padding:8px}.menu{right:-70px}}
 @media(max-width:480px){#file{display:none}header{justify-content:space-between}}
+:root{--ink:#122a47;--blue:#245beb;--line:#dce5ef}
+body{color:var(--ink)}header{flex:none}#brand{padding:0;gap:8px}#brand:hover{background:none;color:var(--blue)}
+:focus-visible{outline:3px solid #4779ff;outline-offset:3px}
+#save[hidden]{display:none}
+#message{position:fixed}#drop{background:#edf4fff5;text-align:center;padding:24px}
+#guide{border:1px solid var(--line);border-radius:14px;color:inherit;width:min(480px,94vw);padding:24px;font-size:15px}
+#guide::backdrop{background:#10233d55}#guide button{float:right}#guide h1{font-size:23px;margin-top:8px}
+#guide a,.questions a,footer a,.sectionHead a{display:inline;color:#194fc4;padding:0;background:none;white-space:normal}
+#guide a:hover,.questions a:hover,footer a:hover,.sectionHead a:hover{text-decoration:underline}
+body:has(#welcome:not([hidden])) header{height:70px;padding:0 max(calc((100vw - 1180px)/2),5vw);font-size:15px}
+body:has(#welcome:not([hidden])) #brand b{font-size:19px}
+body:has(#welcome:not([hidden])) #open{display:none}
+#homeHelp{display:none}body:has(#welcome:not([hidden])) #homeHelp{display:flex}
+body:has(#welcome:not([hidden])) #helpBtn{display:none}
+.wrap{width:min(1180px,90%);margin:auto}
+.hero{display:grid;grid-template-columns:1fr 1.07fr;align-items:center;gap:4%;padding:clamp(38px,5vw,82px) 0}
+.eyebrow,.tasks span{font:600 12px/1.5 Consolas,monospace;text-transform:uppercase;letter-spacing:1px;color:#2457b7}
+.eyebrow i{display:inline-block;width:8px;height:8px;background:#1aab8a;border-radius:50%;margin-right:6px}
+.intro h1{font-size:clamp(40px,5.25vw,74px);line-height:1.04;letter-spacing:-.06em;margin:19px 0 22px;color:#10243f}
+.intro em{font-style:normal;color:var(--blue)}
+.lead{font-size:clamp(16px,1.42vw,20px);line-height:1.6;color:#4b617a;max-width:480px}
+.actions,.privacy,.sectionHead,footer{display:flex;align-items:center;gap:12px}
+.actions{margin-top:30px}
+.actions>*{font-size:16px;font-weight:600;height:50px;padding:0 20px;justify-content:center;border-radius:9px}
+.actions a{border:1px solid #c9d6e5}.actions span{font-size:20px}
+#choose{background:var(--blue);color:white;box-shadow:0 3px 6px #245beb22}#choose:hover{background:#1548c3}
+.privacy{gap:7px;color:#50657d;font-size:14px;margin:17px 0}
+.blueprint{display:block;position:relative;padding:0;border-radius:18px;border:1px solid #d6e4f6;overflow:hidden;background:radial-gradient(#bed0e980 1px,transparent 1.2px) 0 0/18px 18px,#f2f7ff}
+.blueprint img{width:100%;height:auto;display:block;transition:transform .35s}
+.blueprint:hover{background-color:#edf4ff}.blueprint:hover img{transform:translateY(-4px)}
+.modelCaption{display:flex;align-items:center;justify-content:space-between;font-size:14px;padding:0 22px 18px}.modelCaption strong{color:#1c54cd}
+.samples{border-block:1px solid var(--line);background:#f6f9fd;padding:42px 0 54px}
+.sectionHead{justify-content:space-between;margin-bottom:22px;font-size:15px}
+#welcome h2{font-size:clamp(24px,2.4vw,34px);line-height:1.2;letter-spacing:-.045em;margin:0}
+.tasks{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.tasks a{display:block;white-space:normal;padding:24px;border:1px solid var(--line);border-radius:12px;background:white}
+.tasks a:hover{border-color:#86a8ec;box-shadow:0 4px 14px #214a8b0d}
+.tasks h3{margin:12px 0 6px;font-size:20px;letter-spacing:-.035em}
+.tasks p,.questions p{font-size:16px;color:#51657c;margin:0;line-height:1.55;font-weight:400}
+.questions{display:grid;grid-template-columns:1fr 1.6fr;gap:8%;padding:65px 0}
+.questions details{border-bottom:1px solid var(--line)}
+.questions summary{padding:18px 0;font-size:17px;font-weight:600;white-space:normal;justify-content:space-between}
+.questions summary:after{content:"+";font-size:20px}.questions details[open] summary:after{content:"−"}
+.questions summary:hover,.questions details[open] summary{background:none;color:var(--blue)}
+.questions p{padding:0 0 22px}
+footer{padding:22px 0;border-top:1px solid var(--line);color:#51657c;flex-wrap:wrap}footer span{margin-right:auto}
+@media(max-width:850px){.hero,.questions{grid-template-columns:1fr;gap:24px}.intro h1{font-size:clamp(42px,8.5vw,66px)}.intro,.blueprint{width:min(100%,570px);margin:auto}.tasks{grid-template-columns:1fr}.actions>*{font-size:15px;padding-inline:14px}.privacy{font-size:13px}.questions{padding:40px 0}.modelCaption{font-size:13px;padding:0 14px 14px}}
+@media(max-width:760px){#brand b{display:block}body:has(#welcome:not([hidden])) #brand b{font-size:16px}#helpBtn{padding:7px}body:not(:has(#welcome:not([hidden]))) #brand b{display:none}}
+@media(max-width:460px){#homeHelp{display:none!important}.actions{gap:8px}.actions>*{font-size:14px;padding:0 10px}.privacy{font-size:12px}.tasks a{padding:18px}}
+@media(prefers-reduced-motion:reduce){.blueprint img{transition:none}}
+
+h1#file{font-size:14px;margin:0}
+#guide h2{font-size:19px;margin:14px 0}
+#guide #pageTitle{font-size:22px;letter-spacing:-.03em}
+@media(max-width:365px){header #switchView{font-size:12px;padding:4px}header #helpBtn{padding:3px}header #open{font-size:12px;padding:7px}header #save{padding:5px}}
+
 </style>
 <header>
-<svg style="width:29px;height:32px;stroke:none" viewBox="0 0 32 36" aria-hidden="true"><path fill="#548aff" d="M0 9 16 0 32 9 16 18Z"/><path fill="#163689" d="M0 12 14.5 20V36L0 28Z"/><path fill="#265ee8" d="M32 12 17.5 20V36L32 28Z"/></svg><b>Revit Records</b>
-<span id="file"></span>
+<a id="brand" href="./" aria-label="Revit Records home">
+<svg style="width:29px;height:32px;stroke:none" viewBox="0 0 32 36" aria-hidden="true"><path fill="#548aff" d="M0 9 16 0 32 9 16 18Z"/><path fill="#163689" d="M0 12 14.5 20V36L0 28Z"/><path fill="#265ee8" d="M32 12 17.5 20V36L32 28Z"/></svg><b>Revit Records</b></a>
+<h1 id="file">W18 · quarter · Wall studies – Revit category atlas</h1>
+<a id="homeHelp" href="./#help">How it works</a>
 <details id="examples"><summary>Examples <svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></summary>
-<div class="menu"><a data-demo="house" href="four-storey-house/">Four-storey house</a><a data-demo="Finishes" href="material-finishes/">Wall materials</a><a data-demo="DetailLevels" href="family-detail-levels/">Family detail levels</a><a data-demo="Steel" href="steel-joints/">Steel joints</a><a data-demo="Systems" href="systems/">Systems</a><a data-demo="Atlas" href="atlas/">Category atlas</a><a data-demo="DrawingSet" href="drawing-set/">Views, sheets &amp; schedules</a><a data-demo="Filters" href="view-filters/">View filters</a><a data-demo="Stages" href="phases-worksets/">Phases &amp; worksets</a><a data-demo="Coordination" href="coordination/">Workset visibility &amp; links</a><a data-demo="Nested" href="nested-families/">Nested families</a><a data-demo="Bay" href="reference-planes/">Reference planes</a>
+<div class="menu"><a href="examples/">Search all examples →</a><a data-demo="house" href="four-storey-house/">Four-storey house</a><a data-demo="Finishes" href="material-finishes/">Wall materials</a><a data-demo="DetailLevels" href="family-detail-levels/">Family detail levels</a><a data-demo="Steel" href="steel-joints/">Steel joints</a><a data-demo="Systems" href="systems/">Systems</a><a data-demo="Atlas" href="atlas/">Category atlas</a><a data-demo="DrawingSet" href="drawing-set/">Views, sheets &amp; schedules</a><a data-demo="Filters" href="view-filters/">View filters</a><a data-demo="Stages" href="phases-worksets/">Phases &amp; worksets</a><a data-demo="Coordination" href="coordination/">Workset visibility &amp; links</a><a data-demo="Nested" href="nested-families/">Nested families</a><a data-demo="Bay" href="reference-planes/">Reference planes</a>
 <div class="detailGroup"><a data-demo="Details" href="construction-details/">Construction details</a><a data-detail href="construction-details/d01-facade-base/">D01 - Facade base</a><a data-detail href="construction-details/d02-window-sill/">D02 - Window sill</a><a data-detail href="construction-details/d03-roof-parapet/">D03 - Roof parapet</a><a data-detail href="construction-details/d04-window-head/">D04 - Window head</a><a data-detail href="construction-details/d05-floor-edge/">D05 - Floor edge</a><a data-detail href="construction-details/d06-terrace-threshold/">D06 - Terrace threshold</a></div>
 <a href="LICENSE-pyodide.txt" target="_blank">Pyodide license ↗</a></div></details>
+<button id="helpBtn" aria-haspopup="dialog">Help</button>
 <a id="github" href="https://github.com/UserDevtec/revit-records" target="_blank" title="GitHub" aria-label="GitHub"><svg viewBox="0 0 24 24"><path d="M9 18 3 12l6-6m6 12 6-6-6-6"/></svg></a>
 <button id="switchView" hidden>Details</button>
-<a id="save" title="Save page with model data" aria-label="Save page"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg><span>Save page</span></a>
+<a hidden id="save" title="Save page with model data" aria-label="Save page"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg><span>Save page</span></a>
 <button id="open" title="Open a trusted RVT or RFA locally. Optionally include a matching steel JSONL."><svg viewBox="0 0 24 24"><path d="M3 19V5h7l2 3h8v3M3 19l3-8h16l-3 8Z"/></svg>Open file</button>
 <input hidden type="file" multiple accept=".rvt,.rfa,.jsonl,.dat" aria-label="Choose model"></header>
+<!-- welcome -->
+<dialog id="guide" aria-labelledby="pageTitle">
+<form method="dialog"><button aria-label="Close help">Close ×</button></form>
+<h2 id="pageTitle">W18 · quarter · Wall studies – Revit category atlas</h2><p id="pageDescription">W18 · quarter · Wall studies. Rotate the wall in 3D and select it to inspect the shape, dimensions and stored properties.</p>
+<h2>Explore the model</h2>
+<p>Drag to rotate, scroll to zoom and select an element to see its properties. Use Fit to bring the model back into view. On a small screen, use the panel buttons to reveal the model browser or properties.</p>
+<p>Use trusted Revit 2026 files. Files are read on your device. A saved page can contain private project data. Check important measurements in Revit.</p>
+<a href="examples/">Browse all examples →</a>
+</dialog>
+<noscript>Enable JavaScript to open files and interact with models. <a href="examples/">Browse examples</a></noscript>
 <iframe id="model" title="Interactive model" sandbox="allow-scripts allow-downloads"></iframe>
-<div id="drop">Drop an RVT or RFA here · Optional steel JSONL</div>
+<div id="drop">Drop your RVT or RFA here</div>
 <div id="message" hidden><button id="cancel">Cancel</button><span role="status"></span><span id="error" role="alert"></span></div>
-<script src="routes.js?v=d53c8e58c56d"></script><script src="app.js?v=d53c8e58c56d"></script></html>
+<script src="pages.js?v=db55e2063378"></script><script src="routes.js?v=61b86e2d693b"></script><script src="app.js?v=61b86e2d693b"></script></html>
