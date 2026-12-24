@@ -169,7 +169,7 @@ function createFamilyPreview(f, scene) {
       if(!normal||!close(normal[2],0)||!close(dot(minus(mid,plane.start),normal),0))continue;
       const sign=a===line.id?-1:1;
       const get=read(key);
-      angleLines.set(line.id,{mid,turn:v=>sign*(get(v)-d.value)});
+      angleLines.set(line.id,{mid,key,sign,turn:v=>sign*(get(v)-d.value)});
     }
     if(d.kind!=="Linear"||(!d.locked&&!params.has(key))||!normals.has(a)||!normals.has(b))continue;
     const normal=normals.get(a),x=dot(origins.get(a),normal),y=dot(origins.get(b),normal);
@@ -1295,5 +1295,87 @@ function createFamilyPreview(f, scene) {
     }
     return {parts,values,changed,copies,...solveReferences(values)}
   }
-  return {types,initial,unique,controls,counts,params,normals,solve};
+  // Invert only single-input affine paths. Evaluate unit movement through
+  // the existing datum solver so reversed normals, symmetric offsets and
+  // locks on a line endpoint use exactly the same rules as typed edits.
+  function referenceDrivers(){
+    const result=new Map(),ambiguous=new Set();
+    function register(id,end,driver){
+      const token=id+":"+end;
+      if(ambiguous.has(token))return;
+      if(result.has(token)){
+        result.delete(token);ambiguous.add(token);return;
+      }
+      result.set(token,{id,end,...driver});
+    }
+    const memo=new Map(),limits=new Map();
+    function source(id,depth=0){
+      if(memo.has(id))return memo.get(id);
+      const p=params.get(id);
+      if(!p||depth>32||p.reporting)return null;
+      if(controls.has(id))return p.values.some(v=>v.value_mm!=null)?id:null;
+      if(p.inputs?.length!==1||!p.calculation?.length)return null;
+      // Some cable families limit an editable diameter before deriving
+      // radius and centre height. Only invert the identity interval.
+      const input=p.inputs[0],lo=p.calculation[1]?.[1],hi=p.calculation[5]?.[1];
+      if(controls.has(input)&&lo>0&&hi>lo&&p.calculation.length===11&&
+        [["ref",input],["number",lo],["<",2],["number",lo],["ref",input],
+         ["number",hi],[">",2],["number",hi],["ref",input],["if",3],["if",3]]
+          .every(([op,n],i)=>p.calculation[i][0]===op&&p.calculation[i][1]===n)){
+        limits.set(input,[lo,hi]);return source(input,depth+1);
+      }
+      // Track degree in the one free variable. Exclude products of two
+      // variable terms, division by a variable and all branch operations.
+      const stack=[];
+      for(const [op,num] of p.calculation){
+        if(op==="number")stack.push(0);
+        else if(op==="ref"&&num===p.inputs[0])stack.push(1);
+        else if((op==="neg"||op==="()")&&stack.length)continue;
+        else if(["+","-","*","/"].includes(op)&&stack.length>=2){
+          const b=stack.pop(),a=stack.pop();
+          if(op==="*"&&a*b||op==="/"&&b)return null;
+          stack.push(Math.max(a,b));
+        }else return null;
+      }
+      if(stack.length!==1||stack[0]!==1)return null;
+      const key=source(p.inputs[0],depth+1);
+      memo.set(id,key);return key;
+    }
+    const keys=new Set(spans.filter(s=>s.labelled).map(s=>source(s.key)));
+    const anchored=new Set();
+    for(const span of spans)if(span.labelled&&source(span.key)!=null){
+      anchored.add(span.a);anchored.add(span.b);
+    }
+    for(const key of keys){
+      if(key==null||!Number.isFinite(base.get(key)))continue;
+      const values=new Map(base),range=limits.get(key);
+      let moved,zero;
+      try{
+        if(range)calculate(values,{[key]:range[0]});
+        zero=solveReferences(values).traces;
+        calculate(values,{[key]:values.get(key)+1});
+        moved=solveReferences(values).traces;
+      }catch{continue}
+      // A reference with inconsistent competing constraints is read-only.
+      if(spans.some(s=>{
+        const pt=id=>moved.get(id)?.[0]||origins.get(id);
+        const length=Math.abs(dot(minus(pt(s.a),pt(s.b)),s.normal));
+        return !matches(length,s.labelled?values.get(s.key):s.saved);
+      }))continue;
+      for(const [id,pair] of moved){
+        const plane=planes.has(id);
+        if(plane&&!anchored.has(id)||!plane&&(!locks.has(id)||angleLines.has(id)))continue;
+        for(const end of plane?[-1]:[0,1]){
+          const j=Math.max(end,0),motion=minus(pair[j],zero.get(id)[j]);
+          if(Math.hypot(...motion)>1e-6)register(id,end,{key,motion,range});
+        }
+      }
+    }
+    for(const [id,{mid,sign,key}] of angleLines){
+      if(!controls.has(key))continue;
+      for(const end of [0,1])register(id,end,{key,mid,sign});
+    }
+    return result;
+  }
+  return {types,initial,unique,controls,counts,params,normals,solve,referenceDrivers};
 }

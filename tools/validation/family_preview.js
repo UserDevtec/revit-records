@@ -1,7 +1,7 @@
 // Compare the exact browser solver with independent Revit WriteProbe snapshots.
 // node tools/validation/family_preview.js report/webgl.html reference-folder
 const fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
-const [page,folder]=process.argv.slice(2);
+const [page,folder,browserSnapshots]=process.argv.slice(2);
 const source=fs.readFileSync(page,"utf8");
 const payload=name=>JSON.parse(source.split('id="'+name+'">')[1].split('</script>')[0]);
 const lines=file=>fs.readFileSync(path.join(folder,file),"utf8").replace(/^\uFEFF/,"").trim().split(/\r?\n/).filter(Boolean).map(x=>JSON.parse(x));
@@ -131,12 +131,17 @@ function checkDatums(state,preview){
 }
 const states=lines("states.jsonl");
 if(!states.length)issues.push({error:"No reference states"});
-for(const state of states){
+for(const [index,state] of states.entries()){
   if(state.error){issues.push({type:state.type,error:"C# snapshot unavailable"});continue}
   const before=issues.length;
   stats[Object.keys(state.edits_mm).length?"edits":"types"]++;
   let preview;
-  try{preview=engine?engine.solve(state.type,state.edits_mm):{parts:new Map(),copies:[]}}
+  try{
+    if(browserSnapshots){
+      preview=JSON.parse(fs.readFileSync(path.join(browserSnapshots,index+".json"),"utf8"));
+      for(const field of ["parts","traces","values"])preview[field]=new Map(preview[field]);
+    }else preview=engine?engine.solve(state.type,state.edits_mm):{parts:new Map(),copies:[]};
+  }
   catch(e){issues.push({state:state.path,error:e.message});continue}
   const ids=new Set();
   if(state.datums){

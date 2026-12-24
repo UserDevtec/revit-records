@@ -78,15 +78,15 @@ PAGES = {
     ),
     "Rail": (
         "Reference lines and dimensions",
-        "Stretch a line-based Revit family in 3D. Change the length, inspect the labelled dimensions and follow the locked planes as they move.",
+        "Drag a reference plane or the end of a reference line to stretch a Revit family in 3D. Watch the geometry and dimensions update together.",
     ),
     "Support": (
         "Adjustable steel support",
-        "Change a post height, tube diameter or plate thickness in 3D. Watch the clamps repeat along the rail in this synthetic family example.",
+        "Drag the top plane to change the post height. Watch the clamps repeat along the rail in this synthetic 3D family example.",
     ),
     "Pivot": (
         "Rotating reference line",
-        "Change an angular dimension and watch the nested arm rotate around a fixed pivot. Explore the angle and references in this synthetic 3D example.",
+        "Drag a reference line endpoint to rotate a nested arm and follow its angle around a fixed pivot in this synthetic 3D example.",
     ),
 }
 

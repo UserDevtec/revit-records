@@ -24,11 +24,13 @@ Try the [mounting plate](https://userdevtec.github.io/revit-records/parametric-p
 
 Open the [line-based rail](https://userdevtec.github.io/revit-records/reference-dimensions/), a small family created in Revit. Set **Length** to **1640 mm** and click **Update 3D**. The orange reference line grows and the right plane moves. Click the blue length label to inspect the two references, the saved value and your edited value.
 
-Turn on **Family references** to see green, transparent planes and orange reference lines with their endpoints. Use **Planes**, **Lines** and **Dimensions** independently. Choose **Right** in the reference menu and edit the rail length to see the plane move. Click its dashed edge to inspect the normal, signed offset and coordinates. The frame fits the model. The **Reference traces** scope shows the saved trace extents.
+Turn on **Family references** and drag the blue arrow on the rail’s right plane or the end of the orange line. Watch the length, end plane and rail change together. Try a side plane to change both halves of the width. Hold **Shift** for finer steps, press **Esc** during a drag to cancel, or choose **Undo drag** afterwards. Choose **Restore** to return to the saved shape.
+
+Use the reference menu to pick one plane or line if several overlap. Click its edge to inspect it. The dashed frame fits the model. The **Reference traces** scope shows the saved trace extents. Arrows appear where the viewer can trace movement to one editable input. Switch to **Plan** for a horizontal rotation or **Front** for a height.
 
 Try the [adjustable support](https://userdevtec.github.io/revit-records/adjustable-support/). Switch from **Short** to **Tall**, then enter **3400 mm** for **Height** and select **Update 3D**. The post stretches, the top plate follows and the rail gains another pair of parts. This example uses a synthetic model. [See how the reader performed on real assemblies](docs/validation.md#nested-steel-supports).
 
-Try the [rotating arm](https://userdevtec.github.io/revit-records/rotating-reference-line/) to see how an angular dimension drives a nested part. This synthetic example uses a fixed base. Move the angle slider and release it to turn the arm. **Restore** returns to the saved shape.
+Try the [rotating arm](https://userdevtec.github.io/revit-records/rotating-reference-line/) to see how an angular dimension drives a nested part. In this synthetic example, drag either orange arrow around the fixed pivot or use the angle slider.
 
 The preview runs locally. Supported families can change size, rebuild curved sections and through holes, move nested parts, switch visibility and repeat components. Only recognized relationships update. Other shapes, source properties and reference traces can stay as saved. Edits are temporary and leave the RFA unchanged. See [what we compared with Revit](docs/validation.md#parametric-3d-previews).
 

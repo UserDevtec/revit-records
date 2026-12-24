@@ -117,6 +117,24 @@ Two Revit 2026 runs covered 26 private families and the new rail. The 667 states
 
 Across both runs, 2,946 of 2,947 measured objects met the geometry limits. The remaining difference is on an insulator rim. General angular networks, arbitrary work planes and partial-depth cuts remain unresolved.
 
+### Dragging a family reference
+
+The viewer projects displacement onto a plane's direction of motion. A locked line endpoint follows the same input as its plane. For centred horizontal rotation the viewer converts the pointer movement back to the work plane and measures the signed angle. The drag changes the input field and runs the same solver as **Update 3D**. The camera stays fixed during the edit. The original RFA is never written.
+
+The [browser test](../tools/validation/drag_preview.py) used real pointer movements in Chrome on local pages. Revit 2026 generated separate reference states on disposable copies. The browser test captures the mesh displayed after each drag, plus generated members, reference traces and values. The [validator](../tools/validation/family_preview.js) compares these snapshots to C# without solving the state again.
+
+| Model group | Drags passed | Object comparisons within limits |
+|---|---:|---:|
+| Generated rail | 3 / 3 | 3 / 3 |
+| Tubular support and equipment assembly | 8 / 8 | 444 / 444 |
+| Rotating cable lug | 4 / 4 | 24 / 24 |
+| Five cable clamps | 15 / 15 | 30 / 30 |
+| Plate and anchor bolt | 5 / 5 | 17 / 17 |
+
+All 703 datum checks passed, including 192 changed observations. The checks covered 342 plane traces, 7 line traces and 354 labelled dimensions. The largest bounding coordinate difference was below 0.001 mm and the largest relative surface area difference was 0.859%. Counts include unchanged and hidden parts. These cases test individual edits to the saved types. They do not establish that every type or constraint can be driven by dragging.
+
+Single-input linear formulas, symmetric half offsets and a recognized diameter clamp are supported. Multi-input formulas, arbitrary nonlinear expressions and indeterminate motions remain read-only. A grip is unavailable when its direction projects to a point or its rotation plane is edge-on. The browser needs no Revit installation. Reproducing the comparison requires an independent export with a single input per edit, Playwright and Node. Run `python -m tools.validation.drag_preview viewer/webgl.html reference-folder` on a trusted local report.
+
 ### Nested steel supports
 
 The [adjustable support](https://userdevtec.github.io/revit-records/adjustable-support/) is a synthetic teaching model. The following measurements come from three private RFA copies. This focused test overlaps the earlier runs and includes additional combinations of dimensions. Revit 2026 regenerated the reference cases with a C# extractor. The browser solver used the source RFA alone.

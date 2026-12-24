@@ -24,6 +24,41 @@ test("plane patches respect the trace, oblique cut and moved offset",()=>{
   assert.equal(patch([0,0,0],[0,1,0],[0,2,0],box),undefined);
 });
 const length=(id,a,b)=>({id,links:[],values:[{type:"A",value_mm:a},{type:"B",value_mm:b}]});
+const projectDrag=vm.runInNewContext(viewer.slice(viewer.indexOf("function referenceProjection("),
+  viewer.indexOf("let referenceEdit="))+"\nreferenceProjection");
+
+test("drag projection removes camera tilt and rejects an edge-on rotation",()=>{
+  const project=([x,y,z])=>[200+2*x+y,150+x-y-z];
+  const linear=projectDrag({motion:[-.5,0,0]},project);
+  assert.equal(linear.change(-23,-11.5),23);
+  const angle={mid:[4,0,0],sign:-1};
+  const turn=projectDrag(angle,project,[4,10,0]);
+  assert.equal(turn.change(10,20),90);
+  assert.equal(projectDrag(angle,([x,y,z])=>[x,z],[4,10,0]),undefined);
+  assert.equal(projectDrag({motion:[0,0,1]},([x,y])=>[x,y]),undefined);
+});
+
+test("paired offsets share one editable diameter with a bounded working range",()=>{
+  const diameter=length(1,100,150),effective=length(2,100,150),half=length(3,50,75);
+  Object.assign(effective,{inputs:[1],calculation:[["ref",1],["number",100],["<",2],["number",100],
+    ["ref",1],["number",160],[">",2],["number",160],["ref",1],["if",3],["if",3]]});
+  Object.assign(half,{inputs:[2],calculation:[["ref",2],["number",2],["/",2]]});
+  const f={parameters:[diameter,effective,half],planes:[0,-50,50].map((x,i)=>({
+    id:10+i,start:[x,0,0],end:[x,10,0],cut_vector:[0,0,1]})),
+    dimensions:[11,12].map(id=>({id:id+10,kind:"Linear",references:[10,id],label_id:3,value_mm:50}))};
+  const solver=create(f,{candidates:[],meshes:{}});
+  const drivers=solver.referenceDrivers();
+  assert.equal(drivers.has("10:-1"),false);
+  assert.equal(drivers.get("11:-1").key,1);
+  assert.deepEqual([...drivers.get("11:-1").range],[100,160]);
+  assert.equal(drivers.get("11:-1").motion[0],-.5);
+  assert.equal(drivers.get("12:-1").motion[0],.5);
+  const moved=solver.solve("A",{1:154});
+  assert.equal(moved.traces.get(11)[0][0],-77);
+  assert.equal(moved.traces.get(12)[0][0],77);
+  half.inputs.push(1);
+  assert.equal(create(f,{candidates:[],meshes:{}}).referenceDrivers().size,0);
+});
 const box=[[0,0,0],[0,2,0],[2,2,0],[2,0,0],[0,0,6],[0,2,6],[2,2,6],[2,0,6]];
 
 test("nested symbol selection composes placements and preserves shared children",()=>{
@@ -166,6 +201,8 @@ test("the built-in length drives the locked line end and the next plane",()=>{
       {id:7,kind:"Constraint",references:[2,4],locked:true}]};
   const engine=create(f,{candidates:[],meshes:{}});
   assert.equal(engine.initial,"A");
+  assert.equal(engine.referenceDrivers().get("4:1").key,-1001306);
+  assert.equal(engine.referenceDrivers().has("4:0"),false);
   assert.equal(engine.solve("B").traces.get(4)[1][0],170);
   const edited=engine.solve("B",{"-1001306":235});
   assert.equal(edited.traces.get(3)[0][0],255);
@@ -182,6 +219,8 @@ test("the angular control rotates only the hosted instance and accepts degrees",
   const scene={candidates:[4,5].map(id=>({id,kind:"FamilyInstance"})),meshes:{4:[[[10,2,0]],[]],5:[[[10,2,0]],[]]}};
   const engine=create(f,scene);
   const state=engine.solve("Turn");
+  assert.equal(engine.referenceDrivers().get("2:0").sign,-1);
+  assert.equal(engine.referenceDrivers().get("2:1").key,6);
   assert.equal(state.parts.has(5),false);
   assert.equal(state.parts.get(4).points[0][0],12);
   assert.equal(state.traces.get(2)[1][0],13);
