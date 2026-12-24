@@ -85,13 +85,24 @@ footer{padding:5px 14px;border-top:1px solid var(--border);gap:16px;font-size:11
 #atlas button{padding:7px 4px;font-size:12px}
 #atlas button[aria-pressed=true]{color:white;background:var(--blue);border-color:var(--blue)}
 #studyNote{background:#eff4ff;color:#344968;padding:12px;border-left:3px solid #678ee4;border-radius:4px;font-size:13px;margin:10px 0}
+#finishPanel{margin:12px 0;padding:9px 0;border-block:1px solid var(--border)}
+#finishPanel select,#wallCut{width:100%;margin:4px 0 7px}
+#finishSummary{display:block;color:var(--muted)}
+#assemblyDialog{width:min(580px,94vw);padding:20px;border:1px solid var(--border);border-radius:8px;color:#213452}
+#assemblyDialog::backdrop{background:#12243e55}
+.layerChart{display:flex;height:42px;border:1px solid #334455;margin:6px 0}
+.layerChart span+span{border-left:1px solid #334455}
 </style>
 <header><b>REVIT RECORDS</b><strong id="title"></strong><a href="index.html" id="classic">Classic view</a></header>
+<dialog id="assemblyDialog"><button id="closeCuts" style="float:right">Close</button><h2>Assembly sections</h2><select id="cutLevel" aria-label="Section detail"><option value="1">Coarse</option><option value="2">Medium</option><option value="3">Fine</option></select><p>Relative layer widths · material shading colors · patterns omitted</p><div id="cutList"></div></dialog>
 <dialog id="projectDialog" aria-labelledby="projectTitle"><div id="projectBar"><h2 id="projectTitle">Project information</h2><button id="projectSave">Export JSON</button><button id="projectClose" aria-label="Close project information">Close</button></div><div id="projectTabs"></div><div id="projectBody"></div><small id="projectHint">Read locally from the RVT. Saved reports can contain project addresses and coordinates.</small></dialog>
 <main><aside id="browser">
 <div class="paneTitle" data-icon="browser"><h2>Model browser</h2><button id="browserClose" data-icon="left" title="Hide model browser"></button></div>
 <div id="atlas" hidden></div><div class="search" data-icon="search"><input id="query" type="search" placeholder="ID, family, type or mark" aria-label="Search model"></div>
 <div id="graphicsPanel" hidden><label for="graphicsView">View graphics</label><select id="graphicsView"><option value="">All model geometry</option></select><small id="graphicsHint"></small></div>
+<div id="finishPanel" hidden><label for="appearanceMode">Visual style</label><select id="appearanceMode"><option value="shaded">Shaded</option><option value="flat">Consistent colors</option><option id="assetOption" value="asset">Appearance · preview</option><option value="categories">Category colors</option></select>
+<label for="detailMode">Detail level</label><select id="detailMode"><option value="0">By view</option><option value="1">Coarse</option><option value="2">Medium</option><option value="3">Fine</option></select>
+<button id="wallCut">Assembly sections</button><button id="sliceWalls" style="width:100%;margin-bottom:6px">Cut through walls</button><small id="finishSummary"></small></div>
 <select id="level" aria-label="Level"><option value="">All levels</option></select>
 <select id="scope" aria-label="Record scope"><option value="physical">Physical geometry</option><option value="volumes">Rooms and spaces</option><option value="analysis">Analytical geometry</option><option value="all">All geometry</option><option value="bounds">Bounds only</option><option value="records">Records without geometry</option></select>
 <label id="lightControl" hidden><input type="checkbox" id="light">Light distribution</label><div id="controls"><button id="all">All categories</button> <button id="reset">Reset</button></div><small id="summary"></small><div id="cats"></div>
@@ -273,6 +284,94 @@ if(info.family){
 const cv=$("canvas"),gl=cv.getContext("webgl2",{antialias:true,alpha:true});
 const viewPicker=$("graphicsView"),filterDefs=new Map((info.project?.filters||[]).map(d=>[d.id,d]));
 const choices=[...(info.project?.views||[]),...(info.project?.templates||[])].filter(r=>r.visibility);
+const materials=new Map((info.project?.materials||info.materials||[]).map(m=>[m.id,m]));
+const visual=$("appearanceMode"),detail=$("detailMode");
+const assemblies=[...rows.values()].filter(r=>r.layers?.length&&scene.meshes[r.id]);
+const materialRows=[...rows.values()].filter(r=>(materials.has(r.material_id)||r.face_material_ids?.some(id=>materials.has(id)))&&scene.meshes[r.id]);
+const hasDetail=[...rows.values()].some(r=>r.detail_levels?.length);
+const finishPanel=$("finishPanel");
+finishPanel.hidden=!(assemblies.length||materialRows.length||hasDetail);
+visual.value=materialRows.length?"shaded":"categories";
+$("wallCut").hidden=!assemblies.length;
+$("sliceWalls").hidden=!assemblies.some(r=>r.kind==="Wall");
+$("assetOption").disabled=![...materials.values()].some(m=>m.asset_rgba&&!m.texture_reference);
+const levelsOfDetail=["","Coarse","Medium","Fine"];
+function detailOf(v){
+ return Number(detail.value)||v?.detail_level||3
+}
+function rgbChannels(hex){return [1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255)}
+function materialRGB(m){
+ if(visual.value==="asset"&&m?.asset_rgba&&!m.texture_reference)return m.asset_rgba.slice(0,3);
+ return m?.color?rgbChannels(m.color):null
+}
+function paintFinish(r,style){
+ const override=(style.surface_visible!==false&&style.surface_color)||(style.surface_background_visible!==false&&style.surface_background_color)||style.color;
+ const fallback=rgbChannels(override||r.display_color||color(r.category));
+ const use=!override&&visual.value!=="categories";
+ let alpha=1;
+ for(let i=r._first;i<r._last;i++){
+  const m=use&&materials.get(r._material?.[i-r._first]);
+  const col=(m&&materialRGB(m))||fallback;
+  if(m)alpha=Math.min(alpha,1-(m.transparency||0)/100);
+  verts.set(style.halftone?col.map(x=>.5*x+.5):col,i*7+3);
+ }
+ r._opacity=style.transparency==null?alpha:1-style.transparency/100
+}
+function finishSummary(){
+ const d=detailOf(choices.find(v=>String(v.id)===viewPicker.value));
+ $("finishSummary").textContent=levelsOfDetail[d]+(hasDetail?" visibility":" cuts")+" · "+materialRows.length+" objects with materials. "+
+ (visual.value==="asset"?"Base color preview. Textured surfaces use shading colors.":"Unmapped surfaces use category colors.")
+}
+function finishChange(){
+ for(const r of rows.values())if(r._box)paintFinish(r,r._style||{});
+ gl.bufferSubData(gl.ARRAY_BUFFER,0,verts);
+ finishSummary();updateGeometry(true);list();if(selected)select(selected)
+}
+visual.onchange=finishChange;
+detail.onchange=()=>{if(hasDetail){finishSummary();filter()}else finishChange()};
+function layerDiagram(parent,r,d){
+ const chart=el("div","",parent);chart.className="layerChart";
+ if(d===1){
+  chart.style.background=r.coarse_color||"#fff";
+  el("small",r.coarse_color?"Coarse fill · "+r.coarse_color:"No assigned coarse fill",parent)
+ }else{
+  for(const layer of r.layers){
+   const m=materials.get(layer.material_id),sw=el("span","",chart);
+   sw.style.flex=String(layer.width_mm);sw.style.background=m?.color||"#f4f4f4";
+   sw.title=m?.name||"By category";
+   el("div",sw.title+" · "+layer.width_mm+" mm"+(d===3&&m?" · "+m.color:""),parent)
+  }
+ }
+}
+function showCuts(){
+ const target=$("cutList");target.replaceChildren();
+ const seen=new Set(),d=detailOf(choices.find(v=>String(v.id)===viewPicker.value));
+ for(const r of assemblies){
+  if(seen.has(r.type_id)||r._hidden)continue;
+  seen.add(r.type_id);
+  el("h3",r.type_name||r.kind+" #"+r.type_id,target);
+  layerDiagram(target,r,d)
+ }
+ if(!seen.size)el("p","No visible assemblies.",target);
+ $("cutLevel").value=String(d)
+}
+$("wallCut").onclick=()=>{showCuts();$("assemblyDialog").showModal()};
+$("cutLevel").onchange=()=>{detail.value=$("cutLevel").value;finishChange();showCuts()};
+$("closeCuts").onclick=()=>$("assemblyDialog").close();
+// Split shared vertices only across material boundaries. Reuse positions within a finish.
+for(const r of materialRows){
+ const [points,faces]=scene.meshes[r.id];
+ if(materials.has(r.material_id)){r._material=Array(points.length).fill(r.material_id);continue}
+ if(faces.length!==r.face_material_ids.length)continue;
+ const keys=new Map(),vertices=[],ids=[];
+ const mapped=faces.map((face,i)=>face.map(j=>{
+  const id=r.face_material_ids[i],key=j+":"+id;
+  if(!keys.has(key)){keys.set(key,vertices.length);vertices.push(points[j]);ids.push(id)}
+  return keys.get(key)
+ }));
+ r._material=ids;scene.meshes[r.id]=[vertices,mapped]
+}
+finishSummary();
 function describeRule(n){
  if(!n)return "Unsupported";
  if(n.inverse)return "NOT ("+describeRule(n.inverse)+")";
@@ -304,13 +403,11 @@ function applyView(){
   r._hidden=hidden.has(r.id)||hiddenCats.has(r.category_id);
   if(!r._box)continue;
   const s={...categories.get(r.category_id),...styles.get(r.id),...individual.get(r.id)};
-  const hex=(s.surface_visible!==false&&s.surface_color)||(s.surface_background_visible!==false&&s.surface_background_color)||s.color||r.display_color||color(r.category);
-  const col=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255).map(x=>s.halftone ? .5*x+.5 : x);
-  r._opacity=1-(s.transparency||0)/100;
   r._style=g?s:null;
-  for(let i=r._first;i<r._last;i++)verts.set(col,i*7+3);
+  paintFinish(r,s);
  }
  gl.bufferSubData(gl.ARRAY_BUFFER,0,verts);
+ finishSummary();
  $("graphicsHint").textContent=g?(incomplete?"Partial preview · some rules or styles could not be decoded.":"3D preview · stored visibility and approximate surface colors. No view range or cut patterns."):"";
  refresh()
 }
@@ -526,7 +623,7 @@ in vec3 localPos;
 in float height;
 flat in int oid;
 uniform float zmax,opacity;
-uniform int selected,pick,lines;
+uniform int selected,pick,lines,flatColors;
 out vec4 outColor;
 void main(){
  if(height>zmax)discard;
@@ -534,10 +631,11 @@ void main(){
  vec3 n=normalize(cross(dFdx(localPos),dFdy(localPos)));
  float light=lines==1?0.86:0.60+0.44*abs(dot(n,normalize(vec3(-0.45,0.64,0.75))));
  vec3 base=oid==selected?vec3(1.,0.49,0.08):color;
- outColor=vec4(base*light,opacity);
+ outColor=vec4(base*(flatColors==1?1.:light),opacity);
 }`);
 gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
 gl.useProgram(program);gl.enable(gl.DEPTH_TEST);gl.disable(gl.DITHER);
+const flatLocation=gl.getUniformLocation(program,"flatColors");
 const loc={};for(let k of ["center","right","up","eye","scale","pan","zmax","opacity","selected","pick","lines"])loc[k]=gl.getUniformLocation(program,k);
 let vertexCount=0,indexCount=0;
 for(let r of rows.values()){
@@ -566,8 +664,10 @@ for(let r of rows.values()){
   for(let i=0;i<8;i++){vertex([box[i&1][0],box[i>>1&1][1],box[i>>2&1][2]],col,r._i);for(let b of [1,2,4])if(!(i&b)){indices[--l]=start+i;indices[--l]=start+i+b}}
  }
  r._first=start;r._last=v;r._box=[lo,hi];r._te=t;r._ls=l;
+ if(r._material)paintFinish(r,{});
 }
-gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,verts,gl.STATIC_DRAW);
+const modelBuffer=gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER,modelBuffer);gl.bufferData(gl.ARRAY_BUFFER,verts,gl.STATIC_DRAW);
 for(let i=0;i<3;i++){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,i===2?1:3,gl.FLOAT,false,28,12*i)}
 gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());
 const active=new Uint32Array(indexCount);
@@ -629,7 +729,67 @@ $("cube").onclick=e=>{
  if(angle){[az,tilt]=angle;fit();paint()}
 };
 
+// Intersect both longitudinal faces with the horizontal cut. Only close
+// spans present on both sides, so door and window openings remain empty.
+function cutBands(r,z,d){
+ const {start_mm:a,end_mm:b,width_mm:w,length_mm:len}=r;
+ if(r.kind!=="Wall"||!a||!b||!w||!len||r.radius_mm||!r.layers?.length)return [];
+ const [pts,faces]=scene.meshes[r.id],dx=(b[0]-a[0])/len,dy=(b[1]-a[1])/len;
+ const local=pts.map(([x,y,h])=>[(x-a[0])*dx+(y-a[1])*dy,(y-a[1])*dx-(x-a[0])*dy,h]);
+ let lo=Infinity,hi=-Infinity;
+ for(const [,s] of local){lo=Math.min(lo,s);hi=Math.max(hi,s)}
+ if(Math.abs(hi-lo-w)>.1)return [];
+ const sides=[[],[]],first=r.layers[0].material_id;
+ let reverse=false;
+ faces.forEach((face,i)=>{
+  const side=[lo,hi].findIndex(y=>face.every(k=>Math.abs(local[k][1]-y)<.05));
+  if(side<0)return;
+  if(first>0&&r.face_material_ids?.[i]===first)reverse=side===1;
+  const cuts=[];
+  for(let j=0;j<face.length;j++){
+   const [x,,h]=local[face[j]],[u,,t]=local[face[(j+1)%face.length]];
+   if((h>z)!==(t>z))cuts.push(x+(z-h)*(u-x)/(t-h))
+  }
+  cuts.sort((x,y)=>x-y);
+  for(let j=1;j<cuts.length;j+=2)sides[side].push([cuts[j-1],cuts[j]])
+ });
+ const bands=[],layers=d===1?[{width_mm:w}]:reverse?[...r.layers].reverse():r.layers;
+ const point=(x,y)=>[a[0]+x*dx-y*dy,a[1]+x*dy+y*dx,z];
+ for(const [x1,x2] of sides[0])for(const [x3,x4] of sides[1]){
+  const x=Math.max(x1,x3),u=Math.min(x2,x4);if(u-x<.01)continue;
+  let y=lo;
+  for(const layer of layers){
+   const t=y+layer.width_mm;if(t<=y)continue;
+   const fill=d===1?r.coarse_color:materials.get(layer.material_id)?.color;
+   const col=rgbChannels(r._style?.cut_color||fill||"#e2e5e8");
+   bands.push([[point(x,y),point(u,y),point(u,t),point(x,t)],col]);y=t
+  }
+ }
+ return bands
+}
+const cutVAO=gl.createVertexArray(),cutBuffer=gl.createBuffer();
+let capDirty=true,capSize=0;
+function drawCuts(z){
+ gl.bindVertexArray(cutVAO);
+ if(capDirty){
+  const values=[],d=detailOf(choices.find(v=>String(v.id)===viewPicker.value));
+  for(const r of visible){
+   if(!r._box||z<=r._box[0][2]||z>=r._box[1][2]||!scene.meshes[r.id])continue;
+   for(const [corners,col] of cutBands(r,z,d)){
+    for(const i of [0,1,2,0,2,3])values.push(...corners[i],...col,r._i)
+   }
+  }
+  capSize=values.length/7;capDirty=false;
+  gl.bindBuffer(gl.ARRAY_BUFFER,cutBuffer);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(values),gl.DYNAMIC_DRAW);
+  for(let i=0;i<3;i++){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,i===2?1:3,gl.FLOAT,false,28,12*i)}
+  gl.bindBuffer(gl.ARRAY_BUFFER,modelBuffer)
+ }
+ gl.uniform1f(loc.zmax,1e30);gl.drawArrays(gl.TRIANGLES,0,capSize);
+ gl.uniform1f(loc.zmax,z);gl.bindVertexArray(null)
+}
 function draw(pick=false){
+ gl.uniform1i(flatLocation,visual.value==="flat"?1:0);
  const w=cv.width,h=cv.height,s=Math.min(w,h)*zoom*.81/radius;
  let ca=Math.cos(az),sa=Math.sin(az),ct=Math.cos(tilt),st=Math.sin(tilt);
  if(!pick)orient(ca,sa,ct,st);
@@ -641,6 +801,7 @@ function draw(pick=false){
  gl.uniform1f(loc.zmax,ratio===1?1e30:zrange[0]+ratio*(zrange[1]-zrange[0]));
  gl.uniform1f(loc.opacity,1);gl.uniform1i(loc.lines,0);
  gl.drawElements(gl.TRIANGLES,pick?tri:opaque,gl.UNSIGNED_INT,0);
+ if(ratio<1&&assemblies.length)drawCuts(zrange[0]+ratio*(zrange[1]-zrange[0]));
  if(!pick&&translucent.length){
   // Sort by object center. Picking still uses the depth buffer and opaque IDs.
   const distance=r=>r._box.reduce((sum,p)=>sum+sa*ct*p[0]-ca*ct*p[1]+st*p[2],0);
@@ -657,7 +818,8 @@ function draw(pick=false){
 }
 let scheduled=false;
 function paint(){if(!scheduled){scheduled=true;requestAnimationFrame(()=>{scheduled=false;draw()})}}
-function updateGeometry(){
+function updateGeometry(keepCamera=false){
+ capDirty=true;
  tri=0;lin=0;
  translucent=[];
  function append(r){
@@ -669,7 +831,7 @@ function updateGeometry(){
  for(let r of visible)if(r._box){active.set(indices.subarray(r._ls,r._l),tri+lin);lin+=r._l-r._ls}
  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,active.subarray(0,tri+lin),gl.DYNAMIC_DRAW);
  let box=bounds(visible);
- if(box){zrange=[box[0][2],box[1][2]];depth=Math.max(1,Math.hypot(...box[0].map((x,k)=>x-box[1][k])));fit()}
+ if(box&&!keepCamera){zrange=[box[0][2],box[1][2]];depth=Math.max(1,Math.hypot(...box[0].map((x,k)=>x-box[1][k])));fit()}
  else draw();
  notice(visible.length===0?"No elements match these filters.":!box?"These records have no display geometry. Select one to inspect its metadata.":null);
  $("stats").textContent=fmt(visible.length)+" records · "+fmt(tri/3)+" triangles · "+fmt(lin/2)+" lines"
@@ -681,6 +843,16 @@ function select(r){
  $("list").querySelector('[data-index="'+r._i+'"]')?.classList.add("on");
  panel("inspector",true);$("inspector").scrollTop=0;
  el("h3",r.category+" · #"+r.id,d);el("strong",r.type_name||r.name||r.kind,d);
+ if(r._material||r.layers?.length){
+  const block=section(d,"Materials");block.open=true;
+  for(const id of new Set(r._material||[])){
+   const m=materials.get(id);if(!m)continue;
+   const line=el("div","",block),chip=el("span","",line);
+   chip.style.cssText="display:inline-block;width:12px;height:12px;border:1px solid #999;margin-right:6px;background:"+m.color;
+   el("span",m.name+" · "+m.color+" · "+m.transparency+"% transparent",line)
+  }
+  if(r.layers)layerDiagram(block,r,detailOf(choices.find(v=>String(v.id)===viewPicker.value)))
+ }
  if(r._style&&Object.keys(r._style).length){
   const style=section(d,"View graphics");style.open=true;
   properties(style,Object.entries(r._style).filter(([key])=>key!=="id"));
@@ -706,7 +878,14 @@ function select(r){
 function list(){
  const node=$("list");node.replaceChildren();let j=0;
  function more(){let stop=Math.min(j+120,visible.length);
- for(;j<stop;j++){const r=visible[j],b=button("",node,()=>{if(atlas&&r._box){isolate=r;filter()}select(r)});b.className="row";b.dataset.index=r._i;el("i","",b).style.background=color(r.category);el("span",(atlas&&/^(Tile|Study) /.test(r.mark)?r.category+" · ":"")+(r.mark||r.name||r.type_name||r.category),b);b.title=b.textContent;el("small","#"+r.id,b)}
+ for(;j<stop;j++){
+  const r=visible[j],b=button("",node,()=>{if(atlas&&r._box){isolate=r;filter()}select(r)});
+  b.className="row";b.dataset.index=r._i;
+  const m=materials.get(r._material?.[0]);
+  el("i","",b).style.background=visual.value!=="categories"&&m?m.color:color(r.category);
+  el("span",(atlas&&/^(Tile|Study) /.test(r.mark)?r.category+" · ":"")+(r.mark||r.name||r.type_name||m?.name||r.category),b);
+  b.title=b.textContent;el("small","#"+r.id,b)
+ }
  if(j<visible.length){let b=button("Load more",node,()=>{b.remove();more()})}}
  more()
 }
@@ -715,6 +894,7 @@ function filter(){
  let scope=$("scope").value,level=$("level").value,q=$("query").value.trim().toLowerCase(),counts=new Map();
  visible=[];
  for(let r of rows.values()){
+  if(r.detail_levels&&!r.detail_levels.includes(detailOf(choices.find(v=>String(v.id)===viewPicker.value))))continue;
   if(r._hidden||isolate&&(isolate instanceof Set?!isolate.has(r.id):r!==isolate))continue;
   if(!isolate){
    if(atlasTest&&!atlasTest(r))continue;
@@ -734,7 +914,13 @@ function refresh(){isolate=null;cat="";filter()}
 $("scope").onchange=$("level").onchange=$("all").onclick=refresh;
 let timer;$("query").oninput=()=>{clearTimeout(timer);timer=setTimeout(refresh,160)};
 $("reset").onclick=()=>{if(atlas)return $("atlas").firstChild.click();$("query").value="";$("scope").value=initial;$("level").value="";$("clip").value=100;az=-.63;tilt=.52;viewPicker.value="";applyView()};
-$("clip").oninput=()=>{$("cut").classList.toggle("on",Number($("clip").value)<100);paint()};
+$("clip").oninput=()=>{capDirty=true;$("cut").classList.toggle("on",Number($("clip").value)<100);paint()};
+$("sliceWalls").onclick=()=>{
+ const enable=Number($("clip").value)===100;
+ $("clip").value=enable?50:100;$("clip").oninput();
+ $("cutPanel").hidden=!enable;$("cut").setAttribute("aria-pressed",String(enable));
+ if(enable)$("top").click();else $("iso").click()
+};
 $("light").onchange=updateGeometry;
 for(let [id,a,b] of [["iso",-.63,.52],["top",0,Math.PI/2],["front",0,0]])$(id).onclick=()=>{az=a;tilt=b;fit()};
 $("fit").onclick=()=>{if(atlas&&isolate){isolate=null;filter()}else fit()};
@@ -914,7 +1100,7 @@ if(info.project){
    if(k==="Plan"&&v.level_id&&r.level_id>0&&r.level_id!==v.level_id)continue;
    const pts=mesh[0].map(project);
    for(const [x,y] of pts){left=Math.min(left,x);top=Math.min(top,y);right=Math.max(right,x);bottom=Math.max(bottom,y)}
-   shapes.push([pts,mesh[1],pts.reduce((a,b)=>a+b[2],0)/pts.length,r.kind])
+   shapes.push([pts,mesh[1],pts.reduce((a,b)=>a+b[2],0)/pts.length,r])
   }
   if(!shapes.length){el("p","No projectable model geometry for this view.",parent);return}
   const cv=el("canvas","",parent);cv.width=mini?700:2400;cv.height=cv.width*.64;
@@ -922,11 +1108,25 @@ if(info.project){
   const c=cv.getContext("2d"),scale=.86*Math.min(cv.width/Math.max(1,right-left),cv.height/Math.max(1,bottom-top));
   c.translate(cv.width/2,cv.height/2);c.scale(scale,scale);c.translate(-(left+right)/2,-(top+bottom)/2);
   c.strokeStyle="#20303f";c.lineWidth=(mini?1:2)/scale;
-  for(const [pts,faces,,type] of shapes.sort((a,b)=>a[2]-b[2])){
-   c.fillStyle=type==="Wall"?"#d3dce2":"#f5f7f8";
-   for(const f of faces){
+  for(const [pts,faces,,r] of shapes.sort((a,b)=>a[2]-b[2])){
+   if(k==="Plan"&&r.kind==="Wall"&&r._box&&r.layers?.length){
+    const z=r._box[0][2]+Math.min(1200,(r._box[1][2]-r._box[0][2])/2);
+    const bands=cutBands(r,z,detailOf(v));
+    if(bands.length){
+     for(const [corners,col] of bands){
+      c.fillStyle="rgb("+col.map(x=>Math.round(x*255)).join(",")+")";
+      c.beginPath();for(const [x,y] of corners)c.lineTo(x,-y);
+      c.closePath();c.fill();c.stroke()
+     }
+     continue
+    }
+   }
+   for(const [index,f] of faces.entries()){
+    const m=materials.get(r.face_material_ids?.[index]);
+    c.fillStyle=m?.color||(r.kind==="Wall"?"#d3dce2":"#f5f7f8");
+    c.globalAlpha=1-(m?.transparency||0)/100;
     c.beginPath();for(const i of f)c.lineTo(pts[i][0],pts[i][1]);
-    if(f.length>2){c.closePath();c.fill()}c.stroke()
+    if(f.length>2){c.closePath();c.fill()}c.stroke();c.globalAlpha=1
    }
   }
  }
@@ -975,6 +1175,7 @@ if(info.project){
   const k=kind(v),s=k==="Schedule",sheetView=k==="Sheet";
   props.replaceChildren();page.replaceChildren();page.removeAttribute("style");page.className=s?"schedule":"";
   prop("View name",v.name);prop("Type",s?"Schedule":v.kind);prop("Sheet number",v.number);
+  if(v.detail_level)prop("Detail level",levelsOfDetail[detailOf(v)]);
   if(!sheetView&&!s&&v.scale)prop("View scale","1 : "+v.scale);
   prop("Level",v.level);prop("Phase",v.phase);prop("Template",v.template);prop("Element ID",v.id);
   for(const n of v.sheets||[]){const sh=p.sheets.find(a=>a.number===n);if(sh)button("Open sheet "+n,props,()=>show(sh))}
