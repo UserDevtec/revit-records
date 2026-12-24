@@ -1,0 +1,44 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Family library · Revit Records</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#1b3249;background:#f6f8fb;font:15px/1.5 system-ui}
+main{max-width:1260px;margin:auto;padding:28px 4vw}header{font-weight:750;color:#1654bd;letter-spacing:.08em;font-size:13px}
+h1{font-size:30px;margin:18px 0 4px}p,small{color:#546a81;margin:0 0 16px}
+nav{display:flex;gap:12px;flex-wrap:wrap;margin:24px 0 12px}
+input,select{background:white;border:1px solid #becddd;border-radius:6px;color:inherit;padding:12px;font:inherit}
+input{flex:1;min-width:220px}article{overflow:auto;background:white;border-radius:10px;border:1px solid #dde5ef}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:13px 10px;border-bottom:1px solid #e6ecf2}
+th{font-size:13px;background:#edf3fa}th:first-child,td:first-child{text-align:left;padding-left:18px;overflow-wrap:anywhere;min-width:245px}
+tr:hover{background:#f5faff}a{color:#1356ad;text-decoration:none;font-weight:600}a:hover{text-decoration:underline}
+small{display:block;margin:4px 0 0}#summary{font-size:14px}
+</style>
+<main><header>REVIT RECORDS</header><h1>Family library</h1>
+<p>Open a family to inspect its 3D model, type values and parameter links.</p>
+<nav><input type="search" id="query" aria-label="Search library" placeholder="Search families, types, parameters or formulas">
+<select id="filter" aria-label="Filter families"><option value="">All families</option><option value="links">With parameter links</option><option value="formulas">With formulas</option><option value="instance">With instance parameters</option><option value="multi">Multiple types</option></select></nav>
+<p id="summary" aria-live="polite"></p>
+<article><table><thead><tr><th>Family</th><th>Types</th><th>Parameters</th><th>Formulas</th><th>Links</th><th>Planes &amp; lines</th></tr></thead><tbody id="results"></tbody></table></article></main>
+<script>
+const families=__FAMILIES__;
+const byId=id=>document.getElementById(id);
+function show(){
+ const q=byId("query").value.trim().toLowerCase(), mode=byId("filter").value;
+ const body=byId("results");body.replaceChildren();
+ let count=0,total=0;
+ for(const f of families){
+  const formulas=f.params.filter(p=>p[1]).length,links=f.params.reduce((n,p)=>n+p[2],0);
+  if(mode&&!({links,formulas,instance:f.params.some(p=>p[3]),multi:f.types.length>1})[mode])continue;
+  const matches=q?[...f.types,...f.params.map(([name,formula])=>formula?name+" = "+formula:name)].filter(s=>s.toLowerCase().includes(q)):[];
+  if(q&&!matches.length&&!f.name.toLowerCase().includes(q))continue;
+  const row=body.insertRow(),cell=row.insertCell(),a=document.createElement("a");
+  a.href=f.url;a.textContent=f.name;cell.append(a);
+  if(matches.length){const note=document.createElement("small");note.textContent=matches.slice(0,3).join(" · ");cell.append(note)}
+  for(const value of [f.types.length,f.params.length,formulas,links,f.refs])row.insertCell().textContent=value;
+  count++;total+=f.params.length;
+ }
+ byId("summary").textContent=count+" of "+families.length+" families · "+total.toLocaleString("en-US")+" parameters";
+}
+byId("query").oninput=byId("filter").onchange=show;show();
+</script></html>

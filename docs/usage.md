@@ -52,3 +52,16 @@ Open **output/building/index.html** to explore the decoded model. **geometry.obj
 - **streams.csv** lists container streams and hashes. The output folder may contain private model information, history and previews. Keep it local.
 
 Use trusted files only. The reader decompresses data in memory and writes raw streams to disk. Unsupported layouts can fail or yield incomplete results. It does not write or repair Revit files.
+
+### Local family library
+
+Keep each offline RFA report in its own folder under a common directory. Create a JSON file mapping each folder name to a display name, such as `{"01":"Cabinet.rfa","02":"Seat.rfa"}`. Run the following from the repository root.
+
+```sh
+python tools/family_library.py output/library names.json
+python -m tools.validation.family_structure output/library/01/family_structure.json cabinet.family.json
+```
+
+The first command writes a searchable index.html in the library directory. The second compares an individual report with a separate native family export. The checks include names, instance flags, type values, formula text, owner and parameter IDs, and reference endpoints within 0.001 mm. They exclude solid geometry and built-in parameter coverage. Formula displays for whole-millimetre families use the observed tenth-millimetre precision. The viewer also shows the original expression when rounding changes it.
+
+Keep the index, reports and exports private when working with proprietary libraries. The index embeds family names, type names, parameter names and formulas.

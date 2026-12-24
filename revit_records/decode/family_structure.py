@@ -8,6 +8,16 @@ from pathlib import Path
 from revit_records.decode.semantics import read_text
 from revit_records.geometry.primitives import xyz
 
+LINK_LABELS = {
+    -1001801: "Extrusion end",
+    -1001800: "Extrusion start",
+    -1002107: "Material",
+    -1006205: "Visible",
+    -1155218: "Cuts Geometry",
+    -1001364: "Offset from Host",
+    -1001360: "Elevation from Level",
+}
+
 
 def plane(v, ident):
     j = v.find(struct.pack("<q", ident), 36, 64)
@@ -19,7 +29,7 @@ def plane(v, ident):
     name = read_text(v, anchor + 73)
     if name is None:
         return
-    if len(v) < 105 or v[-73] != 1:
+    if len(v) < 105 or v[-73] not in (0, 1):
         return
     lo, y, hi, _ = struct.unpack_from("<4d", v, len(v) - 105)
     data = struct.unpack_from("<9d", v, len(v) - 72)
@@ -29,6 +39,7 @@ def plane(v, ident):
         or not lo < hi
         or abs(math.hypot(*u) - 1) > 1e-6
         or abs(math.hypot(*w) - 1) > 1e-6
+        or abs(sum(a * b for a, b in zip(u, w))) > 1e-6
     ):
         return
 
@@ -45,10 +56,19 @@ def plane(v, ident):
 
 
 def records(folder):
+    # A family may keep older generations in another partition.
+    selected = {}
+    if (folder / "revisions.csv").exists():
+        with (folder / "revisions.csv").open(encoding="utf-8-sig") as file:
+            for r in csv.DictReader(file):
+                if r["kind"] == "102":
+                    selected[r["id"]] = r["selected"]
     cache = {}
     with (folder / "records.csv").open(encoding="utf-8-sig") as file:
         for r in csv.DictReader(file):
             if r["group"] != "0" or r["kind"] != "102":
+                continue
+            if selected.get(r["id"], r["partition"]) != r["partition"]:
                 continue
             f = folder / ("p" + r["partition"] + "_0_102.bin")
             if f not in cache:
@@ -305,15 +325,45 @@ def formulas(data, params, defs):
             return
 
 
+def display_formula(expression, units):
+    """Match the observed millimetre display in families with whole-mm units."""
+    if not expression or not units:
+        return expression
+    for fmt in units["formats"]:
+        if (
+            fmt["spec"].startswith("autodesk.spec.aec:length-")
+            and fmt["unit"].startswith("autodesk.unit.unit:millimeters-")
+            and fmt["accuracy"] == 1
+            and fmt["rounding"] == 0
+        ):
+            # Preserve text constants and identifiers containing numbers.
+            return re.sub(
+                r'"[^"]*"|(?<![\w.])\d+\.\d+ mm\b',
+                lambda m: (
+                    m[0]
+                    if m[0].startswith('"')
+                    else format(float(m[0][:-3]), ".1f").removesuffix(".0") + " mm"
+                ),
+                expression,
+            )
+    return expression
+
+
 def decode(folder):
     result = dict(planes=[], lines=[], parameters=[])
     with (folder / "metadata.csv").open(encoding="utf-8-sig") as file:
         categories = {int(r["id"]): r["category_id"] for r in csv.DictReader(file)}
     raw = {}
+    hosts = {"9006", "c507", "bc07", "e607", "6e08"}
+    units = None
     owner = None
     for i, v in records(folder):
         tag = v[:2].hex()
-        if tag in ("af07", "500c", "4f0c", "9006", "c507"):
+        if tag == "1e11":
+            from revit_records.decode.settings import project_units
+
+            units = project_units(v)
+        if tag in hosts or tag in ("af07", "500c", "4f0c"):
             raw[i] = v
         if tag == "750e":
             item = plane(v, i)
@@ -382,12 +432,23 @@ def decode(folder):
                 param["values"].append(item)
             break
     formulas(data, params, defs)
+    if units:
+        result["units"] = units
+        for param in params.values():
+            expression = param["formula"]
+            shown = display_formula(expression, units)
+            if shown != expression:
+                param["formula"] = shown
+                param["formula_unrounded"] = expression
     for i, v in raw.items():
-        if v[:2].hex() not in ("9006", "c507"):
+        if v[:2].hex() not in hosts:
             continue
         for m in re.finditer(rb"(?=(....\x00{4}.{8})\xff{4}\x00)", v, re.S):
             source, target = struct.unpack("<qq", m[1])
-            if source in params and (target in raw or -3000000 < target < -1000000):
+            if source in params and (
+                raw.get(target, b"")[:2].hex() in ("500c", "4f0c")
+                or -3000000 < target < -1000000
+            ):
                 params[source]["links"].append(dict(owner=i, id=target))
     for param in params.values():
         for link in param["links"]:
@@ -395,10 +456,8 @@ def decode(folder):
                 target = definition(raw[link["id"]])
                 if target:
                     link["target_name"] = target["name"]
-            elif link["id"] in (-1001801, -1001800):
-                link["target_name"] = (
-                    "Extrusion end" if link["id"] == -1001801 else "Extrusion start"
-                )
+            elif link["id"] in LINK_LABELS:
+                link["target_name"] = LINK_LABELS[link["id"]]
     result["parameters"] = list(params.values())
     return result
 
