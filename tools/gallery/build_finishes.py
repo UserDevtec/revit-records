@@ -36,6 +36,8 @@ def build(path, target, name, count):
         assert sorted(v["detail_level"] for v in project["views"]) == [1, 2, 3]
     else:
         info["name"] = "Four-storey house.rvt"
+        info["showDatums"] = True
+        assert len(project["grids"]) == 8 and len(project["levels"]) == 6
     template = (TEMPLATE_DIR / "webgl.html").read_text(encoding="utf8")
     target.parent.mkdir(exist_ok=True, parents=True)
     target.write_text(
@@ -46,7 +48,7 @@ def build(path, target, name, count):
 
 if __name__ == "__main__":
     build(Path(sys.argv[1]), Path("examples/finishes/Finishes.html"), "Finishes.rvt", 4)
-    build(Path(sys.argv[2]), Path("site/house.html"), "house4.rvt", 103)
+    build(Path(sys.argv[2]), Path("site/house.html"), "SettingOut.rvt", 111)
     build(
         Path(sys.argv[3]),
         Path("examples/finishes/DetailLevels.html"),

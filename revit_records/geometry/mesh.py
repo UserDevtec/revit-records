@@ -337,6 +337,13 @@ def make(r, cuts):
         return family_mesh(r)
     if kind in ("Pipe", "Duct", "CableTray", "Conduit") and r["length_mm"] > 0:
         return run_mesh(r)
+    if kind == "Grid" and "radius_mm" in r:
+        x,y,z = r["center_mm"]
+        a = math.atan2(r["start_mm"][1]-y, r["start_mm"][0]-x)
+        n = max(16, math.ceil(abs(r["sweep_rad"])*36))
+        points = [[x+r["radius_mm"]*math.cos(t), y+r["radius_mm"]*math.sin(t), z]
+                  for t in (a+r["sweep_rad"]*i/n for i in range(n+1))]
+        return [[a,b] for a,b in zip(points,points[1:])]
     if kind in ("Grid", "ModelLine", "AnalyticalMember"):
         return [[r["start_mm"], r["end_mm"]]]
     return []

@@ -447,6 +447,10 @@ class Document:
         else:
             obj = interpret(v, ident)
         if obj:
+            if obj["kind"] == "Level":
+                h = v.find(struct.pack("<q", ident), 36, 60)
+                if h >= 0 and struct.unpack_from("<q", v, h + 56)[0] == -4:
+                    obj["nested_datum"] = True
             if obj["kind"] in ("Wall", "FamilyInstance", "Floor"):
                 anchor = v.find(bytes.fromhex("fd0201000000"), 30, 70)
                 obj["phase_created_id"], obj["phase_demolished_id"] = (

@@ -62,6 +62,73 @@ def typed_text(v, anchor):
     return values
 
 
+def grid_record(v, ident):
+    # A grid is a vertical datum surface. The two parameter intervals are
+    # stored in local U,V order, either of which can be the vertical axis.
+    marker = bytes.fromhex("7d9f0b000200000000000000")
+    h = v.find(struct.pack("<q", ident), 36, 60) if ident else -1
+    name = read_text(v, h + 67 if h >= 0 else 111)
+    if not name or not name.isprintable():
+        return
+    row = dict(kind="Grid", name=name)
+    if v[-117:-105] == marker:
+        u0, v0, u1, v1, flag, x, y, z, ux, uy, uz, vx, vy, vz = struct.unpack_from(
+            "<4dB9d", v, -105
+        )
+        if abs(abs(uz) - 1) < 1e-8 and abs(vz) < 1e-8:
+            a, b, dx, dy = v0, v1, vx, vy
+        elif abs(abs(vz) - 1) < 1e-8 and abs(uz) < 1e-8:
+            a, b, dx, dy = u0, u1, ux, uy
+        else:
+            return
+        if flag != 1 or not abs(math.hypot(dx, dy) - 1) < 1e-8:
+            return
+        if uz - vz < 0:
+            a, b = b, a
+        length = abs(b - a)
+
+        def point(t):
+            return [x + t * dx, y + t * dy, 0]
+
+    elif v[-149:-137] == marker:
+        a, _, b, _, flag, x, y, z, ux, uy, uz, vx, vy, vz, nx, ny, nz, radius = (
+            struct.unpack_from("<4dB13d", v, -137)
+        )
+        if not (
+            flag == 1
+            and 0 < radius < 1e6
+            and 0 < abs(b - a) <= math.tau
+            and abs(abs(nz) - 1) < 1e-8
+            and abs(uz) + abs(vz) < 1e-8
+        ):
+            return
+
+        def point(t):
+            return [
+                x + radius * (ux * math.cos(t) + vx * math.sin(t)),
+                y + radius * (uy * math.cos(t) + vy * math.sin(t)),
+                0,
+            ]
+
+        length = radius * abs(b - a)
+        row.update(
+            center_mm=xyz([x, y, 0]),
+            radius_mm=mm(radius),
+            sweep_rad=(b - a) * (ux * vy - uy * vx),
+        )
+    else:
+        return
+    if not 0 < length < 1e6 or not all(abs(n) < 1e7 for t in (a, b) for n in point(t)):
+        return
+    return dict(
+        row,
+        length_mm=mm(length),
+        start_mm=xyz(point(a)),
+        end_mm=xyz(point(b)),
+        mid_mm=xyz(point((a + b) / 2)),
+    )
+
+
 def interpret(v, ident=None):
     tag = v[:2].hex()
 
@@ -84,21 +151,7 @@ def interpret(v, ident=None):
         if z == read("d", -56) and abs(z) < 100000:
             return dict(kind="Level", elevation_mm=mm(z), name=read_text(v, 111))
     if tag == "0e09" and len(v) > 300:
-        length = read("d", -89)
-        values = struct.unpack_from("<6d", v, -72)
-        a, d = values[:3], values[3:]
-        if (
-            all(abs(t) < 1e6 for t in a)
-            and 0 < length < 1e6
-            and abs(math.hypot(*d) - 1) < 1e-8
-        ):
-            return dict(
-                kind="Grid",
-                name=read_text(v, 111),
-                length_mm=mm(length),
-                start_mm=xyz(a),
-                end_mm=xyz([u + length * b for u, b in zip(a, d)]),
-            )
+        return grid_record(v, ident)
     if tag == "ba03" and len(v) > 150 and v[-68:-64] == bytes.fromhex("04000801"):
         shape = line(v, len(v) - 68)
         if shape:

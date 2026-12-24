@@ -307,7 +307,7 @@ def decode(data, records, items, builtins):
         {},
         {},
     )
-    levels = {r["id"]: r for r in items if r["kind"] == "Level"}
+    levels = {r["id"]: r for r in items if r["kind"] == "Level" and not r.get("nested_datum")}
     for k, v in records.items():
         tag = v[:2].hex()
         if tag in CATALOG or tag == "fe07":
@@ -425,6 +425,10 @@ def decode(data, records, items, builtins):
         levels=[
             {k: r[k] for k in ("id", "name", "elevation_mm") if k in r}
             for r in levels.values()
+        ],
+        grids=[
+            {k: r[k] for k in ("id","name","start_mm","end_mm","mid_mm","length_mm","center_mm","radius_mm","sweep_rad") if k in r}
+            for r in items if r["kind"]=="Grid"
         ],
         views=list(views.values()),
         templates=list(templates.values()),

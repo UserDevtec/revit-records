@@ -25,5 +25,7 @@ Build the native extractor first. Set REVIT_FIXTURES to a fresh absolute output 
 
 ```sh
 python -m tools.validation.validate_finishes output/report output/Finishes.jsonl
-python -m tools.gallery.build_finishes output/walls output/house output/family
+python -m tools.gallery.build_finishes output/walls output/setting-out output/family
 ```
+
+The second input is the [house with grids and levels](../datums/README.md).
