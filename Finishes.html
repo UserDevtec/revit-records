@@ -100,6 +100,7 @@ footer{padding:5px 14px;border-top:1px solid var(--border);gap:16px;font-size:11
 <div class="paneTitle" data-icon="browser"><h2>Model browser</h2><button id="browserClose" data-icon="left" title="Hide model browser"></button></div>
 <div id="atlas" hidden></div><div class="search" data-icon="search"><input id="query" type="search" placeholder="ID, family, type or mark" aria-label="Search model"></div>
 <div id="graphicsPanel" hidden><label for="graphicsView">View graphics</label><select id="graphicsView"><option value="">All model geometry</option></select><small id="graphicsHint"></small></div>
+<div id="datumControls" hidden style="display:flex;flex-wrap:wrap;gap:8px;margin:12px 0"><label><input id="showGrids" type="checkbox"> Grids <small></small></label><label><input id="showLevels" type="checkbox"> Levels <small></small></label></div>
 <div id="finishPanel" hidden><label for="appearanceMode">Visual style</label><select id="appearanceMode"><option value="shaded">Shaded</option><option value="flat">Consistent colors</option><option id="assetOption" value="asset">Appearance · preview</option><option value="categories">Category colors</option></select>
 <label for="detailMode">Detail level</label><select id="detailMode"><option value="0">By view</option><option value="1">Coarse</option><option value="2">Medium</option><option value="3">Fine</option></select>
 <button id="wallCut">Assembly sections</button><button id="sliceWalls" style="width:100%;margin-bottom:6px">Cut through walls</button><small id="finishSummary"></small></div>
@@ -108,6 +109,7 @@ footer{padding:5px 14px;border-top:1px solid var(--border);gap:16px;font-size:11
 <label id="lightControl" hidden><input type="checkbox" id="light">Light distribution</label><div id="controls"><button id="all">All categories</button> <button id="reset">Reset</button></div><small id="summary"></small><div id="cats"></div>
 <details id="coverage"><summary>Coverage</summary><div id="counts"></div><small>Records can include types, views and annotations. A record without a mesh is not necessarily a missing solid.</small></details></aside>
 <section><canvas id="canvas" aria-label="Interactive 3D model"></canvas>
+<svg id="datums" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none" aria-label="Grids and levels"></svg>
 <nav aria-label="Views">
 <button id="browserOpen" data-icon="left" title="Model browser"></button>
 <button id="iso" data-icon="iso">3D</button><button id="top" data-icon="top">Plan</button><button id="front" data-icon="front">Front</button>
@@ -260,7 +262,7 @@ function setupAtlas(){
 const byIndex=[null],groups=new Map(),levels=new Map();
 for(let r of rows.values()){
  r.category=r.category||info.categories[r.category_id]||(r.category_id?"Category "+r.category_id:r.kind==="Record"?"Unclassified":r.kind);
- if(r.kind==="Level")levels.set(r.id,r.name||String(r.id));
+ if(r.kind==="Level"&&!r.nested_datum)levels.set(r.id,r.name||String(r.id));
  let mesh=scene.meshes[r.id];
  r._group=r.annotation_local?"annotations":r.construction_operand?"operands":traces.has(r.id)?"references":mesh?(/Analytical/.test(r.category)?"analysis":["Rooms","Spaces"].includes(r.category)?"volumes":"physical"):r.bounds_3d_mm?"bounds":"records";
  r._i=byIndex.length;byIndex.push(r);r._search=[r.id,r.category,r.name,r.family,r.type_name,r.mark,r.kind,r.comments,r.geometry_source].join(" ").toLowerCase();
@@ -459,7 +461,7 @@ if(info.project){
  const formatStyle=s=>Object.entries(s||{}).filter(([k])=>k!=="id").map(([k,v])=>k.replaceAll("_"," ")+" "+v).join(" · ");
  const sections=[
  ["Overview",()=>{cards("Project information",data.information);cards("File",data.file);cards("Decoded records",{"Levels":data.levels.length,"Phases":data.phases.length,"Views":data.views.length,"Sheets":data.sheets.length,"Schedules":data.schedules?.length||0,"Revisions":data.revisions.length})}],
- ["Levels & phases",()=>{el("h3","Levels",body);grid(data.levels,["name","elevation_mm","id"]);el("h3","Phases",body);grid(data.phases,["name","id"])}],
+ ["Grids & levels",()=>{el("h3","Grids",body);grid(data.grids||[],["name","start_mm","end_mm","length_mm","radius_mm","id"]);el("h3","Levels",body);grid(data.levels,["name","elevation_mm","id"]);el("h3","Phases",body);grid(data.phases,["name","id"])}],
  ["Views",()=>grid(data.views,["name","sheet_title","record_kind","kind","template","scale","level","phase","sheets","id"])],
  ["View Templates",()=>{
   const names=new Map(data.views.map(r=>[r.id,r.name+" #"+r.id]));
@@ -788,11 +790,92 @@ function drawCuts(z){
  gl.uniform1f(loc.zmax,1e30);gl.drawArrays(gl.TRIANGLES,0,capSize);
  gl.uniform1f(loc.zmax,z);gl.bindVertexArray(null)
 }
+const datumGrids=[...rows.values()].filter(r=>r.kind==="Grid"&&r.start_mm&&r.end_mm);
+const datumLevels=[...rows.values()].filter(r=>r.kind==="Level"&&!r.nested_datum&&Number.isFinite(r.elevation_mm)).sort((a,b)=>a.elevation_mm-b.elevation_mm);
+const overlay=$("datums"),gridToggle=$("showGrids"),levelToggle=$("showLevels");
+for(const [toggle,list] of [[gridToggle,datumGrids],[levelToggle,datumLevels]]){
+ toggle.parentNode.hidden=!list.length;
+ toggle.nextElementSibling.textContent=list.length;
+ toggle.checked=!!info.showDatums&&!!list.length;
+ toggle.onchange=()=>paint()
+}
+$("datumControls").hidden=!info.project||(!datumGrids.length&&!datumLevels.length);
+let datumBox;
+function drawDatums(ca,sa,ct,st,s){
+ overlay.replaceChildren();
+ if($("datumControls").hidden||(!gridToggle.checked&&!levelToggle.checked))return;
+ const w=cv.clientWidth,h=cv.clientHeight,scale=s*w/cv.width;
+ if(!w||!h)return;
+ const project=([x,y,z])=>{
+  x-=center[0];y-=center[1];z-=center[2];
+  return [w*(1+pan[0])/2+(ca*x+sa*y)*scale/2,h*(1-pan[1])/2-(-sa*st*x+ca*st*y+ct*z)*scale/2]
+ };
+ function svg(tag,attrs,parent=overlay){
+  const n=document.createElementNS("http://www.w3.org/2000/svg",tag);
+  for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);
+  parent.append(n);return n
+ }
+ const tags=[],blue="#18549a",teal="#006d70";
+ function line(points,color){
+  svg("polyline",{points:points.map(p=>p.join(",")).join(" "),fill:"none",stroke:"white","stroke-width":2.4,"stroke-dasharray":"10 4 2 4",opacity:.78})
+  svg("polyline",{points:points.map(p=>p.join(",")).join(" "),fill:"none",stroke:color,"stroke-width":1.15,"stroke-dasharray":"10 4 2 4",opacity:.78})
+ }
+ function badge(x,y,text,color,row){
+  const width=Math.min(186,Math.max(24,text.length*6.6+14));
+  if(x+width/2<0||x-width/2>w||y<0||y>h)return;
+  x=Math.max(width/2+3,Math.min(w-width/2-3,x));
+  const initial=y;
+  for(let j=0;j<20&&tags.some(t=>Math.abs(t.x-x)<(width+t.width)/2+3&&Math.abs(t.y-y)<24);j++)
+   y=initial+(j%2?1:-1)*Math.ceil((j+1)/2)*25;
+  if(y!==initial)svg("line",{x1:x,x2:x,y1:initial,y2:y,stroke:color});
+  tags.push({x,y,width});
+  const g=svg("g",{transform:"translate("+x+" "+y+")",role:"button",tabindex:0,"aria-label":text,style:"cursor:pointer;pointer-events:all"});
+  svg("rect",{x:-width/2,y:-11,width,height:22,rx:11,stroke:color,fill:"white"},g);
+  svg("text",{"text-anchor":"middle",y:4,fill:color,"font-size":11,"font-weight":600},g).textContent=text.length>26?text.slice(0,24)+"…":text;
+  svg("title",{},g).textContent=text+" · #"+row.id;
+  g.onclick=()=>select(row);g.onkeydown=e=>{if(e.key==="Enter")select(row)}
+ }
+ const labels=[];
+ if(gridToggle.checked){
+  for(const r of datumGrids){
+   if(r._hidden)continue;
+   const pts=(r.radius_mm&&scene.meshes[r.id]?scene.meshes[r.id][0]:[r.start_mm,r.end_mm]).map(project);
+   const a=pts[0],b=pts[pts.length-1];
+   if(Math.abs(st)<.02&&datumBox){
+    if(r.radius_mm||Math.abs(a[0]-b[0])>1)continue;
+    const high=project([r.start_mm[0],r.start_mm[1],datumBox[1][2]])[1]-32;
+    const low=project([r.start_mm[0],r.start_mm[1],datumBox[0][2]])[1]+18;
+    line([[a[0],low],[a[0],high]],blue);
+    labels.push([a[0],high,r.name||String(r.id),blue,r]);continue
+   }
+   if(!r.radius_mm&&Math.hypot(a[0]-b[0],a[1]-b[1])<4)continue;
+   line(pts,blue);
+   const end=r.radius_mm?project(r.mid_mm):Math.abs(b[0]-a[0])>Math.abs(b[1]-a[1])?(a[0]<b[0]?a:b):(a[1]<b[1]?a:b);
+   labels.push([...end,r.name||String(r.id),blue,r])
+  }
+ }
+ if(levelToggle.checked&&datumBox&&Math.abs(ct)>.04){
+  const [a,b]=datumBox, x=ca>=0?b[0]:a[0],y=sa>=0?b[1]:a[1];
+  const grouped=new Map();
+  for(const r of datumLevels)if(!r._hidden){
+   if(!grouped.has(r.elevation_mm))grouped.set(r.elevation_mm,[]);
+   grouped.get(r.elevation_mm).push(r)
+  }
+  for(const [z,list] of grouped){
+   const [u,v]=project([x,y,z]),end=Math.min(w-84,u+90);
+   const title=list.map(r=>r.name||r.id).join(" / ")+" · "+fmt(z)+" mm";
+   const left=Math.abs(st)<.02?project([ca>=0?a[0]:b[0],sa>=0?a[1]:b[1],z])[0]-18:u-18;
+   line([[left,v],[end,v]],teal);
+   labels.push([end,v,title,teal,list[0]])
+  }
+ }
+ for(const args of labels)badge(...args)
+}
 function draw(pick=false){
  gl.uniform1i(flatLocation,visual.value==="flat"?1:0);
  const w=cv.width,h=cv.height,s=Math.min(w,h)*zoom*.81/radius;
  let ca=Math.cos(az),sa=Math.sin(az),ct=Math.cos(tilt),st=Math.sin(tilt);
- if(!pick)orient(ca,sa,ct,st);
+ if(!pick){orient(ca,sa,ct,st);drawDatums(ca,sa,ct,st,s)}
  gl.viewport(0,0,w,h);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
  gl.uniform3fv(loc.center,center);gl.uniform3f(loc.right,ca,sa,0);gl.uniform3f(loc.up,-sa*st,ca*st,ct);gl.uniform3f(loc.eye,sa*ct,-ca*ct,st);
  gl.uniform2fv(loc.pan,pan);gl.uniform3f(loc.scale,s/w,s/h,-.45/depth);
@@ -831,6 +914,7 @@ function updateGeometry(keepCamera=false){
  for(let r of visible)if(r._box){active.set(indices.subarray(r._ls,r._l),tri+lin);lin+=r._l-r._ls}
  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,active.subarray(0,tri+lin),gl.DYNAMIC_DRAW);
  let box=bounds(visible);
+ datumBox=box;
  if(box&&!keepCamera){zrange=[box[0][2],box[1][2]];depth=Math.max(1,Math.hypot(...box[0].map((x,k)=>x-box[1][k])));fit()}
  else draw();
  notice(visible.length===0?"No elements match these filters.":!box?"These records have no display geometry. Select one to inspect its metadata.":null);
@@ -894,6 +978,7 @@ function filter(){
  let scope=$("scope").value,level=$("level").value,q=$("query").value.trim().toLowerCase(),counts=new Map();
  visible=[];
  for(let r of rows.values()){
+  if(r.kind==="Grid"&&info.project&&scope==="physical"&&!isolate)continue;
   if(r.detail_levels&&!r.detail_levels.includes(detailOf(choices.find(v=>String(v.id)===viewPicker.value))))continue;
   if(r._hidden||isolate&&(isolate instanceof Set?!isolate.has(r.id):r!==isolate))continue;
   if(!isolate){
@@ -1096,13 +1181,20 @@ if(info.project){
   const shapes=[];
   for(const r of rows.values()){
    const mesh=scene.meshes[r.id];
-   if(!mesh||cats.has(r.category_id)||hidden.has(r.id)||r._group!=="physical")continue;
-   if(k==="Plan"&&v.level_id&&r.level_id>0&&r.level_id!==v.level_id)continue;
+   if(!mesh||cats.has(r.category_id)||hidden.has(r.id)||r._group!=="physical"||r.kind==="Grid")continue;
+   if(k==="Plan"&&v.level_id&&r.level>0&&r.level!==v.level_id){
+    const level=rows.get(v.level_id),other=rows.get(r.level);
+    if(level&&other&&level.elevation_mm!==other.elevation_mm)continue
+   }
    const pts=mesh[0].map(project);
    for(const [x,y] of pts){left=Math.min(left,x);top=Math.min(top,y);right=Math.max(right,x);bottom=Math.max(bottom,y)}
    shapes.push([pts,mesh[1],pts.reduce((a,b)=>a+b[2],0)/pts.length,r])
   }
-  if(!shapes.length){el("p","No projectable model geometry for this view.",parent);return}
+  const axes=k==="Plan"&&gridToggle.checked?datumGrids.filter(r=>!cats.has(r.category_id)&&!hidden.has(r.id)):[];
+  for(const axis of axes)for(const [x,y] of [axis.start_mm,axis.end_mm,axis.mid_mm||axis.start_mm]){
+   left=Math.min(left,x);top=Math.min(top,-y);right=Math.max(right,x);bottom=Math.max(bottom,-y)
+  }
+  if(!shapes.length&&!axes.length){el("p","No projectable model geometry for this view.",parent);return}
   const cv=el("canvas","",parent);cv.width=mini?700:2400;cv.height=cv.width*.64;
   cv.style.height="auto";cv.style.maxHeight="100%";cv.style.objectFit="contain";
   const c=cv.getContext("2d"),scale=.86*Math.min(cv.width/Math.max(1,right-left),cv.height/Math.max(1,bottom-top));
@@ -1128,6 +1220,16 @@ if(info.project){
     c.beginPath();for(const i of f)c.lineTo(pts[i][0],pts[i][1]);
     if(f.length>2){c.closePath();c.fill()}c.stroke();c.globalAlpha=1
    }
+  }
+  for(const axis of axes){
+   const points=scene.meshes[axis.id]?.[0]||[axis.start_mm,axis.end_mm];
+   c.strokeStyle="#18549a";c.setLineDash([25/scale,10/scale,4/scale,10/scale]);
+   c.beginPath();for(const [x,y] of points)c.lineTo(x,-y);c.stroke();c.setLineDash([]);
+   const [a,b]=[axis.start_mm,axis.end_mm];
+   const [x,y]=axis.radius_mm?axis.mid_mm:Math.abs(b[0]-a[0])>Math.abs(b[1]-a[1])?(a[0]<b[0]?a:b):(a[1]>b[1]?a:b);
+   c.fillStyle="white";c.beginPath();c.arc(x,-y,28/scale,0,Math.PI*2);c.fill();c.stroke();
+   c.font=(30/scale)+"px Arial";c.textAlign="center";c.textBaseline="middle";
+   c.fillStyle="#18549a";c.fillText(axis.name,x,-y,100/scale)
   }
  }
  function sheet(v){
