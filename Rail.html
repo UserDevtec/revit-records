@@ -108,6 +108,8 @@ footer{padding:5px 14px;border-top:1px solid var(--border);gap:16px;font-size:11
 #refTools select{width:100%;margin-top:8px;font-size:12px}
 #refTools small{display:block;margin-top:6px}
 #refUndo{width:100%;margin-top:7px;font-size:12px}
+#refDriverBox{margin-top:8px;padding:8px;background:#edf5ff;border-radius:6px;color:#164b94}
+#refDriverBox select{background-color:white;margin-top:5px}
 #refReadout{position:absolute;left:50%;top:12%;transform:translateX(-50%);border-radius:7px;background:#123667;color:white;font-size:13px;font-weight:600;box-shadow:0 2px 6px #15336424;padding:7px 12px;pointer-events:none;z-index:5;max-width:90%}
 #refReadout.bad{background:#962e17}
 #refLayers{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
@@ -188,6 +190,8 @@ footer{padding:5px 14px;border-top:1px solid var(--border);gap:16px;font-size:11
 <label><input id="refDims" type="checkbox" checked>Dimensions</label>
 </div>
 <select id="refDimension" aria-label="Focus on a family reference"><option value="">Overview</option></select>
+<div id="refDriverBox" hidden><label for="refDriver">Drag changes</label>
+<select id="refDriver"></select></div>
 <small id="refHint">Click a plane edge or dimension to inspect it.</small>
 <button id="refUndo" type="button" hidden>Undo drag</button></div>
 </div>
@@ -1344,7 +1348,7 @@ function drawReferenceOverlay(project,svg,badge){
    });
  }
  const point=(p,color)=>svg("circle",{cx:p[0],cy:p[1],r:3.4,stroke:color,"stroke-width":1.5,fill:"white"});
- const shown=new Set(),dimensions=[],all=f.dimensions||[];
+ const shown=new Set(),dimensions=[],all=f.dimensions||[],labels=[];
  const guides=new Map();
  for(const plane of f.planes){
    const [start,end]=referenceState?.traces.get(plane.id)??[plane.start,plane.end];
@@ -1396,17 +1400,17 @@ function drawReferenceOverlay(project,svg,badge){
    const edge=svg("polygon",{points,stroke:"transparent","stroke-width":7,fill:"none",
      "pointer-events":"stroke",style:"cursor:pointer"},group);
    svg("title",{},edge).textContent=name+" · #"+id;
-   edge.onclick=()=>select(rows.get(id));
+   edge.onclick=()=>referenceEdit?referenceEdit.pick(id):select(rows.get(id));
    const mids=xy.map((p,j)=>p.map((x,k)=>(x+xy[(j+1)%4][k])/2));
    const away=p=>Math.hypot(...sub(p,project(mid)));
    grip(id,-1,mids.sort((p,q)=>away(q)-away(p)),edge);
    if(activeId===id&&!referenceDrag){
      for(const p of xy)point(p,color);
-     const [x,y]=xy.reduce((best,p)=>p[1]<best[1]?p:best);
-     badge(x,y-11,name+" · #"+id,color,rows.get(id));
+     const [x,y]=xy.reduce((best,p)=>p[1]>best[1]?p:best);
+     labels.push([x,y+14,name+" · #"+id,color,rows.get(id)]);
    }
  }
- const seen=new Set(),labels=[];
+ const seen=new Set();
  const lanes=[];
  if(measure)for(const {a,b,d,length} of dimensions){
    const id=d.builtin_label_id??d.label_id;
@@ -1461,7 +1465,7 @@ function drawReferenceOverlay(project,svg,badge){
      const edge=svg("line",{"data-reference-line":ref.id,x1:u[0],y1:u[1],x2:v[0],y2:v[1],
        stroke:"transparent","stroke-width":8,"pointer-events":"stroke",style:"cursor:pointer"});
      svg("title",{},edge).textContent="Reference line · #"+ref.id;
-     edge.onclick=()=>select(rows.get(ref.id));
+     edge.onclick=()=>referenceEdit?referenceEdit.pick(ref.id):select(rows.get(ref.id));
      grip(ref.id,0,[u],null,a);
      grip(ref.id,1,[v],edge,b);
      if(activeId===ref.id)labels.push([v[0],v[1]-16,"Line · "+Number(Math.hypot(...sub(b,a)).toFixed(2))+" mm",color,rows.get(ref.id)]);
@@ -1639,6 +1643,7 @@ function select(r){
       [["Length",Number(Math.hypot(...end.map((x,j)=>x-start[j])).toFixed(3))+" mm"]]);
    properties(h,[["Start",fmt(start)+" mm"],["End",fmt(end)+" mm"]]);
    if(face)el("small","The dashed frame is sized for this view. The trace coordinates define the plane with its cut vector.",h);
+   referenceEdit?.inspect(r.id,d);
  }
  if(r._previewValues){
   const h=section(d,"3D preview");h.open=true;properties(h,r._previewValues);
@@ -3091,60 +3096,66 @@ function createFamilyPreview(f, scene) {
     }
     return {parts,values,changed,copies,...solveReferences(values)}
   }
-  // Invert only single-input affine paths. Evaluate unit movement through
-  // the existing datum solver so reversed normals, symmetric offsets and
-  // locks on a line endpoint use exactly the same rules as typed edits.
-  function referenceDrivers(){
-    const result=new Map(),ambiguous=new Set();
+  // Retain every independent length which can move a reference. A two-input
+  // formula is only inverted after the user picks which length may change.
+  function referenceOptions(current=base){
+    const choices=new Map(),limits=new Map(),memo=new Map();
     function register(id,end,driver){
       const token=id+":"+end;
-      if(ambiguous.has(token))return;
-      if(result.has(token)){
-        result.delete(token);ambiguous.add(token);return;
-      }
-      result.set(token,{id,end,...driver});
+      if(!choices.has(token))choices.set(token,[]);
+      choices.get(token).push({id,end,...driver});
     }
-    const memo=new Map(),limits=new Map();
-    function source(id,depth=0){
+    const union=sets=>new Set(sets.flatMap(s=>[...s]));
+    function sources(id,depth=0){
       if(memo.has(id))return memo.get(id);
       const p=params.get(id);
       if(!p||depth>32||p.reporting)return null;
-      if(controls.has(id))return p.values.some(v=>v.value_mm!=null)?id:null;
-      if(p.inputs?.length!==1||!p.calculation?.length)return null;
-      // Some cable families limit an editable diameter before deriving
-      // radius and centre height. Only invert the identity interval.
+      if(controls.has(id))return new Set(p.values.some(v=>v.value_mm!=null)?[id]:[]);
+      if(!p.calculation?.length)return p.storage==="Integer"&&!p.formula?new Set():null;
+      const refs=p.calculation.filter(([op])=>op==="ref").map(([,key])=>key);
+      if(!p.inputs?.length||p.inputs.some(k=>!refs.includes(k))||refs.some(k=>!p.inputs.includes(k)))return null;
       const input=p.inputs[0],lo=p.calculation[1]?.[1],hi=p.calculation[5]?.[1];
       if(controls.has(input)&&lo>0&&hi>lo&&p.calculation.length===11&&
         [["ref",input],["number",lo],["<",2],["number",lo],["ref",input],
          ["number",hi],[">",2],["number",hi],["ref",input],["if",3],["if",3]]
           .every(([op,n],i)=>p.calculation[i][0]===op&&p.calculation[i][1]===n)){
-        limits.set(input,[lo,hi]);return source(input,depth+1);
+        limits.set(input,[lo,hi]);return sources(input,depth+1);
       }
-      // Track degree in the one free variable. Exclude products of two
-      // variable terms, division by a variable and all branch operations.
+      // Only a constant factor or divisor is allowed. A switch may choose
+      // between affine branches when its condition is independent of length.
       const stack=[];
+      memo.set(id,null);
       for(const [op,num] of p.calculation){
-        if(op==="number")stack.push(0);
-        else if(op==="ref"&&num===p.inputs[0])stack.push(1);
-        else if((op==="neg"||op==="()")&&stack.length)continue;
-        else if(["+","-","*","/"].includes(op)&&stack.length>=2){
-          const b=stack.pop(),a=stack.pop();
-          if(op==="*"&&a*b||op==="/"&&b)return null;
-          stack.push(Math.max(a,b));
-        }else return null;
+        if(op==="number"){stack.push(new Set());continue}
+        if(op==="ref"){
+          const child=sources(num,depth+1);
+          if(!child)return null;
+          stack.push(child);continue;
+        }
+        if(!Number.isInteger(num)||num<=0||num>stack.length)return null;
+        const args=stack.splice(-num),[a,b]=args;
+        if(!["()","neg","+","-","*","/","if"].includes(op)){
+          if(args.some(s=>s.size)||!["<",">","=","not","and","or"].includes(op))return null;
+        }
+        if(op==="*"&&a.size&&b.size||op==="/"&&b.size||op==="if"&&a.size)return null;
+        stack.push(union(args));
       }
-      if(stack.length!==1||stack[0]!==1)return null;
-      const key=source(p.inputs[0],depth+1);
-      memo.set(id,key);return key;
+      if(stack.length!==1)return null;
+      memo.set(id,stack[0]);return stack[0];
     }
-    const keys=new Set(spans.filter(s=>s.labelled).map(s=>source(s.key)));
-    const anchored=new Set();
-    for(const span of spans)if(span.labelled&&source(span.key)!=null){
-      anchored.add(span.a);anchored.add(span.b);
+    const anchored=new Map();
+    for(const span of spans){
+      if(!span.labelled)continue;
+      for(const key of sources(span.key)||[]){
+        if(!anchored.has(key))anchored.set(key,new Set());
+        anchored.get(key).add(span.a);anchored.get(key).add(span.b);
+      }
     }
-    for(const key of keys){
-      if(key==null||!Number.isFinite(base.get(key)))continue;
-      const values=new Map(base),range=limits.get(key);
+    // Probe the forward datum solver, holding all other inputs at their
+    // current values. This handles paired planes and compound endpoint locks.
+    for(const [key,allowed] of anchored){
+      if(!Number.isFinite(current.get(key)))continue;
+      const values=new Map(current),range=limits.get(key);
       let moved,zero;
       try{
         if(range)calculate(values,{[key]:range[0]});
@@ -3152,7 +3163,6 @@ function createFamilyPreview(f, scene) {
         calculate(values,{[key]:values.get(key)+1});
         moved=solveReferences(values).traces;
       }catch{continue}
-      // A reference with inconsistent competing constraints is read-only.
       if(spans.some(s=>{
         const pt=id=>moved.get(id)?.[0]||origins.get(id);
         const length=Math.abs(dot(minus(pt(s.a),pt(s.b)),s.normal));
@@ -3160,7 +3170,8 @@ function createFamilyPreview(f, scene) {
       }))continue;
       for(const [id,pair] of moved){
         const plane=planes.has(id);
-        if(plane&&!anchored.has(id)||!plane&&(!locks.has(id)||angleLines.has(id)))continue;
+        if(plane&&!allowed.has(id))continue;
+        if(!plane&&(angleLines.has(id)||!locks.get(id)?.some(ref=>allowed.has(ref))))continue;
         for(const end of plane?[-1]:[0,1]){
           const j=Math.max(end,0),motion=minus(pair[j],zero.get(id)[j]);
           if(Math.hypot(...motion)>1e-6)register(id,end,{key,motion,range});
@@ -3171,9 +3182,14 @@ function createFamilyPreview(f, scene) {
       if(!controls.has(key))continue;
       for(const end of [0,1])register(id,end,{key,mid,sign});
     }
-    return result;
+    return choices;
   }
-  return {types,initial,unique,controls,counts,params,normals,solve,referenceDrivers};
+  function referenceDrivers(current){
+    const drivers=new Map();
+    for(const [key,list] of referenceOptions(current))if(list.length===1)drivers.set(key,list[0]);
+    return drivers;
+  }
+  return {types,initial,unique,controls,counts,params,normals,solve,referenceDrivers,referenceOptions};
 }
 
 function installReferences(f){
@@ -3365,7 +3381,7 @@ function installPreview(){
   let state;
   try{state=solveInputs()}
   catch(e){showMessage(e.message+" Previous geometry retained.",true);return}
-  clearUndo();displayState(state.preview,state.edited);
+  clearUndo();displayState(state.preview,state.edited);refreshDrivers();
  }
  function displayState(state,edited,keepCamera=false){
   const [changed,hidden]=updateMeshes(state,keepCamera);
@@ -3402,7 +3418,7 @@ function installPreview(){
    $("flexComputed").hidden=true;originalNote();
   }
  }
- undo.onclick=()=>{if(previous&&!referenceDrag){restoreDrag(previous);clearUndo()}};
+ undo.onclick=()=>{if(previous&&!referenceDrag){restoreDrag(previous);clearUndo();refreshDrivers()}};
  function startReference(e,driver,control){
    if(e.button!==0||!e.isPrimary||referenceDrag||drag||hand)return;
    const {key,id,range,mid}=driver,input=inputs.get(key)?.input;
@@ -3411,6 +3427,9 @@ function installPreview(){
    const original=input.valueAsNumber;
    const clamp=x=>range?Math.min(range[1],Math.max(range[0],x)):x;
    const start=clamp(original);
+   // Latch the gain on pointer-down so releasing Shift mid-drag cannot
+   // suddenly change the model by an order of magnitude.
+   const precision=e.shiftKey&&!mid;
    const session={id,key,original,before:referenceState,edited:displayedEdit,
      pointer:e.pointerId,frame:referenceFrame,x:e.clientX,y:e.clientY};
    referenceDrag=session;
@@ -3419,8 +3438,9 @@ function installPreview(){
    const drawMove=()=>{
      request=0;
      const {dx,dy,fine}=latest;
-     const step=fine ? .1 : 1;
-     let value=Math.round((start+control.change(dx,dy))/step)*step;
+     const step=precision||fine ? .1 : 1;
+     const travel=control.change(dx,dy)*(precision ? .1 : 1);
+     let value=Math.round((start+travel)/step)*step;
      value=Number(value.toFixed(3));
      if(mid)value=Number(((value%360+360)%360).toFixed(3));
      else value=clamp(Math.max(.1,value));
@@ -3433,7 +3453,7 @@ function installPreview(){
        displayState(state.preview,state.edited,true);
        accepted=true;
        readout.classList.remove("bad");
-       readout.textContent=params.get(key).name+" · "+value+(mid?"°":" mm");
+       readout.textContent=params.get(key).name+" · "+value+(mid?"°":" mm")+(precision?" · Fine":"");
      }catch(error){
        syncInput(key,last);
        readout.classList.add("bad");readout.textContent=error.message;
@@ -3458,7 +3478,8 @@ function installPreview(){
      readout.hidden=true;
      if(cancel&&accepted)restoreDrag(session);
      else if(accepted){previous=session;undo.hidden=false}
-     else if(!moved&&!cancel)select(rows.get(id));
+     else if(!moved&&!cancel)pick(id);
+     if(accepted)refreshDrivers();
      paint();
    }
    const abort=()=>finish(true);
@@ -3473,13 +3494,72 @@ function installPreview(){
    };
    overlay.onpointercancel=overlay.onlostpointercapture=event=>{if(event.pointerId===session.pointer)abort()};
  }
- const drivers=engine.referenceDrivers();
- if(drivers.size){
-   referenceEdit={drivers,start:startReference,enabled:key=>inputs.has(key)};
-   $("refHint").textContent="Drag an arrow to resize or rotate. Shift for fine steps. Esc cancels."+
-     (f.planes.length>8?" Choose All references to see every plane.":"");
+ const picker=$("refDimension"),choice=$("refDriver");
+ const drivers=new Map();
+ let choices=new Map(),focus="",linked=new Set();
+ const pick=id=>{
+   if(linked.has(id)&&picker.value!=="ref:"+id){
+     picker.value="ref:"+id;picker.dispatchEvent(new Event("change"));
+     if(compact.matches)panel("browser",true);
+   }else select(rows.get(id));
+ };
+ function chooseDriver(){
+   const token=picker.value;
+   const focused=token.startsWith("ref:")?Number(token.slice(4)):null;
+   const keep=token===focus?choice.value:"";
+   focus=token;
+   const candidates=new Set();
+   for(const list of choices.values())if(list[0].id===focused&&list.length>1){
+     for(const driver of list)if(inputs.has(driver.key))candidates.add(driver.key);
+   }
+   $("refDriverBox").hidden=!candidates.size;
+   choice.replaceChildren(new Option("Choose a parameter",""));
+   for(const key of candidates)choice.add(new Option(params.get(key).name,String(key)));
+   if(candidates.has(+keep))choice.value=keep;
+   drivers.clear();
+   for(const [name,list] of choices){
+     const active=list.length===1?list[0]:list.find(d=>d.id===focused&&choice.value===String(d.key));
+     if(active)drivers.set(name,active);
+   }
+   if(candidates.size){
+     $("refHint").textContent=choice.value?"Drag an arrow. Other inputs stay fixed. Hold Shift before dragging for fine steps.":"Choose which parameter to change, then drag an arrow.";
+   }else if(choices.size){
+     $("refHint").textContent="Drag an arrow to edit. Shift for fine steps. Esc cancels."+
+       (linked.size?" Select a ◆ reference to choose the input.":f.planes.length>8?" Choose All references to see every plane.":"");
+   }
    paint();
  }
+ function refreshDrivers(){
+   choices=engine.referenceOptions(referenceState?.values);
+   linked=new Set([...choices.values()].filter(list=>list.length>1).map(list=>list[0].id));
+   for(const option of picker.options){
+     if(!option.value.startsWith("ref:"))continue;
+     const id=Number(option.value.slice(4));
+     option.textContent=(linked.has(id)?"◆ ":"")+option.textContent.replace(/^◆ /,"");
+   }
+   chooseDriver();
+ }
+ function inspect(id,container){
+   const keys=new Set([...choices.values()].flat().filter(d=>d.id===id).map(d=>d.key));
+   if(!keys.size)return;
+   const sectionNode=section(container,"Linked inputs");sectionNode.open=true;
+   const values=[...keys].map(key=>{
+    const p=params.get(key),v=p.values.find(v=>v.type===type.value);
+    const degrees=v?.degrees!=null;
+    const value=referenceState?.values.get(key)??v?.value_mm??v?.value;
+    const amount=degrees?value*180/Math.PI:value;
+    return [p.name,Number.isFinite(amount)?Number(amount.toFixed(3))+(degrees?"°":" mm"):"—"];
+   });
+   properties(sectionNode,values);
+   for(const d of f.dimensions||[]){
+    if(d.kind!=="Linear"||!d.references?.includes(id))continue;
+    const p=params.get(d.builtin_label_id??d.label_id);
+    if(p?.formula)el("small",p.name+" = "+p.formula,sectionNode);
+   }
+ }
+ referenceEdit={drivers,get choices(){return choices},start:startReference,enabled:key=>inputs.has(key),pick,inspect};
+ choice.onchange=chooseDriver;
+ picker.addEventListener("change",chooseDriver);
  type.onchange=()=>{buildInputs();applyPreview()};
  $("flexApply").onclick=()=>{for(const {input} of inputs.values())if(!input.reportValidity())return;applyPreview()};
  fields.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();$("flexApply").click()}};
@@ -3488,12 +3568,19 @@ function installPreview(){
  tag.onclick=()=>{panel("browser",true);panelNode.open=true;panelNode.scrollIntoView({block:"nearest"})};
  $("flexRestore").onclick=()=>{
   type.value=engine.initial;buildInputs();displayed=null;
-  tag.hidden=true;$("flexComputed").hidden=true;updateMeshes(null);originalNote();
+  tag.hidden=true;$("flexComputed").hidden=true;updateMeshes(null);originalNote();refreshDrivers();
  };
  function originalNote(){
   showMessage(engine.unique?"Showing the original geometry.":"Showing the original geometry. Several types fit the saved dimensions.")
  }
- buildInputs();originalNote();
+ buildInputs();originalNote();refreshDrivers();
+ if(info.focusReference&&linked.has(info.focusReference)){
+   picker.value="ref:"+info.focusReference;
+   chooseDriver();
+   if(info.dragParameter!=null){
+     choice.value=String(info.dragParameter);chooseDriver();
+   }
+ }
 }
 try{installPreview()}catch(error){console.warn("Family preview unavailable",error)}
 function openElementLink(){
