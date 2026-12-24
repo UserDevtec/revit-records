@@ -92,13 +92,63 @@ footer{padding:5px 14px;border-top:1px solid var(--border);gap:16px;font-size:11
 #assemblyDialog::backdrop{background:#12243e55}
 .layerChart{display:flex;height:42px;border:1px solid #334455;margin:6px 0}
 .layerChart span+span{border-left:1px solid #334455}
+#familyOpen{width:100%;margin-bottom:12px;background:var(--blue);color:white;border-color:var(--blue);font-weight:600}
+#familyDialog{width:min(1120px,96vw);height:min(790px,92dvh);max-height:96dvh;max-width:98vw;border:0;border-radius:12px;padding:0;color:inherit;box-shadow:0 12px 60px #102e3c44}
+#familyDialog::backdrop{background:#102e3c80}
+#familyDialog[open]{display:flex;flex-direction:column}
+#familyBar,#familyTools,#familyPairs{display:flex;align-items:center;gap:10px;padding:12px 18px;border-bottom:1px solid var(--border)}
+#familyBar{background:#192941;color:white}#familyBar button{color:#22314b}
+#familyTitle{font-size:16px}
+#familyTools{background:#f4f7fc;flex-wrap:wrap}
+#familyTools input,#familyTools select,#familyPairs select{margin:0;width:auto;min-width:0}
+#familyTools input{flex:1 1 148px}#familyTools select{flex:0 1 166px}
+#familyPairs{padding:9px 18px;flex-wrap:wrap}
+#familyPairs label{flex:1 1 145px;min-width:0;color:var(--muted);font-size:12px}
+#familyPairs select{margin-top:4px;width:100%;color:#203557}
+#familyWork{display:grid;grid-template-columns:56% 44%;min-height:0;flex:1}
+#familyResults,#familyCard{overflow:auto;overflow-wrap:anywhere;scrollbar-gutter:stable}
+#familyResults{padding:0 0 16px 10px}
+#familyResults button,#familyHead{display:grid;grid-template-columns:46% 27% 27%;width:100%;border:0;border-bottom:1px solid #e8ecf3;border-radius:0;text-align:left;padding:10px;font-variant-numeric:tabular-nums}
+#familyResults span{padding-right:7px;min-width:0}
+#familyHead{position:sticky;top:0;background:#fff;color:var(--muted);font-size:12px;font-weight:600;box-shadow:0 1px 3px #1626550b}
+#familyResults button[aria-pressed=true]{box-shadow:inset 3px 0 var(--blue)}
+#familyResults button.changed span:last-child{font-weight:600;color:#056b61}
+#familyCard{border-left:1px solid var(--border);padding:18px 22px;background:#fafbfe}
+#familyCard h2{font-size:17px;margin:6px 0}
+#familyCard h3{margin-top:16px}
+#familyCard p{margin:6px 0}
+#familyCard code{display:block;white-space:pre-wrap;padding:10px;background:#e7f0ff;color:#1c468f;border-radius:6px}
+#familyCard button{color:#174cbe;text-align:left;overflow-wrap:anywhere;margin:2px 4px 2px 0}
+#familyCard dd{border-color:var(--border)}
+#familyCard dl{display:grid;grid-template-columns:minmax(90px,32%) 1fr;gap:2px 10px}
+#familyCard dt,#familyCard dd{margin:0;padding:4px 0}
+#familyNote{padding:10px 18px;border-top:1px solid var(--border)}
+@media(max-width:720px){
+ #familyDialog{width:98vw;height:96dvh}
+ #familyWork{grid-template-columns:100%;grid-template-rows:40% 60%}
+ #familyCard{border-left:none;border-top:1px solid var(--border);padding:12px}
+ #familyBar,#familyTools,#familyPairs,#familyNote{padding:7px 10px;gap:6px}
+ #familyBar button{padding:6px}
+ #familyTools select{flex:1 1 100px}
+ #familyPairs label{flex-basis:100px}
+ #familyCount{display:none}
+}
 </style>
 <header><b>REVIT RECORDS</b><strong id="title"></strong><a href="index.html" id="classic">Classic view</a></header>
+<dialog id="familyDialog" aria-labelledby="familyTitle">
+<div id="familyBar"><h2 id="familyTitle">Family explorer</h2><button id="familyExport">Export JSON</button><button id="familyClose">Close</button></div>
+<div id="familyTools"><input id="familySearch" type="search" aria-label="Search family" placeholder="Find a name, formula, GUID or element ID">
+<select id="familyMode" aria-label="Explore family records"></select><small id="familyCount" aria-live="polite"></small></div>
+<div id="familyPairs"><label>Type A<select id="familyA"></select></label><label>Type B<select id="familyB"></select></label></div>
+<div id="familyWork"><div id="familyResults"></div><div id="familyCard"></div></div>
+<small id="familyNote">Compare saved values. The model and dimensions show the saved geometry. Changing the comparison does not regenerate the family.</small>
+</dialog>
 <dialog id="assemblyDialog"><button id="closeCuts" style="float:right">Close</button><h2>Assembly sections</h2><select id="cutLevel" aria-label="Section detail"><option value="1">Coarse</option><option value="2">Medium</option><option value="3">Fine</option></select><p>Relative layer widths · material shading colors · patterns omitted</p><div id="cutList"></div></dialog>
 <dialog id="projectDialog" aria-labelledby="projectTitle"><div id="projectBar"><h2 id="projectTitle">Project information</h2><button id="projectSave">Export JSON</button><button id="projectClose" aria-label="Close project information">Close</button></div><div id="projectTabs"></div><div id="projectBody"></div><small id="projectHint">Read locally from the RVT. Saved reports can contain project addresses and coordinates.</small></dialog>
 <main><aside id="browser">
 <div class="paneTitle" data-icon="browser"><h2>Model browser</h2><button id="browserClose" data-icon="left" title="Hide model browser"></button></div>
 <div id="atlas" hidden></div><div class="search" data-icon="search"><input id="query" type="search" placeholder="ID, type, mark or parameter" aria-label="Search model"></div>
+<button id="familyOpen" hidden>Family explorer</button>
 <div id="graphicsPanel" hidden><label for="graphicsView">View graphics</label><select id="graphicsView"><option value="">All model geometry</option></select><small id="graphicsHint"></small></div>
 <div id="datumControls" hidden style="display:flex;flex-wrap:wrap;gap:8px;margin:12px 0"><label><input id="showGrids" type="checkbox"> Grids <small></small></label><label><input id="showLevels" type="checkbox"> Levels <small></small></label></div>
 <div id="finishPanel" hidden><label for="appearanceMode">Visual style</label><select id="appearanceMode"><option value="shaded">Shaded</option><option value="flat">Consistent colors</option><option id="assetOption" value="asset">Appearance · preview</option><option value="categories">Category colors</option></select>
@@ -336,6 +386,189 @@ function materialProperties(m){
   ["Shininess",m.shininess],["Cost",m.cost],
   ["Export to IFC",["By type","Yes","No"][m.export_to_ifc]??m.export_to_ifc]]
 }
+let openFamily, familyActions=()=>{};
+function installFamilyExplorer(f){
+ const dialog=$("familyDialog"),list=$("familyResults"),card=$("familyCard"),mode=$("familyMode"),search=$("familySearch");
+ const a=$("familyA"),b=$("familyB"),params=f.parameters,dims=f.dimensions||[],internal=f.internal_dimensions||[];
+ const all=[...params,...dims,...internal],index=new Map(all.map(p=>[p.id,p]));
+ const types=[...new Set(params.flatMap(p=>p.values.map(v=>v.type)))];
+ const values=new Map(params.map(p=>[p.id,new Map(p.values.map(v=>[v.type,v]))]));
+ const slot=(p,t)=>values.get(p.id)?.get(t.value);
+ function display(v){
+  if(!v)return "—";
+  if(v.target_name)return [v.target_family,v.target_name,"#"+v.value].filter(Boolean).join(" · ");
+  if(v.boolean!=null)return v.boolean?"Yes":"No";
+  if(v.value_mm!=null)return v.value_mm+" mm";
+  if(v.degrees!=null)return v.degrees+"°";
+  return v.value==null?"—":v.value===""?"(blank)":String(v.value)
+ }
+ const state=d=>d.locked==null?(d.segments?d.segments.length+" segments":"—"):d.locked?"Locked":"Unlocked";
+ const name=id=>index.get(id)?.name||(id===-1001306?"Length":"#"+id);
+ const differs=p=>p.values&&types.length>1&&slot(p,a)?.value!==slot(p,b)?.value;
+ const label=id=>{
+  const r=rows.get(id);
+  return (r?.name||r?.type_name||r?.family||r?.category||r?.kind||"Element")+" · #"+id
+ };
+ const reverse=new Map();
+ function connect(id,p){
+  if(!reverse.has(id))reverse.set(id,new Set());
+  reverse.get(id).add(p)
+ }
+ for(const p of params)for(const l of p.links)connect(l.owner,p);
+ for(const d of [...dims,...internal])for(const id of d.references||[])connect(id,d);
+ familyActions=(r,parent)=>{
+  for(const p of reverse.get(r.id)||[])button(p.name||p.kind+" #"+p.id,parent,()=>openFamily(p.id));
+  if(index.has(r.id))button("Explore record",parent,()=>openFamily(r.id))
+ };
+ for(const t of types)for(const picker of [a,b])picker.add(new Option(t.trim()||"(blank)",t));
+ if(types.length>1)b.selectedIndex=1;
+ const filters={
+  "All parameters":p=>true,"Different values":differs,"Formulas":p=>p.formula||p.formula_present,
+  "Shared parameters":p=>p.shared,"Instance parameters":p=>p.instance,"Linked elements":p=>p.links.length,
+  "Dimension labels":p=>p.dimension_ids?.length,"Reporting":p=>p.reporting
+ };
+ for(const key of Object.keys(filters)){
+  if(key==="All parameters"||key==="Different values"&&types.length>1||params.some(filters[key]))mode.add(new Option(key,key))
+ }
+ for(const [key,items] of [["Dimensions",dims],["Internal dimensions",internal]])if(items.length)mode.add(new Option(key,key));
+ let current=null;
+ function jump(p){
+  if(!p)return;
+  mode.value=p.values?"All parameters":internal.includes(p)?"Internal dimensions":"Dimensions";
+  search.value="";current=p;refresh(true)
+ }
+ function pill(id,parent){
+  if(index.has(id))button(name(id),parent,()=>jump(index.get(id)));
+  else el("span",name(id),parent)
+ }
+ function show(ids){
+  const found=[...new Set(ids)].map(id=>rows.get(id)).filter(r=>r&&scene.meshes[r.id]);
+  if(!found.length)return;
+  dialog.close();isolate=new Set(found.map(r=>r.id));filter();fit(found);select(found[0])
+ }
+ function showButton(ids,parent){
+  const shown=[...new Set(ids)].filter(id=>rows.has(id)&&scene.meshes[id]);
+  if(shown.length)button("Isolate in 3D · "+shown.length,parent,()=>show(shown))
+ }
+ function entity(id,parent){
+  const r=rows.get(id);
+  if(r)button(label(id),parent,()=>{if(scene.meshes[id])show([id]);else{dialog.close();select(r)}});
+  else el("p",label(id),parent)
+ }
+ function trace(p){
+  const seen=new Set(),pending=[p],ids=new Set(),targets=new Set();
+  while(pending.length){
+   const item=pending.pop();
+   if(!item||seen.has(item.id))continue;
+   seen.add(item.id);
+   for(const l of item.links)ids.add(l.owner);
+   for(const d of item.dimension_ids||[]){
+    targets.add(d);
+    for(const id of index.get(d)?.references||[])ids.add(id)
+   }
+   for(const id of item.used_by||[])pending.push(index.get(id))
+  }
+  return {seen,ids,targets}
+ }
+ function describe(p){
+  card.replaceChildren();card.scrollTop=0;
+  if(!p){el("p","No matches. Try another filter or search term.",card);return}
+  if(!p.values){
+   el("small",p.kind+" · #"+p.id,card);
+   el("h2",p.segments?state(p):display(p)==="—"?state(p):display(p),card);
+   if(internal.includes(p))el("p","Stored inside a group or embedded family. Excluded from the main dimension count.",card);
+   properties(card,[["Style ID",p.type_id],["Family ID",p.family_id],["Group ID",p.parent_id],["View ID",p.view_id],["Status",state(p)]]);
+   if(p.label_id>0||p.builtin_label_id){
+    el("h3","Parameter label",card);
+    if(p.label_name)el("p",p.label_name+" · #"+p.label_id,card);
+    else pill(p.builtin_label_id||p.label_id,card)
+   }
+   if(p.segments)properties(card,p.segments.map((v,j)=>["Span "+(j+1),display(v)+" · "+state(v)]));
+   el("h3","References in order",card);
+   if(!p.references)el("p","Reference chain unavailable",card);
+   for(const id of p.references||[])entity(id,el("div","",card));
+   showButton(p.references||[],card);return
+  }
+  el("small",[p.instance?"Instance":"Type",p.shared?"Shared":"",p.reporting?"Reporting":"","#"+p.id].filter(Boolean).join(" · "),card);
+  el("h2",p.name,card);
+  if(p.description)el("p",p.description,card);
+  const q=search.value.trim().toLowerCase();
+  const matching=q?p.values.filter(v=>(v.type+" "+display(v)).toLowerCase().includes(q)):[];
+  if(matching.length){
+   el("h3","Matching saved values · "+matching.length,card);
+   properties(card,matching.slice(0,8).map(v=>[v.type.trim()||"(blank)",display(v)]));
+   if(matching.length>8)el("small","Showing the first eight. Refine the search or expand Saved values.",card)
+  }
+  if(p.formula||p.formula_present)el("code",p.formula||"Unsupported expression",card);
+  if(p.formula_unrounded)el("small","Stored expression · "+p.formula_unrounded,card);
+  if(p.guid)properties(card,[["Shared GUID",p.guid]]);
+  for(const [title,ids] of [["Formula inputs",p.inputs],["Used in formulas",p.used_by]]){
+   if(ids?.length){el("h3",title,card);for(const id of ids)pill(id,card)}
+  }
+  if(p.links.length){
+   el("h3","Associated elements",card);
+   for(const l of p.links){const line=el("div","",card);entity(l.owner,line);el("small",l.target_name||"#"+l.id,line)}
+  }
+  if(p.dimension_ids?.length){
+   el("h3",p.reporting?"Measured by":"Labelled dimensions",card);
+   for(const id of p.dimension_ids){
+    const d=index.get(id);
+    if(d)button(d.kind+" #"+id+" · "+display(d),card,()=>jump(d))
+   }
+  }
+  const path=trace(p);
+  if(path.seen.size>1||path.ids.size){
+   el("h3","Direct and indirect links",card);
+   const count=(n,unit)=>n+" "+unit+(n===1?"":"s");
+   el("p",[count(path.seen.size-1,"dependent parameter"),count(path.targets.size,"dimension"),count(path.ids.size,"element")].join(" · "),card);
+   for(const id of path.seen)if(id!==p.id&&!p.used_by?.includes(id))pill(id,card);
+   showButton(path.ids,el("div","",card))
+  }else if(!p.dimension_ids?.length)el("p","No decoded downstream links. Other uses may exist.",card);
+  const flag=x=>x==null?null:x?"Yes":"No";
+  const meta=section(card,"Definition and storage");meta.open=true;
+  properties(meta,[["Storage",p.storage],["Group",p.group],["Data type",p.data_type],["Stored spec",p.spec!==p.data_type?p.spec:null],["Category ID",p.family_category_id],["Visible",flag(p.visible)],["User modifiable",flag(p.user_modifiable)],["Hide if empty",flag(p.hide_when_empty)],["Reporting",flag(p.reporting)]]);
+  const data=section(card,"Saved values · "+p.values.length);data.open=p.values.length<=4;
+  properties(data,p.values.map(v=>[v.type.trim()||"(blank)",display(v)]))
+ }
+ function refresh(scroll=false){
+  const q=search.value.trim().toLowerCase(),isParam=!!filters[mode.value];
+  const records=isParam?params.filter(filters[mode.value]):mode.value==="Dimensions"?dims:internal;
+  const matches=q?records.filter(p=>(JSON.stringify(p)+" "+(p.references||[]).map(label).join(" ")+" "+(p.label_id?name(p.label_id):"")).toLowerCase().includes(q)||p.values?.some(v=>display(v).toLowerCase().includes(q))):records;
+  $("familyPairs").hidden=!isParam||types.length<2;
+  $("familyCount").textContent=fmt(matches.length)+" of "+fmt(isParam?params.length:records.length);
+  if(!matches.includes(current))current=matches[0];
+  list.replaceChildren();
+  const head=el("div","",list);head.id="familyHead";
+  for(const k of isParam?["Parameter",types.length<2?"Value":"Type A",types.length<2?"Scope":"Type B"]:["Dimension","Value","Status"])el("span",k,head);
+  for(const p of matches){
+   const btn=button("",list,()=>{
+    list.querySelector('[aria-pressed=true]')?.setAttribute("aria-pressed","false");
+    btn.setAttribute("aria-pressed","true");current=p;describe(p)
+   });
+   const fields=isParam?[p.name,display(slot(p,a)),types.length<2?(p.instance?"Instance":"Type"):display(slot(p,b))]:[p.kind+" #"+p.id,display(p),state(p)];
+   for(const value of fields)el("span",value,btn);
+   btn.setAttribute("aria-pressed",String(p===current));
+   if(differs(p))btn.className="changed"
+  }
+  describe(current);
+  if(scroll)list.querySelector('[aria-pressed=true]')?.scrollIntoView({block:"center"})
+ }
+ openFamily=id=>{
+  if(!dialog.open)dialog.showModal();
+  if(index.has(id))jump(index.get(id));else refresh(true)
+ };
+ if(!params.length)mode.value="Dimensions";
+ $("familyOpen").hidden=false;$("familyOpen").onclick=()=>openFamily();
+ button("Explore "+params.length+" parameters · "+dims.length+" dimensions",$("family"),()=>openFamily());
+ for(const e of [a,b,mode])e.onchange=()=>{list.scrollTop=0;refresh()};
+ search.oninput=()=>{list.scrollTop=0;refresh()};
+ $("familyClose").onclick=()=>dialog.close();
+ $("familyExport").onclick=()=>{
+  const link=document.createElement("a");
+  link.href=URL.createObjectURL(new Blob([JSON.stringify(f,null,2)],{type:"application/json"}));
+  link.download="family_structure.json";link.click();setTimeout(()=>URL.revokeObjectURL(link.href),3000)
+ }
+}
 function familyCatalog(label,entries,describe,searchFields=false){
  if(!entries?.length)return;
  const group=section($("family"),label+" · "+fmt(entries.length));
@@ -378,8 +611,7 @@ if(info.family){
   ["Show hidden lines",v.hidden_lines],["Display model",v.display_model],
   ["Template ID",v.template==="-1"?"None":v.template],["Scope box ID",v.scope==="-1"?"None":v.scope]
  ]);
- for(let p of f.parameters){let h=section($("family"),p.name+" · "+(p.instance?"Instance":"Type"));
- properties(h,[["Storage",p.storage],["Group",p.group],["Spec",p.spec],["Formula",p.formula||(p.formula_present?"Unsupported expression":"—")],...(p.formula_unrounded?[["Stored expression",p.formula_unrounded]]:[]),...p.values.map(v=>[v.type.trim()||"(blank)",v.value_mm!=null?v.value_mm+" mm":v.value]),...p.links.map(l=>["Owner "+l.owner,l.target_name||l.id])]);if(!p.links.length)el("small","No link found",h)}
+ if(f.parameters.length||f.dimensions?.length)installFamilyExplorer(f);
  for(let [label,refs] of [["Reference planes",f.planes],["Reference lines",f.lines]]){let h=section($("family"),label+" · "+refs.length);for(let r of refs)properties(h,[[r.name||r.id,r.start.join(", ")+" → "+r.end.join(", ")+" mm"]])}
 }
 </script>
@@ -1068,6 +1300,7 @@ function select(r){
   properties(style,Object.entries(r._style).filter(([key])=>key!=="id"));
  }
  let acts=el("div","",d);acts.className="actions";
+ if(info.family)familyActions(r,acts);
  if(r.type_id&&rows.get(r.type_id)?.type_builtin_parameters){
   button("Type #"+r.type_id,acts,()=>select(rows.get(r.type_id)))
  }
@@ -1202,6 +1435,8 @@ if(info.stageExample){
 }
 if(atlas)setupAtlas();else if(info.initialView){viewPicker.value=window.siteRoute?.title==="all"?"":window.siteRoute?.title||String(info.initialView);applyView();window.graphicsReady=true}else filter();
 function openElementLink(){
+ const familyMatch=/^#(parameter|dimension)-(\d+)$/.exec(location.hash);
+ if(familyMatch&&info.family&&openFamily){openFamily(Number(familyMatch[2]));return}
  const match=/^#element-(\d+)$/.exec(location.hash);
  const row=match&&rows.get(Number(match[1]));
  if(!row||atlas)return;
