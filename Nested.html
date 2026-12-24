@@ -107,6 +107,9 @@ footer{padding:5px 14px;border-top:1px solid var(--border);gap:16px;font-size:11
 #refTools label{display:flex;align-items:center;gap:6px;margin:0;font-size:12px;font-weight:600}
 #refTools select{width:100%;margin-top:8px;font-size:12px}
 #refTools small{display:block;margin-top:6px}
+#refUndo{width:100%;margin-top:7px;font-size:12px}
+#refReadout{position:absolute;left:50%;top:12%;transform:translateX(-50%);border-radius:7px;background:#123667;color:white;font-size:13px;font-weight:600;box-shadow:0 2px 6px #15336424;padding:7px 12px;pointer-events:none;z-index:5;max-width:90%}
+#refReadout.bad{background:#962e17}
 #refLayers{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 #refLayers label{gap:4px;font-size:11px;font-weight:500;cursor:pointer}
 #refLayers input{margin:0;accent-color:currentColor}
@@ -185,7 +188,8 @@ footer{padding:5px 14px;border-top:1px solid var(--border);gap:16px;font-size:11
 <label><input id="refDims" type="checkbox" checked>Dimensions</label>
 </div>
 <select id="refDimension" aria-label="Focus on a family reference"><option value="">Overview</option></select>
-<small id="refHint">Click a plane edge or dimension to inspect it.</small></div>
+<small id="refHint">Click a plane edge or dimension to inspect it.</small>
+<button id="refUndo" type="button" hidden>Undo drag</button></div>
 </div>
 <details id="flexPanel" open hidden>
 <summary>3D preview</summary>
@@ -219,6 +223,7 @@ footer{padding:5px 14px;border-top:1px solid var(--border);gap:16px;font-size:11
 <details id="coverage"><summary>Coverage</summary><div id="counts"></div><small>Records can include types, views and annotations. A record without a mesh is not necessarily a missing solid.</small></details></aside>
 <section><canvas id="canvas" aria-label="Interactive 3D model"></canvas>
 <svg id="datums" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none" aria-label="Grids, levels and family references"></svg>
+<output id="refReadout" hidden></output>
 <nav aria-label="Views">
 <button id="browserOpen" data-icon="left" title="Model browser"></button>
 <button id="iso" data-icon="iso">3D</button><button id="top" data-icon="top">Plan</button><button id="front" data-icon="front">Front</button>
@@ -1266,6 +1271,29 @@ function drawPlaneFaces(ca,sa,ct,st){
 
 let datumBox,referenceState=null;
 const referenceNames=new Map();
+// Screen displacement per input millimetre, or a signed rotation about
+// the stored line midpoint. Use the same orthographic projection as WebGL.
+function referenceProjection(driver,project,anchor){
+ const origin=project([0,0,0]);
+ const delta=p=>project(p).map((x,i)=>x-origin[i]);
+ if(driver.motion){
+  const [x,y]=delta(driver.motion),length=x*x+y*y;
+  if(length<1e-12)return;
+  return {axis:[x,y],change:(dx,dy)=>(dx*x+dy*y)/length};
+ }
+ const [a,b]=delta([1,0,0]),[c,d]=delta([0,1,0]);
+ const det=a*d-b*c;
+ if(Math.abs(det)<.015*(a*a+b*b+c*c+d*d))return;
+ const [x,y]=anchor.map((p,j)=>p-driver.mid[j]);
+ if(Math.hypot(x,y)<1e-6)return;
+ return {axis:delta([-y,x,0]),change(dx,dy){
+   const u=x+(d*dx-c*dy)/det,v=y+(a*dy-b*dx)/det;
+   if(Math.hypot(u,v)<1e-6)return 0;
+   return driver.sign*Math.atan2(x*v-y*u,x*u+y*v)*180/Math.PI;
+ }};
+}
+let referenceEdit=null,referenceDrag=null,referenceFrame=.81;
+
 function drawReferenceOverlay(project,svg,badge){
  const f=info.family;
  if(!f||!$("refShow").checked||!datumBox)return;
@@ -1273,7 +1301,7 @@ function drawReferenceOverlay(project,svg,badge){
  const mode=$("refDimension").value,focus=Number(mode)||0;
  const single=mode.startsWith("ref:")?Number(mode.slice(4)):null;
  const traceScope=$("scope").value==="references",inScope=traceScope?new Set(visible.map(r=>r.id)):null;
- const measure=$("refDims").checked&&!traceScope&&!single;
+ const measure=$("refDims").checked&&!traceScope;
  const blue="#18549a",teal="#00766b",ink="#893c0c";
  const line=(a,b,color,width,dash="")=>{
   const [x1,y1]=a,[x2,y2]=b;
@@ -1283,6 +1311,38 @@ function drawReferenceOverlay(project,svg,badge){
  const dot=(a,b)=>a.reduce((s,x,j)=>s+x*b[j],0);
  const sub=(a,b)=>a.map((x,j)=>x-b[j]);
  const offset=(p,d,t)=>p.map((x,j)=>x+d[j]*t);
+ const grips=[],locations=[];
+ function grip(id,end,choices,edge,point){
+   const driver=referenceEdit?.drivers.get(id+":"+end);
+   if(!driver||traceScope||!referenceEdit.enabled(driver.key))return;
+   const control=referenceProjection(driver,project,point);
+   if(!control)return;
+   const title="Drag to change "+referenceNames.get(driver.key);
+   const start=e=>referenceEdit.start(e,driver,control);
+   if(edge){
+     edge.style.cursor="grab";edge.style.touchAction="none";
+     edge.onpointerdown=start;
+     edge.querySelector("title").textContent+=" · "+title;
+   }
+   const candidates=choices.filter(([x,y])=>x>12&&x<cv.clientWidth-12&&y>12&&y<cv.clientHeight-12);
+   const position=candidates.find(p=>locations.every(q=>Math.hypot(...sub(p,q))>22))||candidates[0];
+   if(!position)return;
+   locations.push(position);
+   grips.push(()=>{
+    const [x,y]=position;
+    const angle=Math.atan2(control.axis[1],control.axis[0])*180/Math.PI;
+    const g=svg("g",{"data-drag-ref":id,"data-end":end,"data-key":driver.key,
+      "aria-label":title,transform:"translate("+x+" "+y+") rotate("+angle+")",
+      style:"pointer-events:all;touch-action:none;cursor:grab"});
+    svg("title",{},g).textContent=title;
+    svg("circle",{r:12,fill:"transparent"},g);
+    const color=driver.mid?"#b55213":"#145bce";
+    svg("circle",{r:8.5,stroke:"white","stroke-width":1.6,fill:color},g);
+    svg("path",{d:"M-5 0H5 M-2 -3L-5 0 -2 3 M2 -3L5 0 2 3",stroke:"white",fill:"none",
+      "stroke-width":1.45,"stroke-linecap":"round","stroke-linejoin":"round"},g);
+    g.onpointerdown=start;
+   });
+ }
  const point=(p,color)=>svg("circle",{cx:p[0],cy:p[1],r:3.4,stroke:color,"stroke-width":1.5,fill:"white"});
  const shown=new Set(),dimensions=[],all=f.dimensions||[];
  const guides=new Map();
@@ -1291,9 +1351,16 @@ function drawReferenceOverlay(project,svg,badge){
    const face=planePatch(start,end,plane.cut_vector,datumBox,traceScope);
    if(face)guides.set(plane.id,face);
  }
- const allowed=d=>d.references?.length===2&&(d.id===focus||!focus&&(d.label_id>0||d.builtin_label_id));
+ const levelFace=id=>{
+   const r=rows.get(id);
+   if(r?.kind!=="Level"||!Number.isFinite(r.elevation_mm))return;
+   const z=r.elevation_mm;
+   return planePatch([0,0,z],[1,0,z],[0,1,0],datumBox);
+ };
+ const allowed=d=>d.references?.length===2&&(!single||d.references.includes(single))&&
+   (d.id===focus||!focus&&(d.label_id>0||d.builtin_label_id));
  for(const d of all.filter(allowed)){
-   const [a,b]=d.references.map(id=>guides.get(id));
+   const [a,b]=d.references.map(id=>guides.get(id)||levelFace(id));
    if(!a||!b||Math.abs(dot(a.n,b.n))<.99999||d.kind!=="Linear")continue;
    const length=Math.abs(a.at-b.at*Math.sign(dot(a.n,b.n)));
    if(length<.001)continue;
@@ -1305,7 +1372,7 @@ function drawReferenceOverlay(project,svg,badge){
  const selectedId=traces.has(selected?.id)?selected.id:null;
  const matches=id=>single?single===id:!focus||related.has(id);
  const eligible=id=>!traceScope||inScope.has(id);
- const activeId=single||selectedId;
+ const activeId=referenceDrag?.id||single||selectedId;
  // Preserve a readable overview on crowded families. Every plane is also
  // individually accessible, including planes with no associated dimension.
  const order=[...guides].sort(([a],[b])=>Number(b===activeId)-Number(a===activeId)||Number(shown.has(b))-Number(shown.has(a)));
@@ -1330,7 +1397,10 @@ function drawReferenceOverlay(project,svg,badge){
      "pointer-events":"stroke",style:"cursor:pointer"},group);
    svg("title",{},edge).textContent=name+" · #"+id;
    edge.onclick=()=>select(rows.get(id));
-   if(activeId===id){
+   const mids=xy.map((p,j)=>p.map((x,k)=>(x+xy[(j+1)%4][k])/2));
+   const away=p=>Math.hypot(...sub(p,project(mid)));
+   grip(id,-1,mids.sort((p,q)=>away(q)-away(p)),edge);
+   if(activeId===id&&!referenceDrag){
      for(const p of xy)point(p,color);
      const [x,y]=xy.reduce((best,p)=>p[1]<best[1]?p:best);
      badge(x,y-11,name+" · #"+id,color,rows.get(id));
@@ -1392,6 +1462,8 @@ function drawReferenceOverlay(project,svg,badge){
        stroke:"transparent","stroke-width":8,"pointer-events":"stroke",style:"cursor:pointer"});
      svg("title",{},edge).textContent="Reference line · #"+ref.id;
      edge.onclick=()=>select(rows.get(ref.id));
+     grip(ref.id,0,[u],null,a);
+     grip(ref.id,1,[v],edge,b);
      if(activeId===ref.id)labels.push([v[0],v[1]-16,"Line · "+Number(Math.hypot(...sub(b,a)).toFixed(2))+" mm",color,rows.get(ref.id)]);
    }
    if(!measure)continue;
@@ -1411,6 +1483,7 @@ function drawReferenceOverlay(project,svg,badge){
    }else if($("refLines").checked&&!dimensions.length&&activeId!==ref.id)labels.push([v[0],v[1]-16,Number(Math.hypot(...sub(b,a)).toFixed(2))+" mm",ink,rows.get(ref.id)]);
  }
  for(const args of labels)badge(...args);
+ for(const render of grips)render();
 }
 function drawDatums(ca,sa,ct,st,s){
  planeFaces.length=0;
@@ -1500,7 +1573,8 @@ function draw(pick=false){
      }
    }
  }
- const s=Math.min(w,h)*zoom*frame/radius;
+ referenceFrame=referenceDrag?.frame??frame;
+ const s=Math.min(w,h)*zoom*referenceFrame/radius;
  let ca=Math.cos(az),sa=Math.sin(az),ct=Math.cos(tilt),st=Math.sin(tilt);
  if(!pick){orient(ca,sa,ct,st);drawDatums(ca,sa,ct,st,s)}
  gl.viewport(0,0,w,h);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
@@ -1654,7 +1728,7 @@ function list(){
  if(j<visible.length){let b=button("Load more",node,()=>{b.remove();more()})}}
  more()
 }
-function filter(){
+function filter(keepCamera=false){
  $("cut").classList.toggle("on",Number($("clip").value)<100);
  let scope=$("scope").value,level=$("level").value,q=$("query").value.trim().toLowerCase(),counts=new Map();
  const ws=$("workset").value,opt=$("designOption").value,rule=$("stage").value?$("phaseRule").value:"";
@@ -1680,7 +1754,7 @@ function filter(){
  for(let [name,n] of [...counts].sort((a,b)=>b[1]-a[1])){
   let b=button("",$("cats"),()=>{cat=cat===name?"":name;filter()});b.className="cat"+(cat===name?" on":"");el("i","",b).style.background=color(name);b.title=name;el("span",name,b);el("small",fmt(n),b)
  }
- $("summary").textContent=fmt(visible.length)+" shown · "+counts.size+(counts.size===1?" category":" categories");list();select(null);updateGeometry()
+ $("summary").textContent=fmt(visible.length)+" shown · "+counts.size+(counts.size===1?" category":" categories");list();select(null);updateGeometry(keepCamera===true)
 }
 function refresh(){isolate=null;cat="";filter()}
 $("phaseRule").onchange=()=>{updateStage();refresh();finishChange()};
@@ -1891,7 +1965,7 @@ function createFamilyPreview(f, scene) {
       if(!normal||!close(normal[2],0)||!close(dot(minus(mid,plane.start),normal),0))continue;
       const sign=a===line.id?-1:1;
       const get=read(key);
-      angleLines.set(line.id,{mid,turn:v=>sign*(get(v)-d.value)});
+      angleLines.set(line.id,{mid,key,sign,turn:v=>sign*(get(v)-d.value)});
     }
     if(d.kind!=="Linear"||(!d.locked&&!params.has(key))||!normals.has(a)||!normals.has(b))continue;
     const normal=normals.get(a),x=dot(origins.get(a),normal),y=dot(origins.get(b),normal);
@@ -3017,7 +3091,89 @@ function createFamilyPreview(f, scene) {
     }
     return {parts,values,changed,copies,...solveReferences(values)}
   }
-  return {types,initial,unique,controls,counts,params,normals,solve};
+  // Invert only single-input affine paths. Evaluate unit movement through
+  // the existing datum solver so reversed normals, symmetric offsets and
+  // locks on a line endpoint use exactly the same rules as typed edits.
+  function referenceDrivers(){
+    const result=new Map(),ambiguous=new Set();
+    function register(id,end,driver){
+      const token=id+":"+end;
+      if(ambiguous.has(token))return;
+      if(result.has(token)){
+        result.delete(token);ambiguous.add(token);return;
+      }
+      result.set(token,{id,end,...driver});
+    }
+    const memo=new Map(),limits=new Map();
+    function source(id,depth=0){
+      if(memo.has(id))return memo.get(id);
+      const p=params.get(id);
+      if(!p||depth>32||p.reporting)return null;
+      if(controls.has(id))return p.values.some(v=>v.value_mm!=null)?id:null;
+      if(p.inputs?.length!==1||!p.calculation?.length)return null;
+      // Some cable families limit an editable diameter before deriving
+      // radius and centre height. Only invert the identity interval.
+      const input=p.inputs[0],lo=p.calculation[1]?.[1],hi=p.calculation[5]?.[1];
+      if(controls.has(input)&&lo>0&&hi>lo&&p.calculation.length===11&&
+        [["ref",input],["number",lo],["<",2],["number",lo],["ref",input],
+         ["number",hi],[">",2],["number",hi],["ref",input],["if",3],["if",3]]
+          .every(([op,n],i)=>p.calculation[i][0]===op&&p.calculation[i][1]===n)){
+        limits.set(input,[lo,hi]);return source(input,depth+1);
+      }
+      // Track degree in the one free variable. Exclude products of two
+      // variable terms, division by a variable and all branch operations.
+      const stack=[];
+      for(const [op,num] of p.calculation){
+        if(op==="number")stack.push(0);
+        else if(op==="ref"&&num===p.inputs[0])stack.push(1);
+        else if((op==="neg"||op==="()")&&stack.length)continue;
+        else if(["+","-","*","/"].includes(op)&&stack.length>=2){
+          const b=stack.pop(),a=stack.pop();
+          if(op==="*"&&a*b||op==="/"&&b)return null;
+          stack.push(Math.max(a,b));
+        }else return null;
+      }
+      if(stack.length!==1||stack[0]!==1)return null;
+      const key=source(p.inputs[0],depth+1);
+      memo.set(id,key);return key;
+    }
+    const keys=new Set(spans.filter(s=>s.labelled).map(s=>source(s.key)));
+    const anchored=new Set();
+    for(const span of spans)if(span.labelled&&source(span.key)!=null){
+      anchored.add(span.a);anchored.add(span.b);
+    }
+    for(const key of keys){
+      if(key==null||!Number.isFinite(base.get(key)))continue;
+      const values=new Map(base),range=limits.get(key);
+      let moved,zero;
+      try{
+        if(range)calculate(values,{[key]:range[0]});
+        zero=solveReferences(values).traces;
+        calculate(values,{[key]:values.get(key)+1});
+        moved=solveReferences(values).traces;
+      }catch{continue}
+      // A reference with inconsistent competing constraints is read-only.
+      if(spans.some(s=>{
+        const pt=id=>moved.get(id)?.[0]||origins.get(id);
+        const length=Math.abs(dot(minus(pt(s.a),pt(s.b)),s.normal));
+        return !matches(length,s.labelled?values.get(s.key):s.saved);
+      }))continue;
+      for(const [id,pair] of moved){
+        const plane=planes.has(id);
+        if(plane&&!anchored.has(id)||!plane&&(!locks.has(id)||angleLines.has(id)))continue;
+        for(const end of plane?[-1]:[0,1]){
+          const j=Math.max(end,0),motion=minus(pair[j],zero.get(id)[j]);
+          if(Math.hypot(...motion)>1e-6)register(id,end,{key,motion,range});
+        }
+      }
+    }
+    for(const [id,{mid,sign,key}] of angleLines){
+      if(!controls.has(key))continue;
+      for(const end of [0,1])register(id,end,{key,mid,sign});
+    }
+    return result;
+  }
+  return {types,initial,unique,controls,counts,params,normals,solve,referenceDrivers};
 }
 
 function installReferences(f){
@@ -3025,6 +3181,7 @@ function installReferences(f){
  const refShow=$("refShow"),refSelect=$("refDimension");
  const planes=f.planes.filter(p=>planePatch(p.start,p.end,p.cut_vector,[[0,0,0],[1,1,1]]));
  const known=new Set(planes.map(p=>p.id));
+ for(const r of rows.values())if(r.kind==="Level"&&Number.isFinite(r.elevation_mm))known.add(r.id);
  for(const p of [...(f.parameters||[]),...(f.builtin_controls||[])])referenceNames.set(p.id,p.name);
  function options(title,items,label,value){
   if(!items.length)return;
@@ -3084,7 +3241,7 @@ function installPreview(){
   }
  }
  if(originalHidden.size)filter();
- let displayed=null;
+ let displayed=null,displayedEdit=false;
  const typeLabel=t=>t.trim()||"(blank)";
  panelNode.hidden=false;
  for(const t of engine.types)type.add(new Option(typeLabel(t),t));
@@ -3100,6 +3257,7 @@ function installPreview(){
   result.classList.toggle("bad",error);result.textContent=text
  }
  function buildInputs(){
+  clearUndo();
   fields.replaceChildren();inputs.clear();
   for(const id of engine.controls){
    const p=params.get(id),v=p.values.find(v=>v.type===type.value);
@@ -3112,18 +3270,19 @@ function installPreview(){
    else if(p.storage==="Integer"){input.step=1;input.value=v.value;input.required=true}
    else{input.step="any";input.value=v.degrees??v.value_mm;input.required=true}
    input.title=p.description||p.name;
+   let dial;
    if(v.degrees!=null){
-    const dial=el("input","",fields);
+    dial=el("input","",fields);
     dial.type="range";dial.min=0;dial.max=359;dial.step=1;dial.value=v.degrees;
     dial.setAttribute("aria-label",p.name+" angle in degrees");
     input.oninput=()=>{if(input.value!=="")dial.value=input.value};
     dial.oninput=()=>{input.value=dial.value};
     dial.onchange=()=>$("flexApply").click();
    }
-   inputs.set(id,{input,initial:toggle?Number(v.boolean):input.valueAsNumber});
+   inputs.set(id,{input,dial,initial:toggle?Number(v.boolean):input.valueAsNumber});
   }
  }
- function updateMeshes(state){
+ function updateMeshes(state,keepCamera=false){
   const keep=selected;
   referenceState=state;
   for(const trace of [...f.planes,...f.lines]){
@@ -3190,23 +3349,29 @@ function installPreview(){
   compileMeshes();
   for(const r of rows.values())if(r._box&&r._style)paintFinish(r,r._style);
   gl.bufferSubData(gl.ARRAY_BUFFER,0,verts);
-  filter();
+  filter(keepCamera);
   if(keep&&(visible.includes(keep)||traces.has(keep.id)))select(keep);
   return [changed,hidden]
  }
- function applyPreview(){
+ function solveInputs(){
   const edits={};
   for(const [id,{input,initial}] of inputs){
    const value=input.type==="checkbox"?Number(input.checked):input.valueAsNumber;
    if(value!==initial)edits[id]=value
   }
+  return {preview:engine.solve(type.value,edits),edited:Object.keys(edits).length>0};
+ }
+ function applyPreview(){
   let state;
-  try{state=engine.solve(type.value,edits)}
+  try{state=solveInputs()}
   catch(e){showMessage(e.message+" Previous geometry retained.",true);return}
-  const [changed,hidden]=updateMeshes(state);
-  displayed=type.value;
+  clearUndo();displayState(state.preview,state.edited);
+ }
+ function displayState(state,edited,keepCamera=false){
+  const [changed,hidden]=updateMeshes(state,keepCamera);
+  displayed=type.value;displayedEdit=edited;
   tag.hidden=false;
-  tag.textContent="Preview · "+typeLabel(displayed)+(Object.keys(edits).length?" · Edited":"");
+  tag.textContent="Preview · "+typeLabel(displayed)+(edited?" · Edited":"");
   output.replaceChildren();
   const values=[];
   for(const [id,value] of state.values){
@@ -3219,12 +3384,106 @@ function installPreview(){
   const sections=[...state.parts.values()].filter(p=>p.contours&&!p.hidden);
   const openings=sections.reduce((n,p)=>n+p.contours.length-1,0);
   showMessage((sections.length?openings+(openings===1?" opening · ":" openings · "):"")+changed+" reshaped or moved · "+hidden+" hidden"+(generated.length?" · "+generated.length+" added":""));
-  if(compact.matches)panel("browser",false)
+  if(compact.matches&&!keepCamera)panel("browser",false)
+ }
+ const undo=$("refUndo"),readout=$("refReadout");
+ let previous=null;
+ function clearUndo(){previous=null;undo.hidden=true}
+ function syncInput(id,n){
+  const entry=inputs.get(id);
+  entry.input.value=String(n);
+  if(entry.dial)entry.dial.value=n;
+ }
+ function restoreDrag(snapshot){
+  syncInput(snapshot.key,snapshot.original);
+  if(snapshot.before)displayState(snapshot.before,snapshot.edited,true);
+  else{
+   updateMeshes(null,true);displayed=null;tag.hidden=true;
+   $("flexComputed").hidden=true;originalNote();
+  }
+ }
+ undo.onclick=()=>{if(previous&&!referenceDrag){restoreDrag(previous);clearUndo()}};
+ function startReference(e,driver,control){
+   if(e.button!==0||!e.isPrimary||referenceDrag||drag||hand)return;
+   const {key,id,range,mid}=driver,input=inputs.get(key)?.input;
+   if(!input||!Number.isFinite(input.valueAsNumber))return;
+   e.preventDefault();e.stopPropagation();
+   const original=input.valueAsNumber;
+   const clamp=x=>range?Math.min(range[1],Math.max(range[0],x)):x;
+   const start=clamp(original);
+   const session={id,key,original,before:referenceState,edited:displayedEdit,
+     pointer:e.pointerId,frame:referenceFrame,x:e.clientX,y:e.clientY};
+   referenceDrag=session;
+   overlay.setPointerCapture(e.pointerId);
+   let moved=false,accepted=false,request=0,latest;
+   const drawMove=()=>{
+     request=0;
+     const {dx,dy,fine}=latest;
+     const step=fine ? .1 : 1;
+     let value=Math.round((start+control.change(dx,dy))/step)*step;
+     value=Number(value.toFixed(3));
+     if(mid)value=Number(((value%360+360)%360).toFixed(3));
+     else value=clamp(Math.max(.1,value));
+     if(!Number.isFinite(value))return;
+     const last=input.valueAsNumber;
+     readout.hidden=false;
+     try{
+       syncInput(key,value);
+       const state=solveInputs();
+       displayState(state.preview,state.edited,true);
+       accepted=true;
+       readout.classList.remove("bad");
+       readout.textContent=params.get(key).name+" · "+value+(mid?"°":" mm");
+     }catch(error){
+       syncInput(key,last);
+       readout.classList.add("bad");readout.textContent=error.message;
+       showMessage(error.message+" Last valid shape retained.",true);
+     }
+   };
+   function move(event){
+     if(event.pointerId!==session.pointer)return;
+     const dx=event.clientX-session.x,dy=event.clientY-session.y;
+     if(!moved&&Math.hypot(dx,dy)<2)return;
+     moved=true;latest={dx,dy,fine:event.shiftKey};
+     if(!request)request=requestAnimationFrame(drawMove);
+   }
+   function finish(cancel){
+     if(referenceDrag!==session)return;
+     if(request){cancelAnimationFrame(request);if(!cancel)drawMove()}
+     referenceDrag=null;
+     overlay.onpointermove=overlay.onpointerup=overlay.onpointercancel=overlay.onlostpointercapture=null;
+     if(overlay.hasPointerCapture(session.pointer))overlay.releasePointerCapture(session.pointer);
+     window.removeEventListener("keydown",escape,true);
+     window.removeEventListener("blur",abort);
+     readout.hidden=true;
+     if(cancel&&accepted)restoreDrag(session);
+     else if(accepted){previous=session;undo.hidden=false}
+     else if(!moved&&!cancel)select(rows.get(id));
+     paint();
+   }
+   const abort=()=>finish(true);
+   const escape=event=>{if(event.key==="Escape"){event.preventDefault();event.stopPropagation();abort()}};
+   window.addEventListener("keydown",escape,true);
+   window.addEventListener("blur",abort);
+   overlay.onpointermove=move;
+   overlay.onpointerup=event=>{
+     if(event.pointerId!==session.pointer)return;
+     if(!latest||event.clientX!==session.x+latest.dx||event.clientY!==session.y+latest.dy)move(event);
+     finish(false);
+   };
+   overlay.onpointercancel=overlay.onlostpointercapture=event=>{if(event.pointerId===session.pointer)abort()};
+ }
+ const drivers=engine.referenceDrivers();
+ if(drivers.size){
+   referenceEdit={drivers,start:startReference,enabled:key=>inputs.has(key)};
+   $("refHint").textContent="Drag an arrow to resize or rotate. Shift for fine steps. Esc cancels."+
+     (f.planes.length>8?" Choose All references to see every plane.":"");
+   paint();
  }
  type.onchange=()=>{buildInputs();applyPreview()};
  $("flexApply").onclick=()=>{for(const {input} of inputs.values())if(!input.reportValidity())return;applyPreview()};
  fields.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();$("flexApply").click()}};
- fields.oninput=()=>showMessage("Select Update 3D to apply your edits.");
+ fields.oninput=()=>{clearUndo();showMessage("Select Update 3D to apply your edits.")};
  fields.onchange=e=>{if(e.target.type==="checkbox")$("flexApply").click()};
  tag.onclick=()=>{panel("browser",true);panelNode.open=true;panelNode.scrollIntoView({block:"nearest"})};
  $("flexRestore").onclick=()=>{
