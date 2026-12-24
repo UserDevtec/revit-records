@@ -45,6 +45,8 @@ TAGS = {
     "fe07",
     "130d",
     "170d",
+    "cc00",
+    "a70c",
     "180d",
     "e008",
     "e108",
@@ -298,15 +300,10 @@ def material_catalog(builtins):
 def decode(data, records, items, builtins):
     library, graphics = [], []
     materials = material_catalog(builtins)
-    phases, views, sheets, locations, revisions, ports, types = (
-        {},
-        {},
-        {},
-        {},
-        {},
-        {},
-        {},
-    )
+    from revit_records.decode.lifecycle import phase_catalog
+
+    phases, phase_filters = phase_catalog(records)
+    views, sheets, locations, revisions, ports, types = {}, {}, {}, {}, {}, {}
     levels = {r["id"]: r for r in items if r["kind"] == "Level" and not r.get("nested_datum")}
     for k, v in records.items():
         tag = v[:2].hex()
@@ -330,10 +327,6 @@ def decode(data, records, items, builtins):
                     val = read_text(v, j + 8)
                     if val is not None:
                         data["information"][label] = val
-        elif tag == "170d":
-            name = read_text(v, 105)
-            if name:
-                phases[k] = dict(id=k, name=name)
         elif tag == "180d":
             vals = strings(v, 105, 5)
             if vals:
@@ -407,6 +400,8 @@ def decode(data, records, items, builtins):
             row["kind"] = types[row["type_id"]]
         if row.get("phase_id") in phases:
             row["phase"] = phases[row["phase_id"]]["name"]
+        if row.get("phase_filter_id") in phase_filters:
+            row["phase_filter"] = phase_filters[row["phase_filter_id"]]["name"]
     valid = []
     for row in ports.values():
         sheet = sheets.get(row["sheet_id"])
@@ -420,6 +415,7 @@ def decode(data, records, items, builtins):
         graphics=graphics,
         materials=materials,
         phases=list(phases.values()),
+        phase_filters=list(phase_filters.values()),
         revisions=list(revisions.values()),
         locations=list(locations.values()),
         levels=[

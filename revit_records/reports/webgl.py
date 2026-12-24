@@ -59,6 +59,14 @@ def render(folder, name, data=None):
             for r in csv.DictReader(file)
             if r["group"] == "0" and r["kind"] == "102"
         }
+    stages = {}
+    if (folder / "lifecycle.csv").exists():
+        with (folder / "lifecycle.csv").open(encoding="utf-8-sig", newline="") as file:
+            for r in csv.DictReader(file):
+                stages[int(r["id"])] = [
+                    int(r[k]) if r[k] else None for k in
+                    ("workset_id", "phase_created_id", "phase_demolished_id", "design_option_id")
+                ]
     inventory = []
     with (folder / "metadata.csv").open(encoding="utf-8-sig") as file:
         for r in csv.DictReader(file):
@@ -69,6 +77,7 @@ def render(folder, name, data=None):
                     int(r["category_id"]) if r["category_id"] else None,
                     tags.get(i),
                     json.loads(r["bounds_3d_mm"] or "null"),
+                    *stages.get(i, []),
                 ]
             )
     fam = folder / "family_structure.json"

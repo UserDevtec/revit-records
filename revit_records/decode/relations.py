@@ -273,6 +273,7 @@ class Document:
         self.definitions = {}
         self.symbol_rows = {}
         self.headers = {}
+        self.lifecycle = {}
         self.builtins = {}
         self.cached = {}
         self.record_tags = {}
@@ -337,7 +338,10 @@ class Document:
             self.cached[ident] = v
         if kind != 102:
             return
+        from revit_records.decode.lifecycle import lifecycle
+
         self.record_tags[ident] = tag
+        self.lifecycle[ident] = lifecycle(v, ident) or (None, None)
         if tag == "7a09":
             self.cad_instances[ident] = v
         if tag in ("a30a", "6e08", "c507"):
@@ -460,11 +464,6 @@ class Document:
                 h = v.find(struct.pack("<q", ident), 36, 60)
                 if h >= 0 and struct.unpack_from("<q", v, h + 56)[0] == -4:
                     obj["nested_datum"] = True
-            if obj["kind"] in ("Wall", "FamilyInstance", "Floor"):
-                anchor = v.find(bytes.fromhex("fd0201000000"), 30, 70)
-                obj["phase_created_id"], obj["phase_demolished_id"] = (
-                    struct.unpack_from("<qq", v, anchor + 46)
-                )
             if obj["kind"] == "Floor":
                 # A cut floor references the shaft sketch and the opening element.
                 for m in re.finditer(
@@ -472,6 +471,7 @@ class Document:
                 ):
                     self.shaft_links[struct.unpack("<q", m[1])[0]].append(ident)
             if obj["kind"] == "Wall":
+                anchor = v.find(bytes.fromhex("fd0201000000"), 30, 70)
                 obj["_wall_data"] = v
                 obj["_type_candidates"] = {
                     struct.unpack_from("<q", v, j)[0]: struct.unpack_from(

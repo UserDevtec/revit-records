@@ -63,7 +63,7 @@ def _decode(source, out, display_name=None):
     project_records = {}
     if source.suffix.lower() == ".rvt":
         from revit_records.decode import project_info
-    increments = history = b""
+    increments = history = partition_table = b""
     chosen = {}
     duplicates = []
     streams = []
@@ -113,6 +113,8 @@ def _decode(source, out, display_name=None):
                         continue
                     data, _ = inflate(x[x.index(b"\x1f\x8b\x08") :])
                     dumps.write(re.sub("[^a-zA-Z0-9_-]", "_", name) + ".bin", data)
+                    if name == "Global/PartitionTable":
+                        partition_table = data
                     if name == "Global/History":
                         history = data
                     if name == "Global/DocumentIncrementTable":
@@ -308,6 +310,9 @@ def _decode(source, out, display_name=None):
         details = project_info.decode(
             project, project_records, items, document.builtins
         )
+        from revit_records.decode.lifecycle import assignments
+
+        assignments(document, details, index, partition_table, items, table)
         for material in details["materials"]:
             material.update(document.appearances.get(material["id"], {}))
         (out / "project_info.json").write_text(

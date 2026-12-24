@@ -18,7 +18,7 @@ copyfile(tools / "LICENSE-pyodide.txt", out / "LICENSE-pyodide.txt")
 package = Path("revit_records")
 modules = {
     "": "__init__ reader raw_archive",
-    "decode": "__init__ builtin_fields drafting fabrication family_structure parameters project_info relations schedules semantics settings systems view_filters",
+    "decode": "__init__ builtin_fields drafting fabrication family_structure lifecycle parameters project_info relations schedules semantics settings systems view_filters",
     "geometry": "__init__ analytical flights measure mesh placements primitives ruled stair_profiles surface",
     "reports": "__init__ model drafting steel webgl",
 }
@@ -41,6 +41,7 @@ template = (package / "reports/templates/webgl.html").read_text(encoding="utf8")
 copyfile("examples/atlas/Atlas.html", out / "Atlas.html")
 for source in (
     Path("site/house.html"),
+    Path("examples/stages/Stages.html"),
     Path("examples/finishes/Finishes.html"),
     Path("examples/finishes/DetailLevels.html"),
     Path("examples/browser/DrawingSet.html"),

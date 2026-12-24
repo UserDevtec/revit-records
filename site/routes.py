@@ -16,6 +16,7 @@ DEMOS = {
     "Details": "construction-details",
     "DrawingSet": "drawing-set",
     "Filters": "view-filters",
+    "Stages": "phases-worksets",
     "Nested": "nested-families",
     "Bay": "reference-planes",
 }
