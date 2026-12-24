@@ -103,6 +103,13 @@ public static class Extractor
         }
     }
 
+    static T? Optional<T>(Func<T> get) where T : struct
+    {
+        try { return get(); }
+        catch (Autodesk.Revit.Exceptions.InvalidOperationException) { return null; }
+        catch (System.InvalidOperationException) { return null; }
+    }
+
     public static void WriteFamily(Document doc, string path)
     {
         if (!doc.IsFamilyDocument) throw new ArgumentException("Expected a family");
@@ -110,6 +117,11 @@ public static class Extractor
         var types = fm.Types.Cast<FamilyType>().ToList();
         var parameters = fm.Parameters.Cast<FamilyParameter>().Where(p => p.Id.Value > 0).Select(p => new {
             id = p.Id.Value, name = p.Definition.Name, instance = p.IsInstance, formula = p.Formula,
+            shared = p.IsShared, guid = p.IsShared ? p.GUID.ToString("D") : null,
+            data_type = p.Definition.GetDataType().TypeId, group = p.Definition.GetGroupTypeId().TypeId,
+            reporting = p.IsReporting, user_modifiable = p.UserModifiable,
+            visible = (p.Definition as InternalDefinition)?.Visible,
+            hide_when_empty = (doc.GetElement(p.Id) as SharedParameterElement)?.ShouldHideWhenNoValue(),
             links = p.AssociatedParameters.Cast<Parameter>().Select(q => new { owner = q.Element.Id.Value, id = q.Id.Value }).ToArray(),
             values = types.Select(t => new { type = t.Name, value = !t.HasValue(p) ? null : p.StorageType switch {
                 StorageType.String => (object?)t.AsString(p),
@@ -124,8 +136,19 @@ public static class Extractor
         var lines = new FilteredElementCollector(doc).OfClass(typeof(CurveElement)).OfType<ModelCurve>()
             .Where(r => r.IsReferenceLine && r.GeometryCurve.IsBound)
             .Select(r => new { id = r.Id.Value, start = Point(r.GeometryCurve.GetEndPoint(0)), end = Point(r.GeometryCurve.GetEndPoint(1)) }).ToArray();
+        var dimensions = new FilteredElementCollector(doc).OfClass(typeof(Dimension)).Cast<Dimension>()
+            .Select(d => new {
+                id = d.Id.Value, type_id = d.GetTypeId().Value,
+                label_id = Optional(() => d.FamilyLabel?.Id.Value ?? -1),
+                locked = Optional(() => d.IsLocked),
+                value = d.Value,
+                segments = d.Segments.Cast<DimensionSegment>().Select(s => new {
+                    locked = Optional(() => s.IsLocked), value = s.Value
+                }).ToArray(),
+                references = d.References?.Cast<Reference>().Select(r => r.ElementId.Value).ToArray()
+            }).ToArray();
         using var output = new FileStream(path, FileMode.CreateNew, FileAccess.Write);
-        JsonSerializer.Serialize(output, new { parameters, planes, lines });
+        JsonSerializer.Serialize(output, new { parameters, planes, lines, dimensions });
     }
 
     static object? LocationOf(Element element)

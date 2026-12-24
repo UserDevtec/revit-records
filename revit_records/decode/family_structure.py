@@ -5,6 +5,7 @@ import csv, json, math, struct, sys, re
 from revit_records.decode.parameters import definition, entries
 from revit_records.geometry.primitives import markers, line
 from pathlib import Path
+from zipfile import ZipFile
 from revit_records.decode.semantics import read_text
 from revit_records.geometry.primitives import xyz
 
@@ -72,7 +73,11 @@ def records(folder):
                 continue
             f = folder / ("p" + r["partition"] + "_0_102.bin")
             if f not in cache:
-                cache[f] = f.read_bytes()
+                if f.exists():
+                    cache[f] = f.read_bytes()
+                else:
+                    with ZipFile(folder / "raw-streams.zip") as archive:
+                        cache[f] = archive.read(f.name)
             j = int(r["payload_offset"])
             yield int(r["id"]), cache[f][j : j + int(r["size"])]
 
@@ -132,6 +137,7 @@ def formulas(data, params, defs):
         return
 
     def parse(pos):
+        inputs = {}
         queue = [[tag] for _ in range(copies) for _, _, tag in roots]
         for node_index, node in enumerate(queue):
             if node_index == copies * len(roots) and node[0].hex() == "610c":
@@ -144,6 +150,7 @@ def formulas(data, params, defs):
             tag = node[0].hex()
             if tag == "610c":
                 key = struct.unpack_from("<q", data, pos)[0]
+                inputs[id(node)] = [key]
                 pos += 8
                 if key == -1001306:
                     node.append("Length")
@@ -228,6 +235,11 @@ def formulas(data, params, defs):
             if len(node) == 2:
                 continue
             children = [x[1] for x in node[2:]]
+            inputs[id(node)] = list(
+                dict.fromkeys(
+                    k for child in node[2:] for k in inputs.get(id(child), ())
+                )
+            )
             if node[0].hex() == "6a0c":
                 node[1] = "(" + children[0] + ")"
             elif node[0].hex() == "1a11":
@@ -236,9 +248,9 @@ def formulas(data, params, defs):
                 node[1] = (" " + node[1] + " ").join(children)
             else:
                 node[1] = node[1] + "(" + ", ".join(children) + ")"
-        results = [n[1] for n in queue[: len(roots)]]
+        results = [(n[1], inputs.get(id(n), [])) for n in queue[: len(roots)]]
         if all(
-            n[1] == results[i % len(roots)]
+            (n[1], inputs.get(id(n), [])) == results[i % len(roots)]
             for i, n in enumerate(queue[: copies * len(roots)])
         ):
             return results
@@ -269,6 +281,7 @@ def formulas(data, params, defs):
         if len(candidates) == 1:
             for (_, key, _), ref in zip(roots, candidates.pop()):
                 params[key]["formula"] = defs[ref]["name"]
+                params[key]["inputs"] = [ref]
         return
     # Unary NOT can have constraint records before its trailing references.
     if len(roots) == 1 and roots[0][2].hex() == "7708":
@@ -277,6 +290,7 @@ def formulas(data, params, defs):
             key = struct.unpack_from("<q", data, len(data) - 8)[0]
             if key in defs and data.endswith(struct.pack("<q", key) * copies):
                 params[roots[0][1]]["formula"] = "not(" + defs[key]["name"] + ")"
+                params[roots[0][1]]["inputs"] = [key]
                 return
     # Literal-only queues store repeated double + counted Forge spec pairs.
     if all(t.hex() == "0c0b" for _, _, t in roots):
@@ -291,7 +305,7 @@ def formulas(data, params, defs):
         values = parse(end)
         if values:
             for (_, key, _), value in zip(roots, values):
-                params[key]["formula"] = value
+                params[key]["formula"], params[key]["inputs"] = value
         return
     # Match the leading operator and the first child descriptor.
     skip = 0
@@ -321,7 +335,7 @@ def formulas(data, params, defs):
         values = parse(hit.start() - skip)
         if values:
             for (_, key, _), value in zip(roots, values):
-                params[key]["formula"] = value
+                params[key]["formula"], params[key]["inputs"] = value
             return
 
 
@@ -349,21 +363,133 @@ def display_formula(expression, units):
     return expression
 
 
+DIMENSIONS = {
+    "ae00": "Constraint",
+    "0c0a": "Linear",
+    "360d": "Radial",
+    "9601": "Angular",
+}
+
+
+def dimension(v, ident, tags):
+    """Decode a family dimension with a counted, ordered reference chain."""
+    from revit_records.decode.family_styles import dimension_type
+
+    tag = v[:2].hex()
+    h = v.find(struct.pack("<q", ident), 36, 60)
+    if tag not in DIMENSIONS or h < 0 or len(v) < h + 71:
+        return
+    count = struct.unpack_from("<I", v, h + 67)[0]
+    if not 1 <= count <= 4096:
+        return
+    # Each witness contributes a point. Each additional span adds 148 bytes.
+    label = h + 139 + 24 * count
+    spans = max(1, count - 1)
+    if label + 148 * (spans - 1) + 36 > len(v):
+        return
+    style = dimension_type(v, tags)
+    if style is None and tag == "360d" and h + 428 <= len(v):
+        # A radial dimension may have another element ID after the type.
+        key = struct.unpack_from("<q", v, h + 408)[0]
+        if tags.get(key) == "be00":
+            style = key
+    if style is None:
+        return
+    result = dict(id=ident, type_id=style, kind=DIMENSIONS[tag])
+    owner, parent, view = struct.unpack_from("<qqq", v, h + 16)
+    result["family_id"] = owner
+    if tags.get(parent) == "de05":
+        result["parent_id"] = parent
+    if view > 0 and view in tags:
+        result["view_id"] = view
+    refs = []
+    for m in re.compile(rb"(?=(.{4}\x00{4})\xff{16})", re.S).finditer(v, h + 280):
+        key = struct.unpack("<q", m[1])[0]
+        if key > 0 and key in tags:
+            refs.append((m.start(), key))
+    if len(refs) == count and all(b[0] - a[0] == 50 for a, b in zip(refs, refs[1:])):
+        result["references"] = [key for _, key in refs]
+    segments = []
+    for j in range(spans):
+        offset = label + 148 * j
+        key = struct.unpack_from("<q", v, offset)[0]
+        lock = v[offset + 12]
+        value = struct.unpack_from("<d", v, offset + 28)[0]
+        part = {}
+        if lock in (0, 1, 2):
+            part["locked"] = lock == 1
+        if key == -1 or tags.get(key) in ("500c", "4f0c"):
+            part["label_id"] = key
+        elif key == -1001306:
+            part.update(builtin_label_id=key, label_id=-1)
+        if tag != "ae00" and math.isfinite(value) and abs(value) < 1e8:
+            part["value"] = value
+            if tag == "9601":
+                part["degrees"] = round(math.degrees(value), 6)
+            else:
+                part["value_mm"] = round(value * 304.8, 4)
+        segments.append(part)
+    if spans == 1:
+        result.update(segments[0])
+    else:
+        result["segments"] = segments
+        if all(s.get("label_id") == -1 for s in segments):
+            result["label_id"] = -1
+    return result
+
+
+def resolve_values(folder, params):
+    """Keep the original numeric IDs alongside their local material/type names."""
+    ids = {
+        v["value"]
+        for p in params.values()
+        if p["storage"] == "ElementId"
+        for v in p["values"]
+        if v["value"] > 0
+    }
+    if not ids:
+        return
+    names = {}
+    path = folder / "materials.json"
+    if path.exists():
+        for mat in json.loads(path.read_text(encoding="utf8")):
+            if mat["id"] in ids:
+                names[mat["id"]] = dict(target_name=mat["name"])
+    path = folder / "builtin_values.csv"
+    if path.exists():
+        with path.open(encoding="utf-8-sig", newline="") as file:
+            for r in csv.DictReader(file):
+                key = int(r["owner_id"])
+                if key not in ids:
+                    continue
+                field = {"-1002001": "target_name", "-1002002": "target_family"}.get(
+                    r["parameter_id"]
+                )
+                if field and r["value_internal"]:
+                    names.setdefault(key, {})[field] = r["value_internal"]
+    for p in params.values():
+        if p["storage"] == "ElementId":
+            for v in p["values"]:
+                v.update(names.get(v["value"], {}))
+
+
 def decode(folder):
-    result = dict(planes=[], lines=[], parameters=[])
+    result = dict(planes=[], lines=[], parameters=[], dimensions=[])
     with (folder / "metadata.csv").open(encoding="utf-8-sig") as file:
         categories = {int(r["id"]): r["category_id"] for r in csv.DictReader(file)}
     raw = {}
+    tags = {}
     hosts = {"9006", "c507", "bc07", "e607", "6e08"}
     units = None
     owner = None
     for i, v in records(folder):
         tag = v[:2].hex()
+        tags[i] = tag
         if tag == "1e11":
             from revit_records.decode.settings import project_units
 
             units = project_units(v)
-        if tag in hosts or tag in ("af07", "500c", "4f0c"):
+        if tag in hosts or tag in DIMENSIONS or tag in ("af07", "500c", "4f0c"):
             raw[i] = v
         if tag == "750e":
             item = plane(v, i)
@@ -379,6 +505,18 @@ def decode(folder):
                 )
     if owner not in raw or raw[owner][:2].hex() != "af07":
         return result
+    result["family_id"] = owner
+    for i, v in raw.items():
+        if tags[i] in DIMENSIONS:
+            row = dimension(v, i, tags)
+            if row:
+                group = "dimensions"
+                if row["family_id"] != owner or "parent_id" in row:
+                    group = "internal_dimensions"
+                    label = row.get("label_id")
+                    if tags.get(label) in ("500c", "4f0c"):
+                        row["label_name"] = (definition(raw[label]) or {}).get("name")
+                result.setdefault(group, []).append(row)
     defs = {}
     for i, v in raw.items():
         if v[:2].hex() not in ("500c", "4f0c"):
@@ -388,6 +526,9 @@ def decode(folder):
             continue
         spec = definition(v)
         if spec:
+            description = read_text(v, j + 67)
+            if description:
+                spec["description"] = description
             defs[i] = spec
     data = raw[owner]
     names = set()
@@ -427,11 +568,42 @@ def decode(folder):
                     ),
                 )
                 item = dict(type=name, value=slot["value"])
+                for field in (
+                    "data_type",
+                    "family_category_id",
+                    "shared",
+                    "guid",
+                    "visible",
+                    "description",
+                    "reporting",
+                    "hide_when_empty",
+                    "user_modifiable",
+                ):
+                    if field in slot:
+                        param[field] = slot[field]
                 if "value_mm" in slot:
                     item["value_mm"] = slot["value_mm"]
+                if (slot.get("spec") or "").startswith("autodesk.spec.aec:angle-"):
+                    item["degrees"] = round(math.degrees(slot["value"]), 6)
+                if slot.get("data_type") == "autodesk.spec:spec.bool-1.0.0" and slot[
+                    "value"
+                ] in (0, 1):
+                    item["boolean"] = bool(slot["value"])
                 param["values"].append(item)
             break
+    resolve_values(folder, params)
     formulas(data, params, defs)
+    for p in params.values():
+        for key in p.get("inputs", []):
+            if key in params:
+                params[key].setdefault("used_by", []).append(p["id"])
+    for dim in result["dimensions"]:
+        for part in dim.get("segments", [dim]):
+            key = part.get("label_id")
+            if key in params:
+                ids = params[key].setdefault("dimension_ids", [])
+                if dim["id"] not in ids:
+                    ids.append(dim["id"])
     if units:
         result["units"] = units
         for param in params.values():

@@ -2,6 +2,7 @@
 
 import math, re
 import struct
+from uuid import UUID
 from revit_records.decode.semantics import read_text
 
 STORAGE = {
@@ -14,6 +15,20 @@ STORAGE = {
     "1e02": "Integer",
     "ef0b": "ElementId",
     "c10b": "ElementId",
+}
+
+# Canonical Revit 2026 API names for the observed scalar class tags.
+# For dimensions the full versioned spec comes from the record itself.
+DATA_TYPES = {
+    "be02": "autodesk.spec:spec.string-2.0.0",
+    "490c": "autodesk.spec:spec.bool-1.0.0",
+    "1e02": "autodesk.spec:spec.int64-2.0.0",
+    "ef0b": "autodesk.spec.aec:material-1.0.0",
+}
+FAMILY_CATEGORIES = {
+    -2001040: "autodesk.revit.category.family:electricalEquipment-1.0.0",
+    -2009030: "autodesk.revit.category.family:structConnections-1.0.0",
+    -2000151: "autodesk.revit.category.family:genericModel-1.0.0",
 }
 
 
@@ -41,9 +56,11 @@ def definition(v):
             starts.extend([prefix + 32 + 8 * n, prefix + 32 + 8 * n + 2])
     for start in starts:
         prefix = start - (32 if shared else 11)
-        storage = STORAGE.get(v[prefix : prefix + 2].hex())
+        tag = v[prefix : prefix + 2].hex()
+        storage = STORAGE.get(tag)
         if not storage and prefixes:
-            storage = STORAGE.get(v[prefixes[-1] : prefixes[-1] + 2].hex())
+            tag = v[prefixes[-1] : prefixes[-1] + 2].hex()
+            storage = STORAGE.get(tag)
         if not storage or start < 4:
             continue
         group = read_text(v, start - 4)
@@ -55,9 +72,44 @@ def definition(v):
     else:
         return
     result = dict(name=name, storage=storage, group=group)
+    if v[:2].hex() in ("4f0c", "500c"):
+        result["shared"] = shared
+        token_pos = start + 4 + len((group + name).encode("utf-16le"))
+        token = read_text(v, token_pos)
+        if token and token.startswith(("revit.local.", "autodesk.revit.")):
+            flag = token_pos + 4 + len(token.encode("utf-16le")) + 10
+            if flag < len(v) and v[flag] in (0, 1):
+                result["visible"] = bool(v[flag])
+        if shared and start >= 32:
+            guid = UUID(bytes_le=bytes(v[start - 26 : start - 10]))
+            if (
+                guid.int
+                and token
+                and token.lower().startswith("revit.local.shared:" + guid.hex + "-")
+            ):
+                result["guid"] = str(guid)
+                for key, offset in (("hide_when_empty", 10), ("user_modifiable", 9)):
+                    if v[start - offset] in (0, 1):
+                        result[key] = bool(v[start - offset])
     spec = v.find("autodesk.spec.".encode("utf-16le"))
     if spec >= 4:
         result["spec"] = read_text(v, spec - 4)
+    if tag in DATA_TYPES:
+        result["data_type"] = DATA_TYPES[tag]
+    elif tag == "c602" and result.get("spec"):
+        # Revit 2026 maps the earlier length definition to its current
+        # equivalent. Preserve the actual file token in spec.
+        result["data_type"] = (
+            "autodesk.spec.aec:length-2.0.0"
+            if result["spec"] == "autodesk.spec.aec:length-1.0.0"
+            else result["spec"]
+        )
+    elif tag == "c10b":
+        category = struct.unpack_from("<q", v, len(v) - 8)[0]
+        if -3000000 < category < -2000000:
+            result["family_category_id"] = category
+            if category in FAMILY_CATEGORIES:
+                result["data_type"] = FAMILY_CATEGORIES[category]
     return result
 
 
@@ -95,6 +147,8 @@ def entries(v, pos, definitions):
             "ElementId": ref,
         }[spec["storage"]]
         row = dict(id=key, **spec, value=value, instance_slot=v[pos - 2] == 1)
+        if "shared" in spec and v[pos - 1] in (0, 1):
+            row["reporting"] = bool(v[pos - 1])
         if (spec.get("spec") or "").startswith("autodesk.spec.aec:length-") and abs(
             number
         ) < 1e8:

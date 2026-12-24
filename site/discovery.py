@@ -70,7 +70,7 @@ PAGES = {
     ),
     "Bay": (
         "Family reference planes",
-        "See how reference planes and constraints define a Revit family.",
+        "Open Family explorer to compare two saved Revit family types, follow a formula and find the extrusion connected to a depth parameter.",
     ),
 }
 

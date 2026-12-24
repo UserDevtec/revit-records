@@ -13,32 +13,112 @@ th,td{text-align:right;padding:13px 10px;border-bottom:1px solid #e6ecf2}
 th{font-size:13px;background:#edf3fa}th:first-child,td:first-child{text-align:left;padding-left:18px;overflow-wrap:anywhere;min-width:245px}
 tr:hover{background:#f5faff}a{color:#1356ad;text-decoration:none;font-weight:600}a:hover{text-decoration:underline}
 small{display:block;margin:4px 0 0}#summary{font-size:14px}
+.modes{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
+button{font:inherit;border:1px solid #cad7e6;color:#204575;background:white;border-radius:7px;padding:8px 13px;cursor:pointer}
+button[aria-pressed=true]{color:white;background:#154daf;border-color:#154daf}
+code{font-size:13px;color:#245776;user-select:all;white-space:nowrap}
+details{text-align:left}summary{cursor:pointer;color:#175ab2;white-space:nowrap}
+details a{display:block;font-size:13px;margin:6px 0;overflow-wrap:anywhere;min-width:210px}
+#hint{font-size:14px}
 </style>
 <main><header>REVIT RECORDS</header><h1>Family library</h1>
-<p>Open a family to inspect its 3D model, type values and parameter links.</p>
-<nav><input type="search" id="query" aria-label="Search library" placeholder="Search families, types, parameters or formulas">
-<select id="filter" aria-label="Filter families"><option value="">All families</option><option value="links">With parameter links</option><option value="formulas">With formulas</option><option value="instance">With instance parameters</option><option value="multi">Multiple types</option></select></nav>
+<p>Open a family to compare types, follow a formula or inspect the references behind a dimension.</p>
+<div class="modes" id="modes"></div>
+<nav><input type="search" id="query" aria-label="Search library" placeholder="Search names, values, descriptions, formulas or GUIDs">
+<select id="filter" aria-label="Filter families"><option value="">All families</option><option value="links">With parameter links</option><option value="formulas">With formulas</option><option value="instance">With instance parameters</option><option value="multi">Multiple types</option><option value="varies">Different type values</option><option value="reporting">Reporting parameters</option><option value="dimensions">Labelled dimensions</option><option value="locks">Locked dimensions</option></select>
+<button id="export">Export index</button></nav>
+<p id="hint"></p>
 <p id="summary" aria-live="polite"></p>
-<article><table><thead><tr><th>Family</th><th>Types</th><th>Parameters</th><th>Formulas</th><th>Links</th><th>Planes &amp; lines</th></tr></thead><tbody id="results"></tbody></table></article></main>
+<article><table><thead id="head"></thead><tbody id="results"></tbody></table></article></main>
 <script>
 const families=__FAMILIES__;
 const byId=id=>document.getElementById(id);
+const guids=new Map(),names=new Map();
+for(const f of families)for(const p of f.params)if(p.guid){
+ if(!guids.has(p.guid))guids.set(p.guid,new Map());
+ if(!names.has(p.name))names.set(p.name,new Set());
+ names.get(p.name).add(p.guid);
+ const labels=guids.get(p.guid);
+ if(!labels.has(p.name))labels.set(p.name,[]);
+ labels.get(p.name).push({f,p})
+}
+const collisions=[...names].filter(([,ids])=>ids.size>1).length;
+const aliases=[...guids].filter(([,labels])=>labels.size>1).length;
+const tabs=["Families · "+families.length,"Shared GUIDs · "+guids.size,"Same name, different GUIDs · "+collisions,"Same GUID, different names · "+aliases];
+let tab=0;
+for(const [i,title] of tabs.entries()){
+ const b=document.createElement("button");b.textContent=title;
+ b.onclick=()=>{tab=i;show()};byId("modes").append(b)
+}
+function add(parent,tag,text){
+ const node=document.createElement(tag);node.textContent=text;parent.append(node);return node
+}
+function link(cell,f,p,text){
+ const a=add(cell,"a",text);a.href=f.url+(p?"#parameter-"+p.id:"")
+}
 function show(){
- const q=byId("query").value.trim().toLowerCase(), mode=byId("filter").value;
+ const q=byId("query").value.trim().toLowerCase(),mode=byId("filter").value;
+ const find=x=>x?.toLowerCase().includes(q);
  const body=byId("results");body.replaceChildren();
+ byId("filter").hidden=tab!==0;
+ byId("hint").textContent=["Counts cover the main family. Dimensions include constraints. Select a matching parameter to inspect its saved values.",
+  "Each GUID identifies a shared definition. Expand the family list to inspect a specific use.",
+  "These exact names occur with multiple shared identifiers. Check the GUID before combining values in a schedule.",
+  "These shared identifiers have several names. Check the definitions before renaming a parameter."][tab];
+ [...byId("modes").children].forEach((b,i)=>b.setAttribute("aria-pressed",String(tab===i)));
+ const head=byId("head");head.replaceChildren();
+ const line=head.insertRow();
+ for(const h of tab?["Parameter","Shared GUID","Families","Open in explorer"]:["Family","Types","Parameters","Formulas","Links","Dimensions","Planes & lines"])add(line,"th",h);
  let count=0,total=0;
+ if(tab){
+  const entries=[];
+  for(const [id,labels] of guids)for(const [name,uses] of labels){
+   if(tab===2&&names.get(name).size<2||tab===3&&labels.size<2)continue;
+   const hits=find(id)||find(name)?uses:uses.filter(({f,p})=>find(f.name)||find(p.description)||p.values.some(find));
+   if(hits.length)entries.push({id,name,hits})
+  }
+  entries.sort((a,b)=>tab===3?a.id.localeCompare(b.id):a.name.localeCompare(b.name));
+  for(const {id,name,hits} of entries){
+   const row=body.insertRow();row.insertCell().textContent=name;
+   add(row.insertCell(),"code",id);row.insertCell().textContent=new Set(hits.map(x=>x.f)).size;
+   const d=add(row.insertCell(),"details","");add(d,"summary","View families");
+   for(const {f,p} of hits){
+    link(d,f,p,f.name+" · #"+p.id);
+    add(d,"small",p.values.length?p.values.slice(0,3).join(" / ")+(p.values.length>3?" …":""):"(blank)")
+   }
+   total+=hits.length
+  }
+  byId("summary").textContent=entries.length+" name and GUID pairs · "+total+" parameter records";return
+ }
  for(const f of families){
-  const formulas=f.params.filter(p=>p[1]).length,links=f.params.reduce((n,p)=>n+p[2],0);
-  if(mode&&!({links,formulas,instance:f.params.some(p=>p[3]),multi:f.types.length>1})[mode])continue;
-  const matches=q?[...f.types,...f.params.map(([name,formula])=>formula?name+" = "+formula:name)].filter(s=>s.toLowerCase().includes(q)):[];
-  if(q&&!matches.length&&!f.name.toLowerCase().includes(q))continue;
-  const row=body.insertRow(),cell=row.insertCell(),a=document.createElement("a");
-  a.href=f.url;a.textContent=f.name;cell.append(a);
-  if(matches.length){const note=document.createElement("small");note.textContent=matches.slice(0,3).join(" · ");cell.append(note)}
-  for(const value of [f.types.length,f.params.length,formulas,links,f.refs])row.insertCell().textContent=value;
+  const formulas=f.params.filter(p=>p.formula).length,links=f.params.reduce((n,p)=>n+p.links,0);
+  const fields={links:"links",formulas:"formula",instance:"instance",varies:"varies",dimensions:"dimensions",reporting:"reporting"};
+  if(mode==="locks"&&!f.locked||mode==="multi"&&f.types.length<2)continue;
+  const subset=fields[mode]?f.params.filter(p=>p[fields[mode]]):f.params;
+  if(fields[mode]&&!subset.length)continue;
+  const hits=q?subset.filter(p=>[p.name,p.formula,p.guid,p.description,...p.values].some(find)):fields[mode]?subset:[];
+  const types=q?f.types.filter(find):[];
+  if(q&&!hits.length&&!find(f.name)&&!types.length)continue;
+  const cell=(body.insertRow()).insertCell(),row=cell.parentNode;
+  link(cell,f,null,f.name);
+  if(types.length)add(cell,"small",types.slice(0,3).join(" · "));
+  if(hits.length){
+   const d=add(cell,"details","");add(d,"summary",hits.length+" matching "+(hits.length===1?"parameter":"parameters"));
+   d.open=hits.length<=2;
+   for(const p of hits){
+    const example=q?p.values.find(find):null;
+    link(d,f,p,p.name+(p.formula?" = "+p.formula:"")+(example?" · "+example:""))
+   }
+  }
+  for(const value of [f.types.length,f.params.length,formulas,links,f.dimensions,f.refs])row.insertCell().textContent=value;
   count++;total+=f.params.length;
  }
  byId("summary").textContent=count+" of "+families.length+" families · "+total.toLocaleString("en-US")+" parameters";
 }
+byId("export").onclick=()=>{
+ const link=document.createElement("a");
+ link.href=URL.createObjectURL(new Blob([JSON.stringify(families,null,2)],{type:"application/json"}));
+ link.download="family_index.json";link.click();setTimeout(()=>URL.revokeObjectURL(link.href),3000)
+};
 byId("query").oninput=byId("filter").onchange=show;show();
 </script></html>

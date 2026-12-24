@@ -67,6 +67,30 @@ python -m tools.validation.comparison_view output/house
 The comparison uses the export only after decoding. Mesh checks compare the six bounding coordinates (under 0.1 mm) and summed triangle area (within 1%). They do not prove identical topology. The reference includes analytical meshes. Custom value coverage counts populated positive-ID slots on FamilyInstance and FamilySymbol in the export. Extra offline candidates are outside that metric. The separate builtins.csv lists populated negative-ID slots on walls, door instances, floors, stairs, runs and landings, including unsupported fields. Several API slots can point to the same raw type ID. Lengths use a 0.001 mm tolerance.
 
 
+## Family explorer
+
+Run `python -m tools.validation.family_structure output/case/family_structure.json reference.family.json` after extracting the RFA. The second file comes from `Extractor.WriteFamily` in a separate Revit session. The standalone reader never consumes the comparison file. The validator accepts older exports and skips fields that the API could not return. A returned zero or false still requires an explicit match.
+
+The local Revit 2026 check covered 233 files. The following counts are observations from that set. They do not measure format coverage across all families or Revit versions.
+
+| Compared with C# | Matched | Available |
+| --- | ---: | ---: |
+| Positive-ID family parameters, scope and name | 6,762 | 6,762 |
+| Parameter group, data type, visibility and reporting flag, each | 6,762 | 6,762 |
+| Shared GUID, user-modifiable flag and hide-when-empty flag, each | 5,858 | 5,858 |
+| Saved type values | 45,391 | 45,391 |
+| Formula strings | 574 | 574 |
+| Associated owner and parameter pairs | 876 | 876 |
+| Dimension IDs, styles and ordered reference ID lists, each | 1,661 | 1,661 |
+| Dimension label results, including the no-label sentinel | 616 | 616 |
+| Dimension lock results | 1,628 | 1,628 |
+| Single dimension measurements | 714 | 714 |
+| Chain segment values and locks, each | 129 | 129 |
+
+An additional fixture exercised all eight combinations of shared parameter visibility, user modification and hiding when empty. Separate element exports confirmed the names for 946 material slots and the family and type names for 393 symbol slots. Slots can reference the same target more than once.
+
+The comparison excludes built-in parameters with negative IDs and internal dimensions owned by embedded families or groups. It checks ordered element IDs, which can repeat, without identifying individual faces or edges. Formula dependencies come from decoded expression nodes. The C# comparison checks formula text and does not independently verify every dependency edge. The browser does not solve constraints or regenerate another type's geometry.
+
 ## Profile tests
 
 Run `python -m unittest tests.test_profiles tests.test_surfaces` to check the Hermite interpolation, panel selection, geometry estimates and truncated input. See [the layout notes](FORMAT.md) for the limits of each method. The offline output includes both decoded fields and estimates. In builtins.csv, fields beginning with estimated_ are derived from geometry. A missing value means the mapping exists but the reader could not supply a value. An unmapped value still needs a decoding rule.

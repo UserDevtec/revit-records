@@ -11,7 +11,10 @@
 1. **Choose a file.** Go to [Revit Records](https://userdevtec.github.io/revit-records/) and select **Open a file**. An **RVT** is a whole project. An **RFA** is a reusable component, such as a door or window.
 2. **Look around.** Drag to rotate and scroll to zoom. Select a wall, door or floor to read its properties. Use **Fit** if you lose sight of the model.
 3. **Find a drawing.** In a project, open **Project Browser** to look for floor plans, sheets and schedules. A schedule is a table of items in the project, such as a list of walls and their lengths.
-4. **Inspect a family.** In an RFA file, open **Family structure → Built-in parameters**. Search for a setting such as `Text Size`, a font name or an element ID. Expand a result to see its values. **View settings** includes scale, detail level and cropping. **Materials** includes transparency and IFC export settings.
+4. **Compare family types.** [Open the sample family](https://userdevtec.github.io/revit-records/reference-planes/) and choose **Family explorer** in the model browser. Select **LabDepth** to see how the depth changes from 600 mm to 1,030 mm. Follow **LabDouble** to see the formula, or select **Isolate in 3D** to find the extrusion.
+5. **Find a setting.** In the properties pane, open **Family structure → Built-in parameters** to search for a setting such as `Text Size`, a font name or an element ID. **View settings** includes scale, detail level and cropping. **Materials** includes transparency and IFC export settings.
+
+In your own RFA, try **Different values** to compare two saved types. **Dimensions** shows the measured references, labels and locks when available. Search by a shared parameter's GUID to check its identity across files. The 3D view shows the saved shape throughout the comparison. **Export JSON** saves the decoded family data locally and can include private names and values.
 
 No file handy? [Open the house](https://userdevtec.github.io/revit-records/four-storey-house/), turn **Levels** on and off, then select a window. The original model stays unchanged.
 

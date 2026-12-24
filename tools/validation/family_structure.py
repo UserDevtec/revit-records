@@ -15,6 +15,38 @@ def indexed(rows):
 
 def compare(model, reference):
     totals = Counter()
+
+    def field(name, item, row, key):
+        if row.get(key) is None:
+            return
+        totals[name] += 1
+        if key not in item or item[key] is None:
+            totals[name + "_missing"] += 1
+        elif item[key] == row[key]:
+            totals[name + "_matched"] += 1
+        else:
+            totals[name + "_different"] += 1
+
+    if "dimensions" in reference:
+        actual = indexed(model.get("dimensions", []))
+        expected = indexed(reference["dimensions"])
+        totals["dimensions_extra"] = len(actual.keys() - expected.keys())
+        for key, row in expected.items():
+            item = actual.get(key, {})
+            field("dimensions", item, row, "id")
+            for name in ("type_id", "locked", "references", "label_id", "value"):
+                field("dimension_" + name, item, row, name)
+            if "segments" in row:
+                parts = item.get("segments", [])
+                totals["segments_extra"] += max(0, len(parts) - len(row["segments"]))
+                for j, part in enumerate(row["segments"]):
+                    for name in ("locked", "value"):
+                        field(
+                            "segment_" + name,
+                            parts[j] if j < len(parts) else {},
+                            part,
+                            name,
+                        )
     for group in ("planes", "lines", "parameters"):
         actual = indexed(model[group])
         expected = indexed(reference[group])
@@ -39,6 +71,18 @@ def compare(model, reference):
                 and item.get("instance") == row["instance"]
             ):
                 totals["parameters_matched"] += 1
+            for name in (
+                "guid",
+                "shared",
+                "visible",
+                "reporting",
+                "hide_when_empty",
+                "data_type",
+                "group",
+            ):
+                field(name, item, row, name)
+            if row.get("shared"):
+                field("user_modifiable", item, row, "user_modifiable")
             if row["formula"]:
                 totals["formulas"] += 1
                 totals["formulas_matched"] += item.get("formula") == row["formula"]
