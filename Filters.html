@@ -330,8 +330,39 @@ function properties(parent,items){
  let dl=el("dl","",parent);for(let [key,value] of items){if(value==null)continue;el("dt",String(key).replaceAll("_"," "),dl);el("dd",String(value),dl)}
 }
 function section(parent,title){let h=el("details","",parent);el("summary",title,h);return h}
+function materialProperties(m){
+ return [["Color",m.color],["Transparency",m.transparency==null?null:m.transparency+"%"],
+  ["Glow",m.glow==null?null:m.glow?"On":"Off"],["Smoothness",m.smoothness],
+  ["Shininess",m.shininess],["Cost",m.cost],
+  ["Export to IFC",["By type","Yes","No"][m.export_to_ifc]??m.export_to_ifc]]
+}
+function familyCatalog(label,entries,describe){
+ if(!entries?.length)return;
+ const group=section($("family"),label+" · "+fmt(entries.length));
+ const input=el("input","",group),count=el("small","",group),results=el("div","",group);
+ input.type="search";input.placeholder="Find by name or ID";input.setAttribute("aria-label","Search "+label.toLowerCase());
+ input.style.cssText="width:100%;margin:8px 0";
+ function refresh(){
+  const q=input.value.trim().toLowerCase();
+  const matches=q?entries.filter(r=>(r.name+" #"+r.id).toLowerCase().includes(q)):entries;
+  results.replaceChildren();
+  count.textContent=matches.length>40?"Showing 40 of "+fmt(matches.length)+". Refine your search.":matches.length?"":"No matches";
+  for(const r of matches.slice(0,40)){
+   const card=section(results,r.name+" · #"+r.id);
+   card.open=matches.length===1;
+   properties(card,describe(r))
+  }
+ }
+ group.ontoggle=()=>{if(group.open)refresh()};input.oninput=refresh
+}
 if(info.family){
  let f=info.family;el("h3","Family structure",$("family"));
+ familyCatalog("Materials",info.materials,materialProperties);
+ familyCatalog("View settings",info.family_views,v=>[
+  ["Scale",Number(v.scale)>0?"1 : "+v.scale:null],["Detail level",["","Coarse","Medium","Fine"][v.detail]||v.detail],
+  ["Title on sheet",v.title||null],["View type ID",v.type],
+  ["Template ID",v.template==="-1"?"None":v.template],["Scope box ID",v.scope==="-1"?"None":v.scope]
+ ]);
  for(let p of f.parameters){let h=section($("family"),p.name+" · "+(p.instance?"Instance":"Type"));
  properties(h,[["Storage",p.storage],["Group",p.group],["Spec",p.spec],["Formula",p.formula||(p.formula_present?"Unsupported expression":"—")],...(p.formula_unrounded?[["Stored expression",p.formula_unrounded]]:[]),...p.values.map(v=>[v.type.trim()||"(blank)",v.value_mm!=null?v.value_mm+" mm":v.value]),...p.links.map(l=>["Owner "+l.owner,l.target_name||l.id])]);if(!p.links.length)el("small","No link found",h)}
  for(let [label,refs] of [["Reference planes",f.planes],["Reference lines",f.lines]]){let h=section($("family"),label+" · "+refs.length);for(let r of refs)properties(h,[[r.name||r.id,r.start.join(", ")+" → "+r.end.join(", ")+" mm"]])}
@@ -654,7 +685,7 @@ if(info.project){
  }],
 
  ["Revisions",()=>grid(data.revisions,["number","description","date","issued_by","issued_to","id"])],
- ["Materials",()=>catalog(data.materials,["name","color","transparency","smoothness","shininess","id"])],
+ ["Materials",()=>catalog(data.materials,["name","color","transparency","glow","smoothness","shininess","export_to_ifc","cost","id"])],
  ["Library",()=>catalog(data.library.map(r=>({...r,pattern:r.segments?.map(s=>s.kind+" "+s.length_mm+" mm").join(" / ")})),["kind","name","pattern","id"])],
  ["Graphics",()=>{
   const patterns=new Map(data.library.filter(r=>r.kind==="Line pattern").map(r=>[r.id,r.name]));
@@ -1012,7 +1043,8 @@ function select(r){
    const m=materials.get(id);if(!m)continue;
    const line=el("div","",block),chip=el("span","",line);
    chip.style.cssText="display:inline-block;width:12px;height:12px;border:1px solid #999;margin-right:6px;background:"+m.color;
-   el("span",m.name+" · "+m.color+" · "+m.transparency+"% transparent",line)
+   el("span",m.name+" · "+m.color+" · "+m.transparency+"% transparent",line);
+   if(m.glow!=null||m.export_to_ifc!=null||m.cost!=null)properties(block,materialProperties(m).slice(2))
   }
   if(r.layers)layerDiagram(block,r,detailOf(choices.find(v=>String(v.id)===viewPicker.value)))
  }
