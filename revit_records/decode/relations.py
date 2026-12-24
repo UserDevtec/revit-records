@@ -810,6 +810,14 @@ class Document:
                     cache, wall=True, repair=True, recover_tapers=True, trim_chords=True
                 )
                 faces = [face for group in groups for face in group]
+            recovered = False
+            if kind == "FreeFormElement" and b"\x04\x00\x08\x01" in cache:
+                from revit_records.geometry.surface import recover_freeform
+
+                replacement = recover_freeform(cache, faces, box)
+                if replacement:
+                    recovered = True
+                    faces = replacement
             if faces and all(
                 lo - 0.1 <= x <= hi + 0.1
                 for f in faces
@@ -825,6 +833,11 @@ class Document:
                     ),
                     _faces=faces,
                 )
+                if recovered:
+                    item.update(
+                        geometry_source="RFA curved surfaces (partial)",
+                        partial_geometry=True,
+                    )
                 if kind == "ShaftOpening":
                     # Draw the boundary of the void without filling it back in.
                     edges = {

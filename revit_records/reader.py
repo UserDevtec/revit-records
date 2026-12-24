@@ -72,6 +72,7 @@ def _decode(source, out, display_name=None, backup=None):
     pieces = []
     index = {}
     groups = defaultdict(set)
+    family_category = None
     layout = bytearray(source.read_bytes()[:512])
     with olefile.OleFileIO(str(source)) as f:
         if source.suffix.lower() == ".rvt":
@@ -80,6 +81,10 @@ def _decode(source, out, display_name=None, backup=None):
             xml = f.openstream("PartAtom").read()
             (out / "PartAtom.xml").write_bytes(xml)
             root = ET.fromstring(xml)
+            for category in root.findall("{*}category"):
+                if category.findtext("{*}scheme") == "adsk:revit:grouping":
+                    family_category = category.findtext("{*}term")
+                    break
             table(
                 "parameters",
                 "type parameter value unit datatype",
@@ -292,6 +297,14 @@ def _decode(source, out, display_name=None, backup=None):
             duplicates,
         )
     items = document.resolve(family_document=source.suffix.lower() == ".rfa")
+    if family_category and source.suffix.lower() == ".rfa":
+        for item in items:
+            if item.get("kind") in (
+                "FreeFormElement",
+                "Extrusion",
+                "GeomCombination",
+            ) and not item.get("category_id"):
+                item["family_category"] = family_category
     if source.suffix.lower() == ".rvt":
         import json
 

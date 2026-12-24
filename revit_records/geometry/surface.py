@@ -271,6 +271,7 @@ def surface_mesh(
     shaft=False,
     symbol_details=False,
     finish_ids=None,
+    freeform=False,
 ):
     tapered = {} if recover_tapers and wall else None
     planes = wall_frames(v, tapered) if wall else frames(v)
@@ -296,9 +297,12 @@ def surface_mesh(
         pattern = rb"[\x04\xe4]\x80\x08\x00"
     if embedded:
         pattern = rb"[\x04\xe4]\x02\x08\x00"
+    if freeform:
+        # Split circular rims and longitudinal seams in imported family solids.
+        pattern = rb"(?:[\x04\xe4\x24]\x82|\x24\x83|\x04\xc2)\x08\x00"
     if repair:
         repair_frames(v, planes, pattern)
-    if symbol_details:
+    if symbol_details or freeform:
         symbol_profiles(v, planes)
     elif family_symbol:
         symbol_meridians(v, planes)
@@ -378,7 +382,11 @@ def surface_mesh(
     if tapered:
         fit_tapers(planes, seams, tapered)
     fitted = fit_rims(planes, seams) if plumbing else set()
-    if symbol_details:
+    if freeform:
+        # An angle also looks like a cylinder radius. Resolve the mode
+        # against a known profile before comparing two ambiguous surfaces.
+        seams.sort(key=lambda e: sum(len(planes[k][-1] or ()) == 4 for k in e[:2]))
+    elif symbol_details:
         # Resolve ambiguous cone seams against a planar end cap first.
         seams.sort(key=lambda e: bool(planes[e[0]][-1]) and bool(planes[e[1]][-1]))
     for a, b, points, j in seams:
@@ -463,6 +471,18 @@ def surface_mesh(
                 for k, edges in group.items()
                 if rings([list(e) for e in edges])
             }
+        if freeform:
+            # A missing trim must not discard all neighbouring closed patches.
+            patches = []
+            for key, edges in group.items():
+                patch = component_mesh(planes, {key: edges}, modes, True, False, True)
+                grid = planes[key][-1]
+                if not patch and grid and len(grid) == 3:
+                    patch = trimmed_grid(grid, edges)
+                patches.extend(patch)
+            if patches:
+                components.append(patches)
+            continue
         owners = [] if finish_ids is not None else None
         faces = component_mesh(
             planes, group, modes, recover_tapers, trim_chords, symbol_details, owners
@@ -1488,3 +1508,70 @@ def filled_region(v):
     return [
         [project(planes[frame], (x, y)) for x, y, _ in f] for f in extrude(loops, 0, 0)
     ]
+
+
+def trimmed_grid(grid, edges):
+    """Join near-coincident trim endpoints in physical space on a Hermite patch."""
+    if not 3 <= len(edges) <= 128:
+        return []
+    paths = [list(edge) for edge in edges]
+    ends = []
+    for path in paths:
+        for i in (0, -1):
+            uv = path[i]
+            if any(not axis[0] - 1e-4 <= x <= axis[-1] + 1e-4
+                   for x, axis in zip(uv, grid[:2])):
+                return []
+            xyz = hermite_point(grid, *uv)
+            for other, point in ends:
+                if math.dist(other, uv) < 1e-4 and math.dist(point, xyz) < 0.01:
+                    path[i] = other
+                    break
+            else:
+                ends.append((uv, xyz))
+    loops = rings(paths)
+    if not loops:
+        return []
+    # Subdivide along knot lines to preserve curvature between trim samples.
+    faces = []
+    for quad in extrude(loops, 0, 0):
+        a, b, c, d = quad
+        xs = [a[0], *(x for x in grid[0] if a[0] < x < b[0]), b[0]]
+        for x, xx in zip(xs, xs[1:]):
+            rails = []
+            for t in (x, xx):
+                f = (t - a[0]) / (b[0] - a[0])
+                low = a[1] + f * (b[1] - a[1])
+                high = d[1] + f * (c[1] - d[1])
+                rails.append((t, low, high))
+            n = min(len(grid[1]), 32)
+            if len(faces) + n > 16384:
+                return []
+            rows = [[hermite_point(grid, t, lo + (hi - lo) * j / n)
+                     for t, lo, hi in rails] for j in range(n + 1)]
+            faces.extend([l, r, rr, ll] for (l, r), (ll, rr) in zip(rows, rows[1:]))
+    return faces
+
+
+def recover_freeform(cache, faces, box):
+    """Retry a collapsed import only when profile records can fill its missing spans."""
+    def error(mesh):
+        if not mesh:
+            return float("inf")
+        axes = ([point[i] for face in mesh for point in face] for i in range(3))
+        return max(
+            max(abs(min(axis) - lo), abs(max(axis) - hi)) / max(hi - lo, 1)
+            for axis, lo, hi in zip(axes, *box)
+        )
+
+    before = error(faces)
+    if before < 0.1:
+        return []
+    groups = surface_mesh(cache, wall=True, repair=True, recover_tapers=True, freeform=True)
+    candidate = [face for group in groups for face in group]
+    if error(candidate) >= min(before, 0.1):
+        return []
+    if not all(lo - 0.1 <= x <= hi + 0.1 for face in candidate
+               for point in face for x, lo, hi in zip(point, *box)):
+        return []
+    return candidate
