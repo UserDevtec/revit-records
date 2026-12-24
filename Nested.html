@@ -112,7 +112,8 @@ footer{padding:5px 14px;border-top:1px solid var(--border);gap:16px;font-size:11
 <select id="designOption" aria-label="Design option"><option value="">All design options</option></select>
 <label id="phaseColorLabel"><input type="checkbox" id="phaseColors"> Color by phase status</label>
 <div id="phaseKey" hidden></div>
-<small>Phase filters control visibility. Status colors are a viewer preview.</small></details>
+<small id="phaseHint">Stored phase filters control visibility and material colors. Status colors replace these for inspection.</small>
+<small id="worksetHint"></small></details>
 <select id="level" aria-label="Level"><option value="">All levels</option></select>
 <select id="scope" aria-label="Record scope"><option value="physical">Physical geometry</option><option value="volumes">Rooms and spaces</option><option value="analysis">Analytical geometry</option><option value="all">All geometry</option><option value="bounds">Bounds only</option><option value="records">Records without geometry</option></select>
 <label id="lightControl" hidden><input type="checkbox" id="light">Light distribution</label><div id="controls"><button id="all">All categories</button> <button id="reset">Reset</button></div><small id="summary"></small><div id="cats"></div>
@@ -207,6 +208,8 @@ $("phaseColorLabel").hidden=true;
 const phaseList=info.project?.phases||[], phaseRules=info.project?.phase_filters||[];
 const worksetList=info.project?.worksets||[], optionList=info.project?.design_options||[];
 const byKey=list=>new Map(list.map(row=>[row.id,row]));
+const phaseStyles=new Map((info.project?.phase_graphics||[]).filter(s=>s.mode==="Projection").map(s=>[s.status,s]));
+let activePhaseRule;
 const phaseMap=byKey(phaseList),worksetMap=byKey(worksetList),optionMap=byKey(optionList);
 function fillChoices(id,list){
  const box=$(id);box.hidden=!list.length;
@@ -221,6 +224,7 @@ fillChoices("designOption",optionList.length>1?optionList:[]);
 $("stageControls").hidden=!orderedPhases.length&&!worksetList.length&&optionList.length<2;
 function updateStage(){
  const phase=orderedPhases.find(p=>String(p.id)===$("stage").value);
+ activePhaseRule=phase&&phaseRules.find(f=>String(f.id)===$("phaseRule").value);
  $("phaseRule").disabled=!phase;
  $("phaseColorLabel").hidden=!phase;
  $("phaseKey").hidden=!phase||!$("phaseColors").checked;
@@ -232,10 +236,13 @@ function updateStage(){
   r.phase_status=start>t?"Future":end<t?"Past":start===t?(end===t?"Temporary":"New"):end===t?"Demolished":"Existing";
  }
 }
-$("stage").onchange=()=>{updateStage();$("level").onchange();if($("phaseColors").checked)finishChange()};
+$("stage").onchange=()=>{updateStage();$("level").onchange();finishChange()};
 for(let [id,category_id,tag,box,ws,created,removed,opt] of info.inventory){
  let r=rows.get(id);if(!r){r={id,category_id,kind:"Record"};rows.set(id,r)}
- if(worksetMap.has(ws)){r.workset_id=ws;r.workset=worksetMap.get(ws).name}
+ if(worksetMap.has(ws)){
+  const w=worksetMap.get(ws);r.workset_id=ws;r.workset=w.name;
+  if(w.owner_snapshot)r.workset_owner_snapshot=w.owner_snapshot
+ }
  if(optionMap.has(opt)){r.design_option_id=opt;r.design_option=optionMap.get(opt).name}
  if(phaseMap.has(created)){r.phase_created_id=created;r.phase_created=phaseMap.get(created).name;r.phase_demolished_id=removed}
  if(phaseMap.has(removed))r.phase_demolished=phaseMap.get(removed).name;
@@ -355,7 +362,8 @@ function materialRGB(m){
  return m?.color?rgbChannels(m.color):null
 }
 function paintFinish(r,style){
- const override=($("phaseColors").checked&&phasePalette[r.phase_status])||(style.surface_visible!==false&&style.surface_color)||(style.surface_background_visible!==false&&style.surface_background_color)||style.color;
+ const phaseStyle=activePhaseRule?.[r.phase_status?.toLowerCase()]==="Overridden"&&phaseStyles.get(r.phase_status);
+ const override=($("phaseColors").checked&&phasePalette[r.phase_status])||(style.surface_visible!==false&&style.surface_color)||(style.surface_background_visible!==false&&style.surface_background_color)||style.color||phaseStyle?.material_color;
  const fallback=rgbChannels(override||r.display_color||color(r.category));
  const use=!override&&visual.value!=="categories";
  let alpha=1;
@@ -437,6 +445,12 @@ $("graphicsPanel").hidden=!choices.length;
 function applyView(){
  if(info.initialView&&window.graphicsReady)window.routeSample?.({title:viewPicker.value||"all"});
  const view=choices.find(v=>String(v.id)===viewPicker.value),g=view?.visibility;
+ const hiddenSets=new Set();
+ if(view)for(const w of worksetList){
+  const mode=view.workset_overrides?.[w.id];
+  if(mode==="Hidden"||(!mode&&w.visible_by_default===false))hiddenSets.add(w.id);
+ }
+ $("worksetHint").textContent=hiddenSets.size?"Hidden in view · "+worksetList.filter(w=>hiddenSets.has(w.id)).map(w=>w.name).join(", "):"";
  $("stage").value=String(view?.phase_id??"");
  $("phaseRule").value=String(view?.phase_filter_id??"");
  updateStage();
@@ -454,7 +468,7 @@ function applyView(){
   }
  }
  for(const r of rows.values()){
-  r._hidden=hidden.has(r.id)||hiddenCats.has(r.category_id);
+  r._hidden=hiddenSets.has(r.workset_id)||hidden.has(r.id)||hiddenCats.has(r.category_id);
   if(!r._box)continue;
   const s={...categories.get(r.category_id),...styles.get(r.id),...individual.get(r.id)};
   r._style=g?s:null;
@@ -517,8 +531,14 @@ if(info.project){
  ["Phases & worksets",()=>{
   el("h3","Phases",body);grid(data.phases,["sequence","name","description","id"]);
   el("h3","Phase filters",body);grid(data.phase_filters||[],["name","existing","demolished","new","temporary","id"]);
+  el("h3","Phase graphics",body);grid(data.phase_graphics||[],["status","mode","weight","color","pattern","material_name","material_color"]);
+  el("h3","Linked phase mappings",body);grid(data.phase_mappings||[],["link","phase","host","linked","id"]);
+  el("h3","View workset overrides",body);
+  grid([...data.views,...(data.templates||[])].flatMap(v=>Object.entries(v.workset_overrides||{}).map(([k,mode])=>({view:v.name,workset:worksetMap.get(+k)?.name,mode}))),["view","workset","mode"]);
   el("h3","Design options",body);grid(data.design_options||[],["name","id"]);
-  el("h3","Worksets",body);grid(data.worksets||[],["name","kind","elements","id"])
+  el("h3","Worksets",body);
+  el("p",(data.worksets||[]).some(w=>w.owner_snapshot)?"Owner names come from a saved workset permission snapshot. They are included in downloads.":"For saved workset owners, open the RVT together with users.dat and worksetperms.dat from the same single-user backup. Saved reports include owner names.",body);
+  grid(data.worksets||[],["name","kind","visible_by_default","owner_snapshot","elements","id"])
  }],
  ["Views",()=>grid(data.views,["name","sheet_title","record_kind","kind","template","scale","level","phase","phase_filter","sheets","id"])],
  ["View Templates",()=>{
@@ -1060,7 +1080,8 @@ function filter(){
  $("summary").textContent=fmt(visible.length)+" shown · "+counts.size+" categories";list();select(null);updateGeometry()
 }
 function refresh(){isolate=null;cat="";filter()}
-$("phaseRule").onchange=$("workset").onchange=$("designOption").onchange=$("scope").onchange=$("level").onchange=$("all").onclick=refresh;
+$("phaseRule").onchange=()=>{updateStage();refresh();finishChange()};
+$("workset").onchange=$("designOption").onchange=$("scope").onchange=$("level").onchange=$("all").onclick=refresh;
 let timer;$("query").oninput=()=>{clearTimeout(timer);timer=setTimeout(refresh,160)};
 $("reset").onclick=()=>{if(atlas)return $("atlas").firstChild.click();$("phaseColors").checked=false;$("workset").value=$("designOption").value="";$("query").value="";$("scope").value=initial;$("level").value="";$("clip").value=100;az=-.63;tilt=.52;viewPicker.value="";applyView()};
 $("clip").oninput=()=>{capDirty=true;$("cut").classList.toggle("on",Number($("clip").value)<100);paint()};
@@ -1088,6 +1109,7 @@ cv.onwheel=e=>{e.preventDefault();let next=Math.max(.02,Math.min(500,zoom*Math.e
 new ResizeObserver(()=>{let d=Math.min(2,devicePixelRatio);cv.width=Math.max(1,Math.round(cv.clientWidth*d));cv.height=Math.max(1,Math.round(cv.clientHeight*d));paint()}).observe(cv);
 const initial=groups.get("physical")?"physical":Object.keys(scene.meshes).length?"all":groups.get("bounds")?"bounds":"records";
 $("scope").value=initial;
+if(info.coordinationExample)$("stageControls").open=true;
 if(info.stageExample){
  $("stageControls").open=true;
  $("phaseColors").checked=true;

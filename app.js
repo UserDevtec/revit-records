@@ -38,10 +38,11 @@ window.addEventListener("message",e=>{
 async function openFile(files) {
   const models=[...files].filter(f=>/\.(rvt|rfa)$/i.test(f.name));
   const refs=[...files].filter(f=>/\.jsonl$/i.test(f.name));
+  const permissions=[...files].filter(f=>/^(users|worksetperms)\.dat$/i.test(f.name));
   if(!files.length)return;
   const id=++request;finish();
-  if(models.length!==1||refs.length>1||files.length!==models.length+refs.length)
-    return finish("Choose one model and optionally one matching C# steel JSONL file.");
+  if(models.length!==1||refs.length>1||files.length!==models.length+refs.length+permissions.length||permissions.length&&(!/\.rvt$/i.test(models[0].name)||permissions.length!==2||new Set(permissions.map(f=>f.name.toLowerCase())).size!==2))
+    return finish("Choose one model. Optional files are a steel JSONL or both users.dat and worksetperms.dat from its backup. Owner names will be saved in the report.");
   const file=models[0];
   const header = new Uint8Array(await file.slice(0,8).arrayBuffer());
   if(id!==request)return;
@@ -56,7 +57,7 @@ async function openFile(files) {
     else if(data.page) showLocal(data.page,file.name,data.details);
     else document.querySelector("[role=status]").textContent = data.message;
   };
-  worker.postMessage({file,reference:refs[0]});
+  worker.postMessage({file,reference:refs[0],permissions});
 }
 input.onchange=()=>{openFile(input.files);input.value=""};
 let dragTimer;
