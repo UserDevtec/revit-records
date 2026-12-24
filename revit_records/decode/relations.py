@@ -307,6 +307,7 @@ class Document:
         self.appearances = {}
         self.groups = {}
         self.forms = defaultdict(list)
+        self.form_parents = {}
 
     def add(self, part, group, kind, ident, v):
         tag = v[:2].hex()
@@ -376,6 +377,11 @@ class Document:
                 self.builtins[ident] = {-1002001: label}
         if tag in ("9006", "bc07"):
             self.form_records[ident] = v
+        if tag == "6e08":
+            self.form_parents[ident] = {
+                struct.unpack("<q", m[1])[0]
+                for m in re.finditer(rb"\x7d\x9f\x0b\x00\x02\x00{7}(.{8})", v, re.S)
+            }
         if tag == "e102":
             marker = v.find(bytes.fromhex("ffffffffde02"), 90, 150)
             if marker >= 0 and marker + 10 <= len(v):
@@ -601,6 +607,7 @@ class Document:
                 embedded[fid] = self.forms[found[0]]
         lights = {}
         shapes = {}
+        repairs = {}
         for ident, v in self.instances.items():
             obj = self.items[ident]
             marker = transform_marker(v)
@@ -652,6 +659,21 @@ class Document:
                             family_symbol=family_document,
                             plumbing=category == -2001160,
                         )
+                        if family_document:
+                            from revit_records.geometry.surface import recover_symbol
+
+                            repair = recover_symbol(
+                                self.cached[geometry_id], shapes[shape_key]
+                            )
+                            if repair:
+                                shapes[shape_key], total, drawn = repair
+                                repairs[shape_key] = total, drawn
+                    if shape_key in repairs:
+                        obj["symbol_faces"], obj["symbol_faces_drawn"] = repairs[
+                            shape_key
+                        ]
+                        if obj["symbol_faces_drawn"] < obj["symbol_faces"]:
+                            obj["partial_geometry"] = True
                     if self.headers.get(ident, {}).get("category_id") == -2001120:
                         if geometry_id not in lights:
                             lights[geometry_id] = indexed_mesh(self.cached[geometry_id])
@@ -764,6 +786,7 @@ class Document:
             "ee04": "DirectShape",
             "bc07": "GeomCombination",
             "9006": "Extrusion",
+            "b00e": "Revolution",
         }
         # Construction forms belong to a definition or a combined result.
         # Keep their records but avoid drawing a second, uncut solid.
@@ -776,6 +799,19 @@ class Document:
                 if self.record_tags[k] == "bc07" and k in self.cached
             }
             separate = {k: independent_operands(v) for k, v in combinations.items()}
+            for k, parents in self.form_parents.items():
+                # The combined solid replaces the original positive operand.
+                for parent in parents.intersection(combinations):
+                    v = combinations[parent]
+                    if len(v) < 115:
+                        continue
+                    count = struct.unpack_from("<I", v, 111)[0]
+                    if count <= (len(v) - 115) // 8 and k in struct.unpack_from(
+                        f"<{count}q", v, 115
+                    ):
+                        excluded.add(k)
+                        self.builtins[k].pop(-1001807, None)
+                        break
             for k, v in self.form_records.items():
                 if self.record_tags[k] != "9006":
                     continue
@@ -790,16 +826,16 @@ class Document:
                     == "de05"
                 ):
                     excluded.add(k)
-                elif any(
-                    k in separate[parent] and struct.pack("<q", parent) in v
-                    for parent in combinations
-                ):
-                    cutters.add(k)
-                elif any(
-                    key in other and struct.pack("<q", parent) in v
-                    for parent, other in combinations.items()
-                ):
-                    excluded.add(k)
+                else:
+                    parents = [
+                        parent
+                        for parent, other in combinations.items()
+                        if key in other and struct.pack("<q", parent) in v
+                    ]
+                    if parents and all(k in separate[parent] for parent in parents):
+                        cutters.add(k)
+                    elif parents:
+                        excluded.add(k)
             for k in excluded:
                 self.items.pop(k, None)
         for ident, cache in self.cached.items():
@@ -825,6 +861,15 @@ class Document:
             # A partial cylinder can close even while the outer Hermite
             # shell is missing. Resolve the whole grid before the fallback.
             groups = []
+            if kind == "Revolution":
+                groups = surface_mesh(
+                    cache,
+                    wall=True,
+                    repair=True,
+                    recover_tapers=True,
+                    family_symbol=True,
+                    freeform=True,
+                )
             if native and b"\x01\x00\x00\x01" in cache:
                 from revit_records.geometry.surface import hermite_patches
 

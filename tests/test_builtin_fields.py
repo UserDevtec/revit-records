@@ -4,7 +4,12 @@ import math
 import struct
 import unittest
 from revit_records.decode.builtin_fields import material, stored, fields
-from revit_records.geometry.surface import chord_strips, rail_point, project, symbol_meridians
+from revit_records.geometry.surface import (
+    chord_strips,
+    rail_point,
+    project,
+    symbol_meridians,
+)
 
 
 class BuiltInTests(unittest.TestCase):
@@ -38,9 +43,22 @@ class BuiltInTests(unittest.TestCase):
         struct.pack_into("<qqI", v, 46 + 67, -1, 456, 57406)
         struct.pack_into("<qi", v, 150, -1006205, 0)
         self.assertEqual(
-            stored(v, 123), {-1006200: -1, -1002107: 456, -1001808: 57406, -1006205: 0}
+            stored(v, 123),
+            {-1006200: -1, -1002107: 456, -1001808: 57406, -1006205: 0, -1001807: 0},
         )
         self.assertFalse(stored(v[:112], 123))
+        v[46 + 87] = 1
+        self.assertEqual(stored(v, 123)[-1001807], 1)
+        v[46 + 87] = 255
+        self.assertNotIn(-1001807, stored(v, 123))
+
+    def test_material_cost(self):
+        v = bytearray(90)
+        v[71:73] = bytes.fromhex("9c0a")
+        for cost in (0.0, 29.5):
+            payload = v + struct.pack("<dq", cost, -1001205)
+            self.assertEqual(material(payload, 0)[-1001205], cost)
+            self.assertNotIn(-1001205, material(payload[:-1], 0))
 
     def test_unresolved_level(self):
         self.assertNotIn(

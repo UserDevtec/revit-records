@@ -169,6 +169,14 @@ Run `python -m tools.validation.audit_family_builtins OUTPUT REFERENCE.jsonl` af
 
 For some family symbols the ordered 7D 08 and 8B 07 references identify trailing meridian arcs and lines. Adjacent face samples constrain the reconstructed surfaces. Sparse spherical poles can close at a single point in XYZ. Some rectangular ruled patches have two dissimilar rails. Interpolate between corresponding parameters only after checking all four boundary edges. Subdivision of a sampled curved trim can otherwise introduce new extrema. For out-of-bounds free forms the reader retries with straight chords between the original trim samples.
 
+### Nested family placements and visible variants
+
+Some configurable symbols store several alternatives in the same surface cache. In the tested RFA files the counted 04 C0 lists identify active face IDs, while 04 80 lists can include other choices. When a symbol has more active solids than recovered groups or carries alternatives, the reader retries individual patches from the selected lists. For mixed representations, 04 C2 lists can accompany indexed triangles with float normals and double-precision coordinates. The reader checks the vertex and triangle counts, normal lengths and index bounds. A1 08 curve references can provide elliptical rails or revolved profiles.
+
+The viewer reports the number of active surface patches drawn after this retry. Independent indexed triangles contribute to the displayed area. A partial patch count is a reason to check the original geometry, even when the bounds and total area agree. Append `#element-123` to a standalone viewer URL to isolate element 123.
+
+In the 232-file Revit 2026 study the offline meshes and native Fine export had the same 7,694 IDs. Of these, 7,657 agreed within the existing thresholds of less than 0.1 mm on all six bounds and at most 1% on triangle area. The remaining 37 differences involved 32 free forms, four nested instances and one revolution. These comparisons do not verify topology or individual triangle correspondence. All 664 reference instance origins agreed within 0.001 mm. The independent family structure checks covered 6,756 parameter definitions, 45,385 type values, 574 formulas and 854 associations. Built-in extraction remains partial.
+
 ## Project information in RVT files
 
 The reader writes `project_info.json` and embeds it in the WebGL report. Select **Project information** to search and export it. The panel opens automatically for projects without renderable geometry. Reports can include client names, addresses, authors and coordinates. Review them before sharing.

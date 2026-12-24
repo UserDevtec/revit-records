@@ -5,13 +5,23 @@ from collections import defaultdict
 from revit_records.geometry.mesh import extrude
 
 
+def frame_start(v, pos):
+    # Face 1407 has the same low bytes as the optional class tag. A repeated
+    # frame header at +61 confirms that these bytes belong to the ID.
+    if v[pos : pos + 2] == b"\x7f\x05" and not v.startswith(
+        b"\x04\x00\x08\x00\x7f\x05\x00\x00", pos + 61
+    ):
+        return pos + 2
+    return pos
+
+
 def frames(v, tapered=None):
     found = {}
     for m in re.finditer(rb"\x04\x00\x08\x00", v):
         j = m.start()
         if j + 158 > len(v):
             continue
-        pos = j + 8 + (2 if v[j + 8 : j + 10] == b"\x7f\x05" else 0)
+        pos = frame_start(v, j + 8)
         key = struct.unpack_from("<I", v, pos)[0]
         if not 0 < key < 100000:
             continue
@@ -64,6 +74,14 @@ def project(frame, uv, cone=False):
     origin, u, w, cyl = frame
     x, y = uv
     if cyl:
+        if len(cyl) == 9:
+            radial, height, rx, ry, zx, zy = cyl[3:]
+            radius = radial + rx * math.cos(y) + ry * math.sin(y)
+            axial = height + zx * math.cos(y) + zy * math.sin(y)
+            return [
+                (o + radius * (a * math.cos(x) + b * math.sin(x)) + c * axial) * 304.8
+                for o, a, b, c in zip(origin, u, w, cyl)
+            ]
         if len(cyl) == 1:
             return rail_point(cyl[0], x, y)
         if len(cyl) == 2:
@@ -141,7 +159,7 @@ def wall_frames(v, tapered=None):
     p = frames(v, tapered)
     for m in re.finditer(rb"\x04\x00\x08\x00", v):
         j = m.start()
-        pos = j + 8 + 2 * (v[j + 8 : j + 10] == b"\x7f\x05")
+        pos = frame_start(v, j + 8)
         if pos + 150 > len(v):
             continue
         key = struct.unpack_from("<I", v, pos)[0]
@@ -273,6 +291,7 @@ def surface_mesh(
     finish_ids=None,
     freeform=False,
     patch_counts=None,
+    active_faces=None,
 ):
     tapered = {} if recover_tapers and wall else None
     planes = wall_frames(v, tapered) if wall else frames(v)
@@ -421,6 +440,10 @@ def surface_mesh(
             # knots. Require both physical endpoints to agree independently.
             spline = freeform and any(len(planes[k][-1] or ()) == 3 for k in (a, b))
             tolerance = 0.25 if freeform and (ca or cb) else 0.05
+            if active_faces is not None and (a in active_faces and b in active_faces):
+                kinds = {len(planes[k][-1] or ()) for k in (a,b)}
+                if 0 in kinds and kinds.intersection({6,7}):
+                    tolerance = 0.1
             for i, q in enumerate(points):
                 error = math.dist(
                     project(planes[a], q[:2], ca), project(planes[b], q[2:], cb)
@@ -465,7 +488,9 @@ def surface_mesh(
     # so the instance bounds can reject an entire incompatible solid.
     components = []
     hidden = hidden_faces(v) if family_symbol else set()
-    remaining = set(paths)
+    remaining = (
+        set(paths) if active_faces is None else set(paths).intersection(active_faces)
+    )
     while remaining:
         seed = min(remaining)
         stack, group = [seed], {}
@@ -503,6 +528,8 @@ def surface_mesh(
             patches = []
             for key, edges in group.items():
                 grid = planes[key][-1]
+                if active_faces is not None and (not grid or len(grid) == 4):
+                    edges = join_trim_ends(edges, planes[key], modes[key])
                 patch = (
                     refined_bend(planes[key], edges, tube=tube)
                     if grid and len(grid) == 6
@@ -535,6 +562,39 @@ def surface_mesh(
                     ids = finishes[key]
                     finish_ids.append(next(iter(ids)) if len(ids) == 1 else None)
     return components
+
+
+def join_trim_ends(edges, frame, mode):
+    """Close unique sub-0.05 mm gaps, without merging separate UV seams."""
+    points = [p for edge in edges for p in (edge[0], edge[-1])]
+    if len(points) > 256:
+        return edges
+    loose = [p for p in points if sum(math.dist(p, q) < 1e-6 for q in points) == 1]
+    if not loose:
+        return edges
+    result = [list(edge) for edge in edges]
+    while loose:
+        p = loose.pop()
+
+        def nearby(q):
+            return (
+                math.dist(p, q) * 304.8 <= 0.05
+                and math.dist(project(frame, p, mode), project(frame, q, mode)) <= 0.05
+            )
+
+        hits = [q for q in loose if nearby(q)]
+        if len(hits) != 1:
+            return edges
+        q = hits[0]
+        loose.remove(q)
+        if any(math.dist(q, r) * 304.8 <= 0.05 for r in loose):
+            return edges
+        for edge in result:
+            if edge[0] == q:
+                edge[0] = p
+            if edge[-1] == q:
+                edge[-1] = p
+    return result
 
 
 def split_cylinder_loops(edges):
@@ -666,7 +726,7 @@ def component_mesh(
                     tri.append(opposite[b])
                 result.append([project(frame, point) for point in tri])
             continue
-        if frame[-1] and len(frame[-1]) in (5, 6, 8):
+        if frame[-1] and len(frame[-1]) in (5, 6, 8, 9):
             if (
                 family_form
                 and not trim_chords
@@ -922,6 +982,41 @@ def indexed_mesh(v):
         if max(map(max, indices)) < n:
             result.extend([points[j] for j in tri] for tri in indices)
     return result
+
+
+def double_meshes(data):
+    """RFA mesh blocks store float normals and double XYZ vertices."""
+    for hit in re.finditer(rb"(?=\x00{16}..\x00\x00)", data, re.S):
+        j = hit.start() + 16
+        count = struct.unpack_from("<I", data, j)[0]
+        pos = j + 4 + 12 * count
+        end = pos + 4 + 24 * count
+        if (
+            count < 3
+            or end + 4 > len(data)
+            or struct.unpack_from("<I", data, pos)[0] != count
+        ):
+            continue
+        n = struct.unpack_from("<I", data, end)[0]
+        tail = end + 4 + 6 * n
+        if (
+            not n
+            or tail + 4 + 2 * n > len(data)
+            or struct.unpack_from("<I", data, tail)[0] != n
+        ):
+            continue
+        normals = struct.iter_unpack("<3f", data[j + 4 : pos])
+        if not all(abs(math.hypot(*p) - 1) < 1e-5 for p in normals):
+            continue
+        points = [
+            [304.8 * x for x in pt]
+            for pt in struct.iter_unpack("<3d", data[pos + 4 : end])
+        ]
+        if not all(abs(x) < 1e7 for p in points for x in p):
+            continue
+        triangles = list(struct.iter_unpack("<3H", data[end + 4 : tail]))
+        if max(map(max, triangles)) < count:
+            yield [[points[k] for k in tri] for tri in triangles]
 
 
 def fit_rims(planes, seams):
@@ -1208,10 +1303,9 @@ def grid_faces(grid, edges, loft=False):
     ]
 
 
-def hidden_faces(data):
-    """IDs of faces in explicitly hidden family symbol solids."""
-    hidden, visible = set(), set()
-    for hit in re.finditer(rb"[\xe4\x04]\xc0\x08\x00", data):
+def symbol_solids(data):
+    """Counted face lists for active solids and other cached variants."""
+    for hit in re.finditer(rb"[\xe4\x04][\xc0\x80\xc2]\x08\x00", data):
         j = hit.end()
         if j + 4 > len(data):
             continue
@@ -1220,8 +1314,44 @@ def hidden_faces(data):
             continue
         rows = list(struct.iter_unpack("<IH", data[j + 4 : j + 4 + n * 6]))
         if all(key and tag == 0x6EF for key, tag in rows):
-            (hidden if data[j - 4] == 0xE4 else visible).update(key for key, _ in rows)
+            yield hit.group()[:2], {key for key, _ in rows}
+
+
+def hidden_faces(data):
+    """IDs of faces in explicitly hidden family symbol solids."""
+    hidden, visible = set(), set()
+    for tag, keys in symbol_solids(data):
+        if tag == b"\xe4\xc0":
+            hidden.update(keys)
+        elif tag == b"\x04\xc0":
+            visible.update(keys)
     return hidden - visible
+
+
+def recover_symbol(data, groups):
+    """Retry incomplete family caches using the visible solid face lists."""
+    solids = list(symbol_solids(data))
+    has_shells = any(tag == b"\x04\xc2" for tag, ids in solids)
+    meshes = list(double_meshes(data)) if has_shells else []
+    tag_active = b"\x04\xc2" if meshes else b"\x04\xc0"
+    active = [ids for tag, ids in solids if tag == tag_active]
+    variants = any(tag == b"\x04\x80" for tag, ids in solids)
+    if not active or (not meshes and not variants and len(groups) >= len(active)):
+        return
+    keys = set().union(*active)
+    counts = {}
+    retry = surface_mesh(
+        data,
+        wall=True,
+        repair=True,
+        recover_tapers=True,
+        family_symbol=True,
+        freeform=True,
+        patch_counts=counts,
+        active_faces=keys,
+    )
+    if retry and (meshes or counts["rendered_patches"] >= 0.9 * len(keys)):
+        return retry + meshes, len(keys), counts["rendered_patches"]
 
 
 def fit_closed_rings(data, planes, seams):
@@ -1380,30 +1510,55 @@ def profile_references(v):
     refs = {}
     for hit in re.finditer(rb"\x04\x00\x08\x00", v):
         j = hit.start()
-        pos = j + 8 + 2 * (v[j + 8 : j + 10] == b"\x7f\x05")
+        pos = frame_start(v, j + 8)
         if pos + 158 > len(v):
             continue
         k = struct.unpack_from("<I", v, pos)[0]
         for offset in (pos + 78, pos + 180, pos + 182, pos + 304):
             tag = v[offset + 100 : offset + 102].hex()
-            if tag in ("8b07", "7d08", "ab08") and unit(
+            if tag in ("8b07", "7d08", "ab08", "a108") and unit(
                 struct.unpack_from("<3d", v, offset + 72)
             ):
                 refs[struct.unpack_from("<I", v, offset + 96)[0]] = (k, tag, offset)
     return refs
 
 
+def ellipse(data, j):
+    """Center, orthogonal directions and two semiaxes in a counted A1 08 curve."""
+    if j + 104 > len(data):
+        return
+    lo, hi, *p = struct.unpack_from("<13d", data, j)
+    if (
+        -1e5 < lo < hi < 1e5
+        and all(abs(x) < 1e5 for x in p)
+        and unit(p[3:6])
+        and unit(p[6:9])
+        and min(p[9:]) > 0
+        and abs(sum(a * b for a, b in zip(p[3:6], p[6:9]))) < 1e-7
+    ):
+        return lo, hi, p[:3], [x * p[9] for x in p[3:6]], [x * p[10] for x in p[6:9]]
+
+
 def symbol_profiles(data, planes):
     """Resolve line, arc and cubic profiles in the symbol curve table by reference order."""
     refs = profile_references(data)
     doubles = {}
+    elliptical = set()
     for h in re.finditer(rb"\x04\x00\x08\x00", data):
-        at = h.start() + 8
-        at += 2 * (data[at : at + 2] == b"\x7f\x05")
-        if data[at + 82 : at + 84] == data[at + 88 : at + 90] == b"\x7d\x08":
-            k = struct.unpack_from("<I", data, at)[0]
-            a, _, b = struct.unpack_from("<IHI", data, at + 78)
-            doubles[k] = a, b
+        at = frame_start(data, h.start() + 8)
+        for delta in (78, 180, 182, 304):
+            start = at + delta
+            tag = data[start + 4 : start + 6]
+            if (
+                tag in (b"\x7d\x08", b"\xa1\x08")
+                and tag == data[start + 10 : start + 12]
+            ):
+                k = struct.unpack_from("<I", data, at)[0]
+                a, _, b = struct.unpack_from("<IHI", data, start)
+                doubles[k] = a, b
+                if tag == b"\xa1\x08":
+                    elliptical.add(k)
+                break
     if not refs and not doubles:
         return
     markers = [m.end() for m in re.finditer(rb"\x04\x00[\x00\x08]\x01", data)]
@@ -1416,6 +1571,20 @@ def symbol_profiles(data, planes):
         # A ruled face has two arc references instead of a planar frame.
         for y, k in enumerate(pair):
             j = lookup[k]
+            if key in elliptical:
+                el = ellipse(data, j)
+                if not el:
+                    break
+                lo, hi, center, u, w = el
+                rails[y] = []
+                for n in range(81):
+                    angle = lo + (hi - lo) * n / 80
+                    point = [
+                        304.8 * (c + a * math.cos(angle) + b * math.sin(angle))
+                        for c, a, b in zip(center, u, w)
+                    ]
+                    rails[y].append((n / 80, point))
+                continue
             if j + 96 > len(data):
                 break
             l, h, *p = struct.unpack_from("<12d", data, j)
@@ -1449,7 +1618,12 @@ def symbol_profiles(data, planes):
         if not -1e5 < low < high < 1e5:
             continue
         o, u, w, c = planes[key]
-        if tag == "ab08" and j + 133 <= len(data):
+        if tag=="a108":
+            el=ellipse(data,j)
+            if el:
+                _,_,center,a,b=el
+                planes[key]=(o,u,w,(*axis,center[0],center[2],a[0],b[0],a[2],b[2]))
+        elif tag == "ab08" and j + 133 <= len(data):
             flag, count, *values = struct.unpack_from("<BI14d", data, j + 16)
             if flag or count != 2 or not all(abs(x) < 1e5 for x in values):
                 continue
@@ -1555,9 +1729,7 @@ def symbol_meridians(data, planes):
     """Match ordered surface references to trailing line and arc records."""
     refs = {}
     for hit in re.finditer(rb"\x04\x00\x08\x00", data):
-        pos = hit.start() + 8
-        if data[pos : pos + 2] == b"\x7f\x05":
-            pos += 2
+        pos = frame_start(data, hit.start() + 8)
         if pos + 4 > len(data):
             continue
         key = struct.unpack_from("<I", data, pos)[0]

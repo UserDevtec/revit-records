@@ -17,6 +17,8 @@ LABELS = {
     -1002554: "Shininess",
     -1006205: "Visible",
     -1001808: "Visibility/Graphics Overrides",
+    -1001807: "Solid/Void",
+    -1001205: "Cost",
     -1006200: "Subcategory",
     -1002107: "Material",
     -1002050: "Type",
@@ -44,6 +46,11 @@ def material(v, h):
     start = h + 81
     if v[h + 71 : h + 73] != b"\x9c\x0a":
         return values
+    cost = v.find(struct.pack("<q", -1001205), start, min(len(v), start + 8192))
+    if cost >= start + 8:
+        value = struct.unpack_from("<d", v, cost - 8)[0]
+        if value == 0 or 1e-20 < abs(value) < 1e15:
+            values[-1001205] = value
     for pid in TEXT:
         loc = v.find(struct.pack("<q", pid), start, min(len(v), start + 8192))
         if loc >= 0:
@@ -133,6 +140,8 @@ def stored(v, ident):
         sub, mat, mask = struct.unpack_from("<qqI", v, h + 67)
         if -3000000 <= sub < 2**31 and -1 <= mat < 2**31 and mask <= 65535:
             fields.update({-1006200: sub, -1002107: mat, -1001808: mask})
+            if h+87<len(v) and v[h+87] in (0,1):
+                fields[-1001807]=v[h+87]
     elif visible >= h + 94:
         mask = struct.unpack_from("<I", v, visible - 30)[0]
         if mask <= 65535 and v[visible - 26 : visible - 14] == bytes(12):

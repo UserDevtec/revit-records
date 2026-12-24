@@ -3,6 +3,7 @@
 import csv
 import gzip
 import json
+import math
 from collections import Counter, defaultdict
 from pathlib import Path
 
@@ -27,11 +28,21 @@ def audit(folder, reference):
                     continue
                 key = obj["api_class"], pid, field["name"]
                 actual = values.get(pid)
-                status = (
-                    "missing"
-                    if actual is None
-                    else "matched" if actual == str(field["value"]) else "different"
-                )
+                if actual is None:
+                    status = "missing"
+                elif field.get("storage") == "Double":
+                    status = (
+                        "matched"
+                        if math.isclose(
+                            float(actual),
+                            float(field["value"]),
+                            rel_tol=1e-10,
+                            abs_tol=1e-9,
+                        )
+                        else "different"
+                    )
+                else:
+                    status = "matched" if actual == str(field["value"]) else "different"
                 counts[key][status] += 1
     total = Counter()
     with (folder / "builtin_coverage.csv").open(

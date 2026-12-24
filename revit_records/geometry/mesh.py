@@ -223,6 +223,9 @@ def family_mesh(r):
             r["geometry_variant"] = "Masonry Frame" if modes[0] else "Dry Wall Frame"
     box = r.get("bounds_3d_mm")
     margin = 5 if any(f.get("circles") for f in r.get("local_extrusions", [])) else 0.1
+    if r.get("symbol_faces"):
+        # A sampled cylinder can overshoot its stored chord envelope.
+        margin = 1.5
     skipped = False
     compatible = []
     for local in components:
