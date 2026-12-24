@@ -14,7 +14,13 @@
 4. **Compare family types.** [Open the sample family](https://userdevtec.github.io/revit-records/reference-planes/) and choose **Family explorer** in the model browser. Select **LabDepth** to see how the depth changes from 600 mm to 1,030 mm. Follow **LabDouble** to see the formula, or select **Isolate in 3D** to find the extrusion.
 5. **Find a setting.** In the properties pane, open **Family structure → Built-in parameters** to search for a setting such as `Text Size`, a font name or an element ID. **View settings** includes scale, detail level and cropping. **Materials** includes transparency and IFC export settings.
 
-In your own RFA, try **Different values** to compare two saved types. **Dimensions** shows the measured references, labels and locks when available. Search by a shared parameter's GUID to check its identity across files. The 3D view shows the saved shape throughout the comparison. **Export JSON** saves the decoded family data locally and can include private names and values.
+### Try a different size
+
+[Open the family preview](https://userdevtec.github.io/revit-records/reference-planes/). Under **3D preview**, select **Standard** to see the extrusion shrink. Enter **835** for **LabDepth** and select **Update 3D**. Open **Calculated values** to see **LabDouble** change to **1,670 mm**. **Restore** brings back the original shape.
+
+The preview runs locally. Supported families can change size, move nested parts, switch visibility and repeat components. It is experimental. Only recognized relationships update. Other shapes, source properties and reference traces can stay as saved. Edits are temporary and leave the RFA unchanged.
+
+In your own RFA, try **Different values** in **Family explorer** to compare two saved types. Use **Preview A** or **Preview B** when available. **Dimensions** shows measured references, labels and locks. Search by a shared parameter's GUID to check its identity across files. **Export JSON** saves the decoded source data locally and can include private names and values.
 
 No file handy? [Open the house](https://userdevtec.github.io/revit-records/four-storey-house/), turn **Levels** on and off, then select a window. The original model stays unchanged.
 

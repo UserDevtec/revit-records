@@ -138,6 +138,7 @@ def formulas(data, params, defs):
 
     def parse(pos):
         inputs = {}
+        operations = {}
         queue = [[tag] for _ in range(copies) for _, _, tag in roots]
         for node_index, node in enumerate(queue):
             if node_index == copies * len(roots) and node[0].hex() == "610c":
@@ -151,6 +152,7 @@ def formulas(data, params, defs):
             if tag == "610c":
                 key = struct.unpack_from("<q", data, pos)[0]
                 inputs[id(node)] = [key]
+                operations[id(node)] = [["ref", key]]
                 pos += 8
                 if key == -1001306:
                     node.append("Length")
@@ -172,10 +174,13 @@ def formulas(data, params, defs):
                 pos += 12 + len(spec.encode("utf-16le"))
                 if spec.startswith("autodesk.spec.aec:length-"):
                     text = format(val * 304.8, ".12g") + " mm"
+                    if math.isfinite(val * 304.8):
+                        operations[id(node)] = [["number", val * 304.8]]
                 elif spec.startswith("autodesk.spec.aec:angle-"):
                     text = format(math.degrees(val), ".12g") + "\u00b0"
                 elif spec.startswith("autodesk.spec.aec:number-"):
                     text = format(val, ".15g")
+                    operations[id(node)] = [["number", val]]
                 else:
                     return
                 node.append(text)
@@ -235,6 +240,13 @@ def formulas(data, params, defs):
             if len(node) == 2:
                 continue
             children = [x[1] for x in node[2:]]
+            # Keep numeric operators as bounded postfix data, never executable text.
+            parts = [operations.get(id(child)) for child in node[2:]]
+            if all(parts) and sum(map(len, parts)) < 256:
+                op = "neg" if node[0].hex() == "1a11" else node[1]
+                operations[id(node)] = [x for part in parts for x in part] + [
+                    [op, len(parts)]
+                ]
             inputs[id(node)] = list(
                 dict.fromkeys(
                     k for child in node[2:] for k in inputs.get(id(child), ())
@@ -248,9 +260,13 @@ def formulas(data, params, defs):
                 node[1] = (" " + node[1] + " ").join(children)
             else:
                 node[1] = node[1] + "(" + ", ".join(children) + ")"
-        results = [(n[1], inputs.get(id(n), [])) for n in queue[: len(roots)]]
+
+        def result(n):
+            return n[1], inputs.get(id(n), []), operations.get(id(n))
+
+        results = [result(n) for n in queue[: len(roots)]]
         if all(
-            (n[1], inputs.get(id(n), [])) == results[i % len(roots)]
+            result(n) == results[i % len(roots)]
             for i, n in enumerate(queue[: copies * len(roots)])
         ):
             return results
@@ -282,6 +298,7 @@ def formulas(data, params, defs):
             for (_, key, _), ref in zip(roots, candidates.pop()):
                 params[key]["formula"] = defs[ref]["name"]
                 params[key]["inputs"] = [ref]
+                params[key]["calculation"] = [["ref", ref]]
         return
     # Unary NOT can have constraint records before its trailing references.
     if len(roots) == 1 and roots[0][2].hex() == "7708":
@@ -291,6 +308,7 @@ def formulas(data, params, defs):
             if key in defs and data.endswith(struct.pack("<q", key) * copies):
                 params[roots[0][1]]["formula"] = "not(" + defs[key]["name"] + ")"
                 params[roots[0][1]]["inputs"] = [key]
+                params[roots[0][1]]["calculation"] = [["ref", key], ["not", 1]]
                 return
     # Literal-only queues store repeated double + counted Forge spec pairs.
     if all(t.hex() == "0c0b" for _, _, t in roots):
@@ -305,7 +323,11 @@ def formulas(data, params, defs):
         values = parse(end)
         if values:
             for (_, key, _), value in zip(roots, values):
-                params[key]["formula"], params[key]["inputs"] = value
+                (
+                    params[key]["formula"],
+                    params[key]["inputs"],
+                    params[key]["calculation"],
+                ) = value
         return
     # Match the leading operator and the first child descriptor.
     skip = 0
@@ -335,7 +357,11 @@ def formulas(data, params, defs):
         values = parse(hit.start() - skip)
         if values:
             for (_, key, _), value in zip(roots, values):
-                params[key]["formula"], params[key]["inputs"] = value
+                (
+                    params[key]["formula"],
+                    params[key]["inputs"],
+                    params[key]["calculation"],
+                ) = value
             return
 
 
@@ -473,6 +499,30 @@ def resolve_values(folder, params):
                 v.update(names.get(v["value"], {}))
 
 
+def linear_array(v, ident, raw, tags, params):
+    """Recognize the two single-instance group seeds of a linear array."""
+    h = v.find(struct.pack("<q", ident), 36, 60)
+    if h < 0 or h + 127 > len(v):
+        return
+    count, n, first, m, second, nd = struct.unpack_from("<qIqIqI", v, h + 67)
+    if (n, m, nd) != (1, 1, 3) or params.get(count, {}).get("storage") != "Integer":
+        return
+    dims = struct.unpack_from("<3q", v, h + 103)
+    if not all(tags.get(k) == "0c0a" for k in dims):
+        return
+    seeds = []
+    for key in (first, second):
+        group = raw.get(key, b"")
+        if tags.get(key) != "d305" or len(group) < 16:
+            return
+        size, member, suffix = struct.unpack("<IqI", group[-16:])
+        if size != 1 or suffix or tags.get(member) != "c507":
+            return
+        seeds.append(member)
+    if seeds[0] != seeds[1]:
+        return dict(id=ident, count_id=count, seeds=seeds, dimension_ids=list(dims))
+
+
 def decode(folder):
     result = dict(planes=[], lines=[], parameters=[], dimensions=[])
     with (folder / "metadata.csv").open(encoding="utf-8-sig") as file:
@@ -489,7 +539,11 @@ def decode(folder):
             from revit_records.decode.settings import project_units
 
             units = project_units(v)
-        if tag in hosts or tag in DIMENSIONS or tag in ("af07", "500c", "4f0c"):
+        if (
+            tag in hosts
+            or tag in DIMENSIONS
+            or tag in ("af07", "500c", "4f0c", "990c", "d305")
+        ):
             raw[i] = v
         if tag == "750e":
             item = plane(v, i)
@@ -630,12 +684,41 @@ def decode(folder):
                     link["target_name"] = target["name"]
             elif link["id"] in LINK_LABELS:
                 link["target_name"] = LINK_LABELS[link["id"]]
+    # Family type selectors are followed by an invalid parameter ID, unlike
+    # ordinary associated parameters. Keep these out of the association count.
+    for ident, record in raw.items():
+        if tags[ident] == "990c":
+            array = linear_array(record, ident, raw, tags, params)
+            if array:
+                result.setdefault("linear_arrays", []).append(array)
+        if tags[ident] != "c507":
+            continue
+        selectors = set()
+        for hit in re.finditer(rb"(?=(....\x00{4})\xff{12}\x01)", record, re.S):
+            key = struct.unpack("<q", hit[1])[0]
+            if params.get(key, {}).get("family_category_id"):
+                selectors.add(key)
+        if len(selectors) == 1:
+            result.setdefault("type_selectors", {})[ident] = selectors.pop()
     result["parameters"] = list(params.values())
     return result
 
 
-def write(folder):
+def write(folder, symbol_rows=None):
     result = decode(folder)
+    if symbol_rows and result.get("type_selectors"):
+        selectors = set(result["type_selectors"].values())
+        ids = {
+            v["value"]
+            for p in result["parameters"]
+            if p["id"] in selectors
+            for v in p["values"]
+            if v["value"] in symbol_rows
+        }
+        result["nested_lengths"] = {
+            key: {p["id"]: p["value_mm"] for p in symbol_rows[key] if "value_mm" in p}
+            for key in sorted(ids)
+        }
     (folder / "family_structure.json").write_text(
         json.dumps(result, indent=2), encoding="utf8"
     )

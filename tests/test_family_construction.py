@@ -10,6 +10,7 @@ from zipfile import ZipFile
 
 from revit_records.decode.family_structure import (
     dimension,
+    linear_array,
     formulas,
     records,
     resolve_values,
@@ -43,6 +44,28 @@ def dimension_record():
 
 
 class ConstructionTests(unittest.TestCase):
+    def test_linear_array_requires_valid_groups_and_references(self):
+        data = bytearray(255)
+        struct.pack_into("<q", data, 40, 9)
+        struct.pack_into("<qIqIqI3q", data, 107, 10, 1, 11, 1, 12, 3, 13, 14, 15)
+        tags = {
+            11: "d305",
+            12: "d305",
+            13: "0c0a",
+            14: "0c0a",
+            15: "0c0a",
+            16: "c507",
+            17: "c507",
+        }
+        raw = {11: struct.pack("<IqI", 1, 16, 0), 12: struct.pack("<IqI", 1, 17, 0)}
+        parameters = {10: dict(storage="Integer")}
+        array = linear_array(data, 9, raw, tags, parameters)
+        self.assertEqual(array["count_id"], 10)
+        self.assertEqual(array["seeds"], [16, 17])
+        self.assertIsNone(linear_array(data[:130], 9, raw, tags, parameters))
+        raw[12] = raw[11]
+        self.assertIsNone(linear_array(data, 9, raw, tags, parameters))
+
     def test_element_targets_preserve_ids(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -124,6 +147,9 @@ class ConstructionTests(unittest.TestCase):
         formulas(header + root * 2 + struct.pack("<qq", 81, 80) * 2, params, defs)
         self.assertEqual(params[910]["formula"], "AA + A")
         self.assertEqual(params[910]["inputs"], [81, 80])
+        self.assertEqual(
+            params[910]["calculation"], [["ref", 81], ["ref", 80], ["+", 2]]
+        )
         defs[81]["name"] = "A"
         params = {910: {"values": [1]}}
         formulas(header + root * 2 + struct.pack("<4q", 81, 80, 80, 81), params, defs)

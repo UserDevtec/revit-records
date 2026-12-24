@@ -183,6 +183,11 @@ def render(folder, name, data=None):
         family=json.loads(fam.read_text(encoding="utf8")) if fam.exists() else None,
     )
     template = (TEMPLATE_DIR / "webgl.html").read_text(encoding="utf8")
+    if meta["family"]:
+        template = template.replace(
+            "/*__FAMILY_ENGINE__*/",
+            (TEMPLATE_DIR / "family_preview.js").read_text(encoding="utf8"),
+        )
     (folder / "webgl.html").write_text(
         template.replace("__SCENE__", data).replace("__INFO__", dump(meta), 1),
         encoding="utf8",

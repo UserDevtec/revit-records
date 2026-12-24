@@ -70,7 +70,7 @@ PAGES = {
     ),
     "Bay": (
         "Family reference planes",
-        "Open Family explorer to compare two saved Revit family types, follow a formula and find the extrusion connected to a depth parameter.",
+        "Try a Revit family in 3D. Change its depth, switch between saved types and see the linked formula update locally in your browser.",
     ),
 }
 

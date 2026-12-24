@@ -93,6 +93,21 @@ footer{padding:5px 14px;border-top:1px solid var(--border);gap:16px;font-size:11
 .layerChart{display:flex;height:42px;border:1px solid #334455;margin:6px 0}
 .layerChart span+span{border-left:1px solid #334455}
 #familyOpen{width:100%;margin-bottom:12px;background:var(--blue);color:white;border-color:var(--blue);font-weight:600}
+#flexPanel{border:1px solid var(--border);background:#f6f9ff;border-radius:8px;margin:0 0 12px;padding:10px}
+#flexPanel summary{margin:0 0 8px;color:#23479a}
+#flexPanel label{font-size:12px;display:block;font-weight:600;overflow-wrap:anywhere}
+#flexPanel select{font-weight:400;margin:4px 0 9px}
+#flexInputs{max-height:34vh;overflow:auto}
+#flexInputs label{margin-bottom:7px}
+#flexInputs input[type=number]{display:block;width:100%;margin-top:3px;font-size:13px;font-weight:400;font-variant-numeric:tabular-nums}
+#flexInputs input[type=checkbox]{float:right}
+#flexInputs input:invalid{border-color:#b74a31}
+#flexPanel .actions{margin:2px 0 6px}
+#flexApply{background:var(--blue);color:white;flex:1}
+#flexResult{display:block;color:#26436c;margin:5px 0}
+#flexResult.bad{color:#a63a23}
+#flexValues{max-height:25vh;overflow:auto;font-size:12px}
+#flexTag{position:absolute;bottom:74px;left:50%;transform:translateX(-50%);background:#ecfdf5;border:1px solid #87d8bb;color:#085841;max-width:70%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:var(--shadow)}
 #familyDialog{width:min(1120px,96vw);height:min(790px,92dvh);max-height:96dvh;max-width:98vw;border:0;border-radius:12px;padding:0;color:inherit;box-shadow:0 12px 60px #102e3c44}
 #familyDialog::backdrop{background:#102e3c80}
 #familyDialog[open]{display:flex;flex-direction:column}
@@ -149,6 +164,17 @@ footer{padding:5px 14px;border-top:1px solid var(--border);gap:16px;font-size:11
 <div class="paneTitle" data-icon="browser"><h2>Model browser</h2><button id="browserClose" data-icon="left" title="Hide model browser"></button></div>
 <div id="atlas" hidden></div><div class="search" data-icon="search"><input id="query" type="search" placeholder="ID, type, mark or parameter" aria-label="Search model"></div>
 <button id="familyOpen" hidden>Family explorer</button>
+<details id="flexPanel" open hidden>
+<summary>3D preview</summary>
+<label>Family type<select id="flexType"></select></label>
+<div id="flexForm">
+<div id="flexInputs"></div>
+<div class="actions"><button id="flexApply" type="button">Update 3D</button><button type="button" id="flexRestore">Restore</button></div>
+</div>
+<small id="flexResult" role="status"></small>
+<details id="flexComputed" hidden><summary>Calculated values</summary><div id="flexValues"></div></details>
+<small>Experimental. Only supported links update. Other shapes and source properties stay as saved. The RFA is unchanged.</small>
+</details>
 <div id="graphicsPanel" hidden><label for="graphicsView">View graphics</label><select id="graphicsView"><option value="">All model geometry</option></select><small id="graphicsHint"></small></div>
 <div id="datumControls" hidden style="display:flex;flex-wrap:wrap;gap:8px;margin:12px 0"><label><input id="showGrids" type="checkbox"> Grids <small></small></label><label><input id="showLevels" type="checkbox"> Levels <small></small></label></div>
 <div id="finishPanel" hidden><label for="appearanceMode">Visual style</label><select id="appearanceMode"><option value="shaded">Shaded</option><option value="flat">Consistent colors</option><option id="assetOption" value="asset">Appearance · preview</option><option value="categories">Category colors</option></select>
@@ -183,6 +209,7 @@ footer{padding:5px 14px;border-top:1px solid var(--border);gap:16px;font-size:11
 <button id="fit" data-icon="fit" title="Fit"></button><i class="sep"></i>
 <button id="cut" data-icon="cut" title="Cut height" aria-controls="cutPanel" aria-pressed="false"></button></div>
 <div id="cutPanel" hidden><label>Cut height <input id="clip" type="range" min="0" max="100" value="100" aria-label="Cut height"></label></div>
+<button id="flexTag" hidden title="Open family preview controls"></button>
 <div id="notice" hidden></div></section>
 <aside id="inspector"><div class="paneTitle" data-icon="elements"><h2>Elements</h2><button id="inspectorClose" data-icon="right" title="Hide elements and properties"></button></div>
 <div id="list"></div><div class="paneTitle" data-icon="properties"><h2>Properties</h2></div>
@@ -996,13 +1023,16 @@ gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw
 gl.useProgram(program);gl.enable(gl.DEPTH_TEST);gl.disable(gl.DITHER);
 const flatLocation=gl.getUniformLocation(program,"flatColors");
 const loc={};for(let k of ["center","right","up","eye","scale","pan","zmax","opacity","selected","pick","lines"])loc[k]=gl.getUniformLocation(program,k);
+const modelBuffer=gl.createBuffer();
+let active,verts,indices;
+function compileMeshes(){
 let vertexCount=0,indexCount=0;
 for(let r of rows.values()){
  let g=scene.meshes[r.id];
  if(g){vertexCount+=g[0].length;for(let f of g[1])indexCount+=f.length===2?2:3*(f.length-2)}
  else if(r.bounds_3d_mm){vertexCount+=8;indexCount+=24}
 }
-const verts=new Float32Array(vertexCount*7),indices=new Uint32Array(indexCount);
+verts=new Float32Array(vertexCount*7);indices=new Uint32Array(indexCount);
 let v=0,t=0,l=indexCount;
 function vertex(p,col,i){let k=v++*7;verts[k]=p[0];verts[k+1]=p[1];verts[k+2]=p[2];verts[k+3]=col[0];verts[k+4]=col[1];verts[k+5]=col[2];verts[k+6]=i}
 for(let r of rows.values()){
@@ -1025,11 +1055,12 @@ for(let r of rows.values()){
  r._first=start;r._last=v;r._box=[lo,hi];r._te=t;r._ls=l;
  if(r._material)paintFinish(r,{});
 }
-const modelBuffer=gl.createBuffer();
+active=new Uint32Array(indexCount);
 gl.bindBuffer(gl.ARRAY_BUFFER,modelBuffer);gl.bufferData(gl.ARRAY_BUFFER,verts,gl.STATIC_DRAW);
+}
+compileMeshes();
 for(let i=0;i<3;i++){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,i===2?1:3,gl.FLOAT,false,28,12*i)}
 gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());
-const active=new Uint32Array(indexCount);
 let translucent=[],opaque=0,tri=0,lin=0,selected=null,cat="",visible=[],isolate=null,az=-.63,tilt=.52,zoom=1,pan=[0,0],center=[0,0,0],radius=1,zrange=[0,1],depth=1;
 function bounds(items){
  let min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
@@ -1283,7 +1314,11 @@ function select(r){
  if(!r){el("p","Select an element in the model or list to inspect its properties.",d).insertAdjacentHTML("afterbegin",icon("cursor"));return}
  $("list").querySelector('[data-index="'+r._i+'"]')?.classList.add("on");
  panel("inspector",true);$("inspector").scrollTop=0;
- el("h3",r.category+" · #"+r.id,d);el("strong",r.type_name||r.name||r.kind,d);
+ el("h3",r.category+" · #"+r.id,d);el("strong",r._previewType||r.type_name||r.name||r.kind,d);
+ if(r._previewValues){
+  const h=section(d,"3D preview");h.open=true;properties(h,r._previewValues);
+  el("small","Linked values and bounds reflect the preview. Source records below retain their saved values.",h)
+ }
  if(r._material||r.layers?.length){
   const block=section(d,"Materials");block.open=true;
   for(const id of new Set(r._material||[])){
@@ -1362,7 +1397,7 @@ function list(){
   b.className="row";b.dataset.index=r._i;
   const m=materials.get(r._material?.[0]);
   el("i","",b).style.background=visual.value!=="categories"&&m?m.color:color(r.category);
-  el("span",(atlas&&/^(Tile|Study) /.test(r.mark)?r.category+" · ":"")+(r.mark||r.name||r.type_name||m?.name||r.category),b);
+  el("span",(atlas&&/^(Tile|Study) /.test(r.mark)?r.category+" · ":"")+(r.mark||r._previewType||r.name||r.type_name||m?.name||r.category),b);
   b.title=b.textContent;el("small","#"+r.id,b)
  }
  if(j<visible.length){let b=button("Load more",node,()=>{b.remove();more()})}}
@@ -1381,7 +1416,7 @@ function filter(){
   if(rule&&(phaseFilter?status&&phaseFilter[status.toLowerCase()]==="Hidden":status!==rule))continue;
   if(r.kind==="Grid"&&info.project&&scope==="physical"&&!isolate)continue;
   if(r.detail_levels&&!r.detail_levels.includes(detailOf(choices.find(v=>String(v.id)===viewPicker.value))))continue;
-  if(r._hidden||isolate&&(isolate instanceof Set?!isolate.has(r.id):r!==isolate))continue;
+  if(r._flexHidden||r._hidden||isolate&&(isolate instanceof Set?!isolate.has(r.id):r!==isolate))continue;
   if(!isolate){
    if(atlasTest&&!atlasTest(r))continue;
    if(scope==="records"?!["bounds","records"].includes(r._group):scope==="all"?!scene.meshes[r.id]:scope!==r._group)continue;
@@ -1434,6 +1469,131 @@ if(info.stageExample){
  updateStage();finishChange();
 }
 if(atlas)setupAtlas();else if(info.initialView){viewPicker.value=window.siteRoute?.title==="all"?"":window.siteRoute?.title||String(info.initialView);applyView();window.graphicsReady=true}else filter();
+/*__FAMILY_ENGINE__*/
+function installPreview(){
+ if(!info.family||typeof createFamilyPreview!=="function")return;
+ const engine=createFamilyPreview(info.family,scene);
+ if(!engine)return;
+ const panelNode=$("flexPanel"),type=$("flexType"),fields=$("flexInputs"),tag=$("flexTag");
+ const result=$("flexResult"),output=$("flexValues"),f=info.family;
+ const params=new Map(f.parameters.map(p=>[p.id,p]));
+ const saved=new Map(),inputs=new Map(),generated=[];
+ let displayed=null;
+ const typeLabel=t=>t.trim()||"(blank)";
+ panelNode.hidden=false;
+ for(const t of engine.types)type.add(new Option(typeLabel(t),t));
+ type.value=engine.initial;
+ $("familyNote").textContent="Compare saved data here. Use Preview A or Preview B to recalculate supported geometry. All changes are temporary.";
+ for(const [id,title] of [["familyA","Preview A"],["familyB","Preview B"]]){
+  button(title,$("familyPairs"),()=>{
+   type.value=$(id).value;buildInputs();$("familyDialog").close();panelNode.open=true;panel("browser",true);
+   applyPreview()
+  })
+ }
+ function showMessage(text,error=false){
+  result.classList.toggle("bad",error);result.textContent=text
+ }
+ function buildInputs(){
+  fields.replaceChildren();inputs.clear();
+  for(const id of engine.controls){
+   const p=params.get(id),v=p.values.find(v=>v.type===type.value);
+   if(!v)continue;
+   const toggle=v.boolean!=null,count=engine.counts.has(id);
+   const label=el("label",p.name+(toggle||count?"":" (mm)"),fields),input=el("input","",label);
+   input.dataset.parameter=String(id);input.type=toggle?"checkbox":"number";
+   if(toggle)input.checked=v.boolean;
+   else if(count){input.step=1;input.min=2;input.max=100;input.value=v.value;input.required=true}
+   else{input.step="any";input.value=v.value_mm;input.required=true}
+   input.title=p.description||p.name;
+   inputs.set(id,{input,initial:toggle?Number(v.boolean):input.valueAsNumber});
+  }
+ }
+ function updateMeshes(state){
+  const keep=selected;
+  while(generated.length){
+   const row=generated.pop();byIndex.pop();rows.delete(row.id);delete scene.meshes[row.id];
+   if(isolate===row)isolate=null;
+  }
+  for(const [id,original] of saved){
+   scene.meshes[id]=original;
+   const r=rows.get(id);delete r._flexHidden;delete r._measures;delete r._previewType;delete r._previewValues;
+  }
+  let changed=0,hidden=0;
+  if(state)for(const [id,part] of state.parts){
+   const r=rows.get(id),g=scene.meshes[id];
+   if(!g||!r)continue;
+   if(!saved.has(id))saved.set(id,g);
+   if(part.hidden)hidden++;
+   if(part.faces||part.points.some((p,i)=>p.some((x,j)=>Math.abs(x-g[0][i][j])>.0001)))changed++;
+   scene.meshes[id]=[part.points,part.faces||g[1]];
+   r._flexHidden=part.hidden;delete r._measures;
+   const selector=params.get(f.type_selectors?.[id]);
+   if(selector)r._previewType=selector.values.find(v=>v.type===type.value)?.target_name;
+   r._previewValues=[["Family type",typeLabel(type.value)]];
+   for(const p of f.parameters){
+    if(!p.links.some(l=>l.owner===id)||!state.values.has(p.id))continue;
+    const val=state.values.get(p.id);
+    if(p.values[0]?.value_mm!=null)r._previewValues.push([p.name,Number(val.toFixed(4))+" mm"]);
+    else if(p.values[0]?.boolean!=null)r._previewValues.push([p.name,val?"Yes":"No"]);
+   }
+  }
+  for(const copy of state?.copies||[]){
+   const original=rows.get(copy.source),id=-byIndex.length;
+   const row={...original,id,_i:byIndex.length,origin_mm:copy.origin,_flexHidden:copy.hidden,
+    _previewType:"Array copy "+copy.index+" · preview",_search:original._search+" array copy",
+    _previewValues:[["Source", "#"+copy.source],["Array position",copy.index]]};
+   delete row.unique_id;delete row.ifc_guid;delete row._measures;
+   generated.push(row);byIndex.push(row);rows.set(id,row);scene.meshes[id]=[copy.points,copy.faces];
+   if(copy.hidden)hidden++;
+  }
+  compileMeshes();
+  for(const r of rows.values())if(r._box&&r._style)paintFinish(r,r._style);
+  gl.bufferSubData(gl.ARRAY_BUFFER,0,verts);
+  filter();
+  if(keep&&visible.includes(keep))select(keep);
+  return [changed,hidden]
+ }
+ function applyPreview(){
+  const edits={};
+  for(const [id,{input,initial}] of inputs){
+   const value=input.type==="checkbox"?Number(input.checked):input.valueAsNumber;
+   if(value!==initial)edits[id]=value
+  }
+  let state;
+  try{state=engine.solve(type.value,edits)}
+  catch(e){showMessage(e.message+" Previous geometry retained.",true);return}
+  const [changed,hidden]=updateMeshes(state);
+  displayed=type.value;
+  tag.hidden=false;
+  tag.textContent="Preview · "+typeLabel(displayed)+(Object.keys(edits).length?" · Edited":"");
+  output.replaceChildren();
+  const values=[];
+  for(const [id,value] of state.values){
+   const p=params.get(id);
+   if(!p.formula||!Number.isFinite(value))continue;
+   const v=p.values[0],text=v.value_mm!=null?Number(value.toFixed(4))+" mm":v.boolean!=null?(value?"Yes":"No"):value;
+   values.push([p.name,text]);
+  }
+  properties(output,values);$("flexComputed").hidden=!values.length;
+  showMessage(changed+" reshaped or moved · "+hidden+" hidden"+(generated.length?" · "+generated.length+" added":""));
+  if(compact.matches)panel("browser",false)
+ }
+ type.onchange=()=>{buildInputs();applyPreview()};
+ $("flexApply").onclick=()=>{for(const {input} of inputs.values())if(!input.reportValidity())return;applyPreview()};
+ fields.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();$("flexApply").click()}};
+ fields.oninput=()=>showMessage("Select Update 3D to apply your edits.");
+ fields.onchange=e=>{if(e.target.type==="checkbox")$("flexApply").click()};
+ tag.onclick=()=>{panel("browser",true);panelNode.open=true;panelNode.scrollIntoView({block:"nearest"})};
+ $("flexRestore").onclick=()=>{
+  type.value=engine.initial;buildInputs();displayed=null;
+  tag.hidden=true;$("flexComputed").hidden=true;updateMeshes(null);originalNote();
+ };
+ function originalNote(){
+  showMessage(engine.unique?"Showing the original geometry.":"Showing the original geometry. Several types fit the saved dimensions.")
+ }
+ buildInputs();originalNote();
+}
+try{installPreview()}catch(error){console.warn("Family preview unavailable",error)}
 function openElementLink(){
  const familyMatch=/^#(parameter|dimension)-(\d+)$/.exec(location.hash);
  if(familyMatch&&info.family&&openFamily){openFamily(Number(familyMatch[2]));return}

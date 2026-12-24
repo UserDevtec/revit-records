@@ -89,7 +89,28 @@ The local Revit 2026 check covered 233 files. The following counts are observati
 
 An additional fixture exercised all eight combinations of shared parameter visibility, user modification and hiding when empty. Separate element exports confirmed the names for 946 material slots and the family and type names for 393 symbol slots. Slots can reference the same target more than once.
 
-The comparison excludes built-in parameters with negative IDs and internal dimensions owned by embedded families or groups. It checks ordered element IDs, which can repeat, without identifying individual faces or edges. Formula dependencies come from decoded expression nodes. The C# comparison checks formula text and does not independently verify every dependency edge. The browser does not solve constraints or regenerate another type's geometry.
+The comparison excludes built-in parameters with negative IDs and internal dimensions owned by embedded families or groups. It checks ordered element IDs, which can repeat, without identifying individual faces or edges. Formula dependencies come from decoded expression nodes. The C# comparison checks formula text and does not independently verify every dependency edge.
+
+## Parametric 3D previews
+
+The [browser solver](../revit_records/reports/templates/family_preview.js) starts each preview from the saved model. It uses numeric formula nodes, reference dimensions, host associations, nested type lengths and two-seed linear arrays. It infers the starting type by matching stored geometry and parameter values. It can also infer relationships from coincident datums and lengths, which can be ambiguous. This is a limited preview of supported relationships. It does not include a general constraint solver, topology-changing cuts, material switching or writable Revit documents.
+
+The Revit 2026 validation used the public Bay sample and ten private RFA copies, including two earlier revisions. Tests covered 191 stored type selections and 28 sets of edits. All 2,885 element comparisons met both limits. The largest difference across the six bounding coordinates was 0.061 mm. The largest relative surface area difference was 0.284%. Counts include unchanged parts and repeated elements across states. The checks do not prove identical mesh topology. The local visibility flag was also compared, independently of inherited parent visibility and view settings.
+
+To reproduce a check, place a disposable copy named `Sample.rfa`, the built `RevitRecords.dll` and a UTF-8 `cases.json` in a fresh directory. Set `REVIT_FLEX` to that directory. The following example uses the sample's depth ID. Substitute a length parameter ID from your report for other models.
+
+```json
+[{"key":"Sample","edits_mm":[{"2936":835}]}]
+```
+
+```powershell
+python reader.py "$env:REVIT_FLEX/Sample.rfa" output/sample
+pyrevit run "$PWD/tools/revit/probe_family_variations.py" --revit=2026
+node tools/validation/family_preview.js output/sample/webgl.html "$env:REVIT_FLEX/Sample"
+node --test tests/family_preview.test.js
+```
+
+The pyRevit harness changes each type or input in a temporary transaction, regenerates, calls the C# extractor and rolls back. The collector reads all family instances and extrusions after each change. Generated array members are paired by symbol and position because their new Revit IDs are unavailable in the original file. The Node checker uses the same solver as the browser and reads the C# results only for comparison. Keep these snapshots local.
 
 ## Profile tests
 

@@ -26,7 +26,7 @@ with ZipFile(out / "reader.zip", "w", ZIP_DEFLATED) as archive:
     for folder, names in modules.items():
         for name in names.split():
             archive.write(package / folder / (name + ".py"))
-    for name in ("webgl.html", "viewer.html"):
+    for name in ("webgl.html", "viewer.html", "family_preview.js"):
         archive.write(package / "reports/templates" / name)
     archive.write("reader.py")
     with ZipFile(tools / "olefile-0.47-py2.py3-none-any.whl") as wheel:
@@ -38,6 +38,7 @@ for name in ("index.html", "worker.js", "app.js"):
 
 # Reuse the original model payloads with the same viewer as fresh imports.
 template = (package / "reports/templates/webgl.html").read_text(encoding="utf8")
+template = template.replace("/*__FAMILY_ENGINE__*/", (package / "reports/templates/family_preview.js").read_text(encoding="utf8"))
 copyfile("examples/atlas/Atlas.html", out / "Atlas.html")
 for source in (
     Path("site/house.html"),
