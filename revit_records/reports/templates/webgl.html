@@ -336,17 +336,18 @@ function materialProperties(m){
   ["Shininess",m.shininess],["Cost",m.cost],
   ["Export to IFC",["By type","Yes","No"][m.export_to_ifc]??m.export_to_ifc]]
 }
-function familyCatalog(label,entries,describe){
+function familyCatalog(label,entries,describe,searchFields=false){
  if(!entries?.length)return;
  const group=section($("family"),label+" · "+fmt(entries.length));
  const input=el("input","",group),count=el("small","",group),results=el("div","",group);
- input.type="search";input.placeholder="Find by name or ID";input.setAttribute("aria-label","Search "+label.toLowerCase());
+ input.type="search";input.placeholder=searchFields?"Find a property, value or ID":"Find by name or ID";input.setAttribute("aria-label","Search "+label.toLowerCase());
  input.style.cssText="width:100%;margin:8px 0";
  function refresh(){
   const q=input.value.trim().toLowerCase();
-  const matches=q?entries.filter(r=>(r.name+" #"+r.id).toLowerCase().includes(q)):entries;
+  const matches=q?entries.filter(r=>(r.name+" #"+r.id).toLowerCase().includes(q)||
+    (searchFields&&r.fields.some(field=>field.join(" ").toLowerCase().includes(q)))):entries;
   results.replaceChildren();
-  count.textContent=matches.length>40?"Showing 40 of "+fmt(matches.length)+". Refine your search.":matches.length?"":"No matches";
+  count.textContent=matches.length>40?"Showing 40 of "+fmt(matches.length)+". Refine your search.":matches.length?fmt(matches.length)+" found":"No matches";
   for(const r of matches.slice(0,40)){
    const card=section(results,r.name+" · #"+r.id);
    card.open=matches.length===1;
@@ -357,10 +358,24 @@ function familyCatalog(label,entries,describe){
 }
 if(info.family){
  let f=info.family;el("h3","Family structure",$("family"));
+ const yesNo=v=>v==null?null:v==="1"?"Yes":"No";
+ const lengths=new Set([-1006301,-1006326,-1006401,-1006404,-1006405,-1006414,-1006431,-1006433,-1006465,-1006501,-1001320,-1154647,-1007102]);
+ const flags=new Set([-1004002,-1004012,-1005090,-1005091,-1006311,-1006312,-1006313,-1006425,-1006449,-1006524,-1008211,-1001131,-1006205]);
+ function builtinDisplay(id,value){
+  if(lengths.has(id))return Number((Number(value)*304.8).toFixed(4))+" mm";
+  if(flags.has(id))return yesNo(value);
+  if(id===-1006304)return "#"+[0,8,16].map(n=>((Number(value)>>n)&255).toString(16).padStart(2,"0")).join("");
+  return value===""?"(blank)":value
+ }
+ familyCatalog("Built-in parameters",info.family_records,r=>r.fields.map(([id,key,value])=>[
+  key+" · "+id,builtinDisplay(id,value)
+ ]),true);
  familyCatalog("Materials",info.materials,materialProperties);
  familyCatalog("View settings",info.family_views,v=>[
   ["Scale",Number(v.scale)>0?"1 : "+v.scale:null],["Detail level",["","Coarse","Medium","Fine"][v.detail]||v.detail],
   ["Title on sheet",v.title||null],["View type ID",v.type],
+  ["Crop view",yesNo(v.crop)],["Crop region visible",yesNo(v.crop_visible)],
+  ["Show hidden lines",v.hidden_lines],["Display model",v.display_model],
   ["Template ID",v.template==="-1"?"None":v.template],["Scope box ID",v.scope==="-1"?"None":v.scope]
  ]);
  for(let p of f.parameters){let h=section($("family"),p.name+" · "+(p.instance?"Instance":"Type"));

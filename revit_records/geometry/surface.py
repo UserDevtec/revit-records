@@ -530,11 +530,14 @@ def surface_mesh(
                 grid = planes[key][-1]
                 if active_faces is not None and (not grid or len(grid) == 4):
                     edges = join_trim_ends(edges, planes[key], modes[key])
-                patch = (
-                    refined_bend(planes[key], edges, tube=tube)
-                    if grid and len(grid) == 6
-                    else []
-                )
+                patch = []
+                if grid and len(grid) == 6:
+                    if family_symbol and len(planes) == 2:
+                        patch = spherical_half(planes[key], edges)
+                    if len(edges) == 5:
+                        patch = clipped_bend(planes[key], edges)
+                    if not patch:
+                        patch = refined_bend(planes[key], edges, tube=tube)
                 if not patch:
                     patch = component_mesh(
                         planes, {key: edges}, modes, True, False, True
@@ -646,6 +649,11 @@ def component_mesh(
     owners=None,
 ):
     result = []
+    closed_ring = (
+        family_form and len(planes) == 4
+        and all(len(f[-1] or ()) == 6 for f in planes.values())
+        and len(paths) == 4
+    )
     previous = None
     for key, edges in paths.items():
         if owners is not None:
@@ -727,6 +735,11 @@ def component_mesh(
                 result.append([project(frame, point) for point in tri])
             continue
         if frame[-1] and len(frame[-1]) in (5, 6, 8, 9):
+            if closed_ring:
+                bend = refined_bend(frame, edges, closed=True)
+                if bend:
+                    result.extend(bend)
+                    continue
             if (
                 family_form
                 and not trim_chords
@@ -1381,6 +1394,15 @@ def fit_closed_rings(data, planes, seams):
     trial = {
         key: (o, u, w, (*c[:3], major, minor)) for key, (o, u, w, c) in planes.items()
     }
+    # Seam agreement alone does not determine the starting meridian of a
+    # closed ring. Prefer the phase of the referenced profile arcs.
+    referenced = trial.copy()
+    symbol_profiles(data, referenced)
+    if all(
+        len(f[-1] or ()) == 6 and math.dist(f[-1][3:5], (major, minor)) < 1e-7
+        for f in referenced.values()
+    ):
+        trial = referenced
     degree = defaultdict(int)
     for a, b, points, _ in seams:
         degree[a] += 1
@@ -1845,7 +1867,122 @@ def loft_strips(grid, xs, ys, spans):
     return faces
 
 
-def refined_bend(frame, edges, tube=False):
+def clipped_bend(frame, edges):
+    """Join a split start profile to a complete semicircular end profile."""
+    rims = sorted((sorted(e) for e in edges if e and
+                   all(abs(y - e[0][1]) < 1e-7 for _, y in e)), key=lambda e: e[0][1])
+    if len(edges) != 5 or len(rims) != 2 or min(map(len, rims)) < 3:
+        return []
+    first, last = rims
+    low, high = first[0][1], last[0][1]
+    start = min(first[0][0], last[0][0])
+    end = first[-1][0]
+    span = end - start
+    if (
+        abs(high - low - math.pi) > 1e-6
+        or not 0 < span <= math.tau
+        or abs(last[-1][0] - end) > 1e-7
+    ):
+        return []
+    right, split = [], []
+    for e in edges:
+        if not e:
+            return []
+        if all(abs(y - e[0][1]) < 1e-7 for _, y in e):
+            continue
+        if all(abs(x - end) < 1e-7 for x, _ in e):
+            right.extend(e)
+        elif all(abs(x - start) < span / 100 for x, _ in e):
+            split.append(e)
+    if len(split) != 2 or len(right) < 4:
+        return []
+    left = []
+    for p in sorted(split[0] + split[1], key=lambda pt: pt[1]):
+        if not left or math.dist(left[-1], p) > 1e-7:
+            left.append(p)
+    right.sort(key=lambda pt: pt[1])
+    if (
+        not len(right) <= len(left) <= 2 * len(right) - 1
+        or len(left) != sum(map(len, split)) - 1
+        or len(right) * max(map(len, rims)) > 4096
+        or any(
+            math.dist(a, b) > 1e-7
+            for a, b in zip(
+                (left[0], left[-1], right[0], right[-1]),
+                (first[0], last[0], first[-1], last[-1]),
+            )
+        )
+    ):
+        return []
+    faces = []
+    prev, index = first, 0
+    steps = len(right) - 1
+    for j in range(1, steps + 1):
+        k = round(j * (len(left) - 1) / steps)
+        row = last
+        if j < steps:
+            n = round(((len(first) - 1) * (steps - j) + (len(last) - 1) * j) / steps)
+            shift = 0.5 if j % 2 else 0
+            row = [left[k]]
+            for i in range(0 if shift else 1, n):
+                t = (i + shift) / n
+                row.append((start + span * t, (1 - t) * left[k][1] + t * right[j][1]))
+            row.append(right[j])
+            if row[1][0] <= row[0][0]:
+                return []
+        for tri in strip_triangles(prev, row):
+            parts = [tri]
+            if k - index == 2 and tri[:2] == [prev[0], row[0]]:
+                mid = left[index + 1]
+                parts = [[tri[0], mid, tri[2]], [mid, tri[1], tri[2]]]
+            for part in parts:
+                faces.append([project(frame, p) for p in part])
+        prev, index = row, k
+    return faces
+
+
+def spherical_half(frame, edges):
+    """Triangulate a coarse half-sphere between two pole-to-pole trims."""
+    if len(edges) != 2 or any(len(e) != 5 for e in edges):
+        return []
+    major, radius, phase = frame[-1][3:]
+    if radius <= 0 or abs(major) > radius * 1e-8:
+        return []
+    left, right = sorted(sorted(e, key=lambda p: p[1]) for e in edges)
+    lo, hi = left[0][0], right[0][0]
+    start = left[0][1]
+    if abs(hi - lo - math.pi) > 1e-7 or abs(math.cos(start + phase)) > 1e-7:
+        return []
+    for angle, side in ((lo, left), (hi, right)):
+        if any(
+            abs(u - angle) > 1e-7 or abs(v - start - i * math.pi / 4) > 1e-7
+            for i, (u, v) in enumerate(side)
+        ):
+            return []
+    # The collapsed polar edges have no area. Use a pair of interior
+    # samples midway between the equator and its adjacent parallels.
+    mid = (lo + hi) / 2
+    lower, upper = [project(frame, (mid, start + t * math.pi)) for t in (3 / 8, 5 / 8)]
+    faces = []
+    for edge in (left, right):
+        a, b, c, d, e = [project(frame, p) for p in edge]
+        for tri in (
+            [a, b, lower],
+            [b, c, lower],
+            [c, upper, lower],
+            [c, d, upper],
+            [d, e, upper],
+        ):
+            faces.append(tri if edge is left else tri[::-1])
+    # Reflected frames and reversed meridians can flip the winding.
+    center = [v * 304.8 for v in frame[0]]
+    a, b, c = [[x - y for x, y in zip(point, center)] for point in faces[0]]
+    if sum(a[i] * (b[i - 2] * c[i - 1] - b[i - 1] * c[i - 2]) for i in range(3)) < 0:
+        faces = [f[::-1] for f in faces]
+    return faces
+
+
+def refined_bend(frame, edges, tube=False, closed=False):
     """Keep both trim polygons and resolve the fillet between them."""
     rims = [sorted(e) for e in edges if all(abs(e[0][1] - pt[1]) < 1e-7 for pt in e)]
     if len(edges) != 4 or len(rims) != 2 or min(map(len, rims)) < 3:
@@ -1891,16 +2028,25 @@ def refined_bend(frame, edges, tube=False):
     # On a tube the two semicircles share exactly the stored end profiles.
     # Stagger the interior rows to avoid continuous longitudinal ridges.
     span = first[-1][0] - first[0][0]
+    if closed:
+        # A complete thin ring has four half-turn patches. Use three
+        # equal strips per half-section, retaining every trim sample.
+        if (
+            major / minor < 10
+            or abs(span - math.pi) > 1e-6
+            or abs(high - low - math.pi) > 1e-6
+            or ny < 6
+            or ny % 3
+            or len(first) != len(last)
+        ):
+            return []
+        nx = len(first) - 1
     coarse = False
     reverse = False
     if tube and len(frame[-1]) != 6:
         return []
     if tube:
-        if (
-            abs(high - low - math.pi) > 1e-6
-            or ny % 2
-            or ny < 4
-        ):
+        if abs(high - low - math.pi) > 1e-6 or ny % 2 or ny < 4:
             return []
         sag = major / minor * (span / max(len(first) - 1, len(last) - 1)) ** 2
         coarse = sag > 1
@@ -1914,6 +2060,7 @@ def refined_bend(frame, edges, tube=False):
     # along a circle. The adjacent caps must retain their straight edges.
     thin = (
         not tube
+        and not closed
         and major / minor >= 20
         and len(first) == len(last)
         and ny == 4
@@ -1922,7 +2069,7 @@ def refined_bend(frame, edges, tube=False):
     chord = {}
     # Long chords on coarse bends amplify area errors if densely staggered.
     # Use aligned strips and keep the full end profiles at both caps.
-    stride = 3 if coarse else 1
+    stride = ny // 3 if closed else 3 if coarse else 1
     if thin:
         nx = 2 * (len(first) - 1)
         if high - low <= math.pi / 2 + 1e-6:
@@ -1943,7 +2090,7 @@ def refined_bend(frame, edges, tube=False):
         else:
             if tube:
                 nx = round(((len(first) - 1) * (ny - j) + (len(last) - 1) * j) / ny)
-            shift = 0.5 if tube and (bool(j % 2) != reverse) else 0
+            shift = 0.5 if closed or (tube and (bool(j % 2) != reverse)) else 0
             y = sides[0][j]
             if tube:
                 radial = math.cos(y + frame[-1][5]) * frame[-1][4] * 304.8
@@ -1953,11 +2100,32 @@ def refined_bend(frame, edges, tube=False):
                     nx = max(2, round(nx * (1 + radial / major)))
                 elif radial > minor * 0.999 and span < math.pi / 2:
                     shift = 0.25
-                elif radial > minor * 0.95 and j in (1, ny - 1) and abs(span - math.pi) > 1e-6:
+                elif (
+                    radial > minor * 0.95
+                    and j in (1, ny - 1)
+                    and abs(span - math.pi) > 1e-6
+                ):
                     # Bias samples toward the outside seam. Even grids
                     # already sample the middle, so taper off near caps.
                     rim = low if j == 1 else high
                     y += (rim - y) / 4
+            elif (
+                not closed
+                and not thin
+                and ny >= 6
+                and j in (1, ny - 1)
+                and len(frame[-1]) == 6
+                and abs(span - math.pi) < 1e-6
+                and abs(len(first) - len(last)) >= 2
+            ):
+                # The outer rail can have more samples than the inner
+                # rail, yet still omit its central extremum on an odd grid.
+                edge = first if j == 1 else last
+                phase = edge[0][1] + frame[-1][5]
+                if len(edge) % 2 == 0 and math.cos(phase) * frame[-1][4] > 0.999 * abs(frame[-1][4]):
+                    nx = len(edge) - 1
+                    shift = 0.5
+                    y += (edge[0][1] - y) / 4
             row = [(first[0][0], sides[0][j])]
             row.extend(
                 (first[0][0] + span * (i + shift) / nx,

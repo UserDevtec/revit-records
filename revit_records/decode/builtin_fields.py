@@ -2,8 +2,24 @@
 
 import struct
 from revit_records.decode.semantics import read_text
+from revit_records.decode import family_styles
+from revit_records.decode import project_parameters
+
+SYMBOL_SLOTS = {
+    **project_parameters.SLOTS,
+    -1019017: dict(name="Type IFC Predefined Type", storage="String"),
+    -1019015: dict(name="Export Type to IFC As", storage="String"),
+    -1002500: dict(name="Assembly Code", storage="String"),
+    -1002501: dict(name="Assembly Description", storage="String"),
+    -1002502: dict(name="Classification Number", storage="String"),
+    -1002503: dict(name="Classification Title", storage="String"),
+    -1005556: dict(name="Code Name", storage="String"),
+}
 
 LABELS = {
+    **{key: spec["name"] for key, spec in SYMBOL_SLOTS.items()},
+    **project_parameters.TYPE_TEXT,
+    **family_styles.LABELS,
     -1140362: "Category",
     -1140363: "Category",
     -1013201: "Design Option",
@@ -187,8 +203,7 @@ def stored(v, ident):
 
 
 TYPE_IDS = (-1002050, -1002051, -1002052, -1002000)
-TYPE_END = {"df10", "e309", "a90e", "e203", "ab0e", "da02", "8604", "840e",
-            "dd0d", "e50d", "ec0d"}
+TYPE_END = (set(family_styles.SYSTEM_TYPES) - {"1c0d"}) | {"8604", "0f10", "8c02"}
 TYPE_UNIT = {"be00", "bd00", "1c0d"}
 
 
@@ -201,11 +216,17 @@ def style_name(v, tag):
         end = unit - 8
     elif tag not in TYPE_END:
         return
+    elif tag == "e309":
+        internal = v.find(bytes.fromhex("ffffffff160f"), 145)
+        if internal > 0:
+            name = read_text(v, internal + 6)
+            if name and name.startswith("SecretInternal"):
+                return ""
     # Optional fields before the counted name can change its byte parity.
     for pos in range(end - 6, max(110, end - 1028), -2):
         if struct.unpack_from("<I", v, pos)[0] * 2 + pos + 4 == end:
             label = read_text(v, pos)
-            if tag in TYPE_UNIT and v[pos - 6 : pos] == bytes.fromhex("ffffffff160f"):
+            if v[pos - 6 : pos] == bytes.fromhex("ffffffff160f"):
                 # Private dimension styles carry an internal identifier.
                 return "" if label and label.startswith("SecretInternal") else None
             if label and label.isprintable():
@@ -228,6 +249,15 @@ def view_slots(v, tag, ident):
         slots[-1005151] = -1 if tag in ("7c04", "6f0d") else data["scale"]
     if "detail_level" in data:
         slots[-1011002] = data["detail_level"]
+    if tag in ("7804", "8204") and end + 230 <= len(v):
+        display = struct.unpack_from("<i", v, end + 226)[0]
+        if display in (0, 1, 2):
+            slots[-1005161] = display
+    graphics = v.find(bytes.fromhex("ffffffffbe08"), end + 38)
+    if graphics >= 0 and tag in ("7804", "8204", "6504"):
+        hidden = struct.unpack_from("<i", v, graphics - 14)[0]
+        if hidden in (0, 1, 2):
+            slots[-1154613] = hidden
     if end + 222 > len(v):
         return slots, None
     template, proxy = struct.unpack_from("<qq", v, end + 206)
@@ -244,6 +274,8 @@ def fields(header, stored, row, tag=None):
     if "category_id" in header and tag not in ("d402", "7b11", "180f"):
         cat = header["category_id"]
         result[-1140362] = result[-1140363] = -1 if cat is None else cat
+        if tag == "750e" and cat is not None:
+            result[-1006220] = cat
     if "design_option_id" in header:
         result[-1013201] = header["design_option_id"]
     if row.get("kind") == "FamilyInstance":

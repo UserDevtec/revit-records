@@ -13,6 +13,8 @@ from revit_records.geometry.surface import (
     apex_fan,
     trimmed_revolution,
     refined_bend,
+    spherical_half,
+    clipped_bend,
     taper_strip,
     grid_faces,
     strip_triangles,
@@ -20,6 +22,63 @@ from revit_records.geometry.surface import (
 
 
 class SurfaceTests(unittest.TestCase):
+    def test_spherical_halves_share_closed_edges(self):
+        from collections import Counter
+
+        frame = ((0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1, 0, 1, math.pi / 2))
+
+        def edge(u):
+            return [(u, i * math.pi / 4) for i in range(5)]
+
+        faces = []
+        for u in (0, math.pi):
+            faces.extend(spherical_half(frame, [edge(u), edge(u + math.pi)[::-1]]))
+        self.assertEqual(len(faces), 20)
+        self.assertTrue(all(area(f) > 0 for f in faces))
+
+        def vertex(p):
+            return tuple(round(x, 6) for x in p)
+
+        directed = Counter(
+            (vertex(a), vertex(b)) for f in faces for a, b in zip(f, f[1:] + f[:1])
+        )
+        for a, b in directed:
+            self.assertEqual(directed[b, a], 1)
+        self.assertFalse(spherical_half(frame, [edge(0), edge(math.pi / 2)]))
+        self.assertFalse(spherical_half(frame, [edge(0), edge(math.pi)[:-1]]))
+
+    def test_trimmed_tube_corner_preserves_the_split_profile(self):
+        frame = ((0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1, 1, 0.05, 0))
+        step = math.pi / 6
+        edges = [
+            [(0, i * step) for i in range(6)],
+            [(0, 5 * step), (0.002, 5.5 * step), (0.003, math.pi)],
+            [(1, i * step) for i in range(7)],
+            [(i / 6, 0) for i in range(7)],
+            [(0.003, math.pi)] + [(i / 5, math.pi) for i in range(1, 6)],
+        ]
+        faces = clipped_bend(frame, edges)
+        self.assertTrue(faces)
+        self.assertTrue(all(area(f) > 0 for f in faces))
+        points = [p for f in faces for p in f]
+        for e in edges:
+            for p in e:
+                self.assertLess(
+                    min(math.dist(q, project(frame, p)) for q in points), 1e-6
+                )
+        self.assertFalse(clipped_bend(frame, edges[1:]))
+
+    def test_closed_ring_even_strips(self):
+        frame = ((0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 1, 1, 0.05, -math.pi / 2))
+        edges = [[(i * math.pi / 14, y) for i in range(15)] for y in (0, math.pi)]
+        edges.extend([[(u, i * math.pi / 12) for i in range(13)] for u in (0, math.pi)])
+        faces = refined_bend(frame, edges, closed=True)
+        self.assertTrue(faces)
+        for edge in edges:
+            for point in edge:
+                self.assertLess(min(math.dist(project(frame,point),p) for f in faces for p in f),1e-6)
+        self.assertFalse(refined_bend(frame,edges[:3],closed=True))
+
     def test_trimmed_grid_uses_physical_tolerance(self):
         knots = (0.0, 1.0)
         points = [(x, y, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0) for y in knots for x in knots]

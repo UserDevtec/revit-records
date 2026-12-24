@@ -2,7 +2,7 @@
 
 from collections import defaultdict, ChainMap
 from revit_records.decode import project_parameters
-from revit_records.decode import builtin_fields
+from revit_records.decode import builtin_fields, family_styles
 import re, struct
 from revit_records.decode.semantics import interpret, metadata, read_text
 from revit_records.geometry.primitives import mm, transform_marker
@@ -291,6 +291,8 @@ class Document:
         self.lifecycle = {}
         self.builtins = {}
         self.view_proxies = {}
+        self.view_levels = {}
+        self.style_records = {}
         self.cached = {}
         self.record_tags = {}
         self.form_records = {}
@@ -358,6 +360,18 @@ class Document:
         from revit_records.decode.lifecycle import lifecycle
 
         self.record_tags[ident] = tag
+        if self.project_fields is None:
+            if (tag in family_styles.STYLES or tag in family_styles.LINKS
+                    or tag in family_styles.DIMENSION_RECORDS or tag == "e709"):
+                self.style_records[ident] = v
+            if tag == "750e":
+                self.builtins[ident] = family_styles.plane_slots(v, ident)
+            if tag in ("180a", "1e0a"):
+                pid = -1015250 if tag == "180a" else -1015254
+                offset = v.find(struct.pack("<q", pid), 100)
+                name = read_text(v, offset + 8) if offset >= 0 else None
+                if name:
+                    self.builtins[ident] = {pid: name}
         if self.project_fields is not None:
             values = project_parameters.direct(v, tag, ident)
             if values or ident in self.project_fields:
@@ -377,15 +391,29 @@ class Document:
             label = builtin_fields.style_name(v, tag)
             if label is not None:
                 self.builtins[ident] = {-1002001: label}
+                if tag in family_styles.SYSTEM_TYPES:
+                    self.builtins[ident][-1002002] = family_styles.SYSTEM_TYPES[tag]
+                if tag == "0f10":
+                    self.builtins[ident][-1018850] = label
         if tag in ("7804", "8204", "6504", "7c04", "6f0d"):
             slots, proxy = builtin_fields.view_slots(v, tag, ident)
+            if tag == "7804":
+                from revit_records.decode.project_info import view_header
+
+                header = view_header(v)
+                if header:
+                    self.view_levels[ident] = struct.unpack_from("<q", v, header[-1] + 54)[0]
             self.builtins[ident] = slots
             if proxy and proxy > 0:
                 self.view_proxies[proxy] = ident
         if tag in ("d402", "7b11", "180f"):
+            marker = v.find(bytes.fromhex("ffffffff7111"), 230, 512)
+            if marker >= 0:
+                flags = v[marker - 6]
+                self.builtins[ident] = {-1005090: int(bool(flags & 1)), -1005091: int(bool(flags & 4))}
             pos = v.find(struct.pack("<q", -1012202), 100)
             if pos >= 0 and pos + 16 <= len(v):
-                self.builtins[ident] = {-1012202: struct.unpack_from("<q", v, pos + 8)[0]}
+                self.builtins.setdefault(ident, {})[-1012202] = struct.unpack_from("<q", v, pos + 8)[0]
         if tag in ("9006", "bc07"):
             self.form_records[ident] = v
         if tag == "6e08":
@@ -523,13 +551,41 @@ class Document:
                 self.instances[ident] = v
 
     def resolve(self, family_document=False, current_ids=None):
+        if family_document:
+            family_styles.resolve(self.style_records, self.builtins)
+            for key, record in self.style_records.items():
+                tag = self.record_tags.get(key)
+                if tag == "e709":
+                    slots, typ = family_styles.level_slots(record, key, self.record_tags)
+                    self.builtins[key] = slots
+                elif tag in family_styles.DIMENSION_RECORDS:
+                    typ = family_styles.dimension_type(record, self.record_tags)
+                else:
+                    continue
+                if typ is not None:
+                    self.builtins.setdefault(key, {}).update(dict.fromkeys(builtin_fields.TYPE_IDS, typ))
+            self.style_records.clear()
         # A view and its graphical proxy expose the same view settings.
         for proxy, ident in self.view_proxies.items():
             if self.record_tags.get(proxy) in ("d402", "7b11", "180f"):
                 slots = self.builtins[ident]
+                if self.record_tags.get(ident) == "7804":
+                    level = self.builtins.get(self.view_levels.get(ident), {})
+                    if -1008000 in level:
+                        slots[-1005166] = level[-1008000]
                 other = self.builtins.setdefault(proxy, {})
-                if -1012202 in other:
-                    slots[-1012202] = other[-1012202]
+                slots.update(other)
+                header = self.headers.get(ident, {})
+                if "category_id" in header:
+                    other[-1140362] = other[-1140363] = header["category_id"] or -1
+                typ = self.builtins.get(slots.get(-1002000), {})
+                family, name = typ.get(-1002002), typ.get(-1002001)
+                if family and name:
+                    group = family + "s"
+                    slots.update({
+                        -1139999: family, -1139997: name, -1139998: f"{family}: {name}",
+                        -1012109: group, -1012106: group if family == name else f"{group} ({name})",
+                    })
                 other.update({k: v for k, v in slots.items() if k != -1005199})
         for ident, obj in list(self.items.items()):
             group_type, view = obj.pop("_record_links", (-1, -1))
@@ -555,7 +611,9 @@ class Document:
             else ChainMap(self.definitions, project_parameters.SLOTS)
         )
         symbols = {}
+        symbol_defs = ChainMap(definitions, builtin_fields.SYMBOL_SLOTS) if family_document else definitions
         for ident, v in self.symbols.items():
+            native_slots = {}
             family, _ = reference(v, self.families, 100, len(v))
             pos = v.find(bytes.fromhex("ffffffffe807"))
             if pos < 0:
@@ -570,7 +628,17 @@ class Document:
                     v[j : j + 2] == b"\x8b\x07" for j in range(start + 9, start + 29, 6)
                 ):
                     start += 29
-                slots = entries(v, start, definitions)
+                slots = entries(v, start, symbol_defs)
+                if family_document:
+                    native_slots = {
+                        p["id"]: p["value"] for p in slots
+                        if p["id"] in builtin_fields.SYMBOL_SLOTS and not p["instance_slot"]
+                    }
+                    # The override block precedes the name. Prefer explicit
+                    # text over the corresponding entry in the type array.
+                    for pid, row in project_parameters.direct(v[:pos], "e607", ident).items():
+                        native_slots[pid] = row["value"]
+                    slots = [p for p in slots if p["id"] not in builtin_fields.SYMBOL_SLOTS]
                 if self.project_fields is not None:
                     slots = project_parameters.split_slots(
                         ident, slots, self.project_fields, True
@@ -608,7 +676,7 @@ class Document:
             if extra:
                 self.symbol_rows.setdefault(ident, []).extend(extra)
             if family_document and ident in self.names:
-                self.builtins[ident] = {-1002001: self.names[ident]}
+                self.builtins[ident] = {-1002001: self.names[ident], **native_slots}
                 if family is not None:
                     label = family_name(self.families[family])
                     if label:

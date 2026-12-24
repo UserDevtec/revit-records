@@ -12,24 +12,79 @@ def dump(data):
     ).replace("<", "\\u003c")
 
 
-def family_views(folder):
-    """Keep view fields available even when the owner has no display mesh."""
+def family_properties(folder, tags):
+    """Keep non-material fields available for owners without a display mesh."""
     path = folder / "builtin_values.csv"
     if not path.exists():
-        return []
+        return [], []
     views = {}
+    owners = {}
+    kinds = {
+        "750e": "Reference plane",
+        "8604": "View type",
+        "be00": "Dimension",
+        "e709": "Level",
+        "ae00": "Dimension",
+        "0c0a": "Linear dimension",
+        "360d": "Radial dimension",
+        "bd00": "Spot dimension",
+        "180a": "Load case",
+        "1e0a": "Load nature",
+        "0f10": "Structural connection",
+        "e607": "Family type",
+        "6e08": "Free form",
+        "c507": "Family instance",
+    }
     with path.open(encoding="utf-8-sig", newline="") as src:
         for r in csv.DictReader(src):
-            pid = int(r["parameter_id"])
-            if pid not in (-1005112, -1005114, -1005151, -1011002, -1005199, -1012202, -1002000):
-                continue
             key = int(r["owner_id"])
-            views.setdefault(key, {})[pid] = r["value_internal"]
-    return [
-        dict(id=k, name=v[-1005112], title=v.get(-1005114), scale=v.get(-1005151),
-             detail=v.get(-1011002), template=v[-1005199], scope=v.get(-1012202),
-             type=v.get(-1002000))
-        for k, v in views.items() if -1005199 in v and -1005112 in v and v[-1005112] != "???"
+            if tags.get(key) in ("a30a", "d402", "7b11", "180f"):
+                continue
+            pid = int(r["parameter_id"])
+            if pid in (-1140362, -1140363, -1013201):
+                continue
+            owners.setdefault(key, {})[pid] = (r["name"], r["value_internal"])
+    records = []
+    for key, entries in owners.items():
+        values = {pid: val for pid, (_, val) in entries.items()}
+        if -1005199 in values:
+            views[key] = values
+        title = next(
+            (
+                values[p]
+                for p in (-1005112, -1002001, -1008000, -1015250, -1015254)
+                if values.get(p)
+            ),
+            None,
+        )
+        kind = values.get(-1002002) or kinds.get(tags.get(key))
+        if title == "???" or not (title or kind):
+            continue
+        name = " · ".join(dict.fromkeys(t for t in (kind, title) if t))
+        records.append(
+            dict(
+                id=key,
+                name=name,
+                fields=[[pid, *item] for pid, item in entries.items()],
+            )
+        )
+    return records, [
+        dict(
+            id=k,
+            name=v[-1005112],
+            title=v.get(-1005114),
+            scale=v.get(-1005151),
+            detail=v.get(-1011002),
+            template=v[-1005199],
+            scope=v.get(-1012202),
+            type=v.get(-1002000),
+            crop=v.get(-1005090),
+            crop_visible=v.get(-1005091),
+            hidden_lines=v.get(-1154613),
+            display_model=v.get(-1005161),
+        )
+        for k, v in views.items()
+        if -1005199 in v and -1005112 in v and v[-1005112] != "???"
     ]
 
 
@@ -112,8 +167,10 @@ def render(folder, name, data=None):
             drawings[view["id"]] = dict(
                 svg=drawing(view), unsupported=len(view["unsupported"])
             )
+    records, views = family_properties(folder, tags) if fam.exists() else ([], [])
     meta = dict(
-        family_views=family_views(folder) if fam.exists() else [],
+        family_views=views,
+        family_records=records,
         materials=json.loads((folder / "materials.json").read_text(encoding="utf8"))
         if (folder / "materials.json").exists() else [],
         drawings=drawings,

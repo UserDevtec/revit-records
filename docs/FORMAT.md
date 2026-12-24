@@ -181,16 +181,18 @@ The offline reader and the C# Fine export produced the same 7,694 mesh IDs acros
 
 | Check | Matched | Compared |
 | --- | ---: | ---: |
-| Mesh bounds and area | 7,680 | 7,694 |
+| Mesh bounds and area | 7,688 | 7,694 |
 | Instance origins within 0.001 mm | 664 | 664 |
 | Custom parameter values | 70,600 | 70,600 |
 | Family type values | 45,385 | 45,385 |
-| Populated built-in values | 8,296,983 | 8,538,005 |
-| Populated built-in values outside the Material class | 1,442,435 | 1,683,430 |
+| Populated built-in values | 8,421,351 | 8,538,005 |
+| Populated built-in values outside the Material class | 1,566,803 | 1,683,430 |
 
-The tube mesher retains the saved trim polygons and varies the spacing of interior rows with the bend radius and chord length. This brought 23 more meshes within tolerance. The 14 remaining differences involve nine free forms, four nested instances and one revolution. The family structure comparison also matched 6,756 parameter definitions, 574 formulas and 854 associations.
+The tube mesher retains the saved trim polygons and varies the spacing of interior rows with the bend radius and chord length. Closed rings use the starting angle of their referenced arcs. A split end profile can include an extra short edge at a cut corner. Coarse spherical halves use two interior points and shared meridian samples. The six remaining differences involve four oblique bends and two nested instances. Their maximum deviations across the six bounds are about 0.41 mm and 0.50 mm respectively. Separately, the reader flags 17 instances with incomplete surface patches, even where the comparison passes. The family structure comparison also matched 6,756 parameter definitions, 574 formulas and 854 associations.
 
-The built-in audit compares owner ID, parameter ID and internal value. Repeated materials account for most of the observations. Of 374 distinct built-in IDs, 42 have at least one match and 21 match every populated occurrence. The reader leaves 241,022 values unresolved. Common gaps include family names, sheet references and view display options.
+The built-in audit compares owner ID, parameter ID and internal value. Repeated materials account for most of the observations. Of 374 distinct built-in IDs, 127 have at least one match and 100 match every populated occurrence. The reader leaves 116,654 values unresolved, including 116,627 outside the Material class. Common gaps include sheet references, view dependency, saved positions and assembly codes. Counts describe the populated slots in these files. The audit does not count extra fields that have no populated API counterpart.
+
+The family reader follows style references to font, graphics and pen records. It reads the stored text height in feet and shows millimetres in the browser. A dimension type reference can be zero. The decoder accepts it only when the target record has the dimension style tag. English system family names and view labels are derived from record classes and enumerations. Two additional test copies exercised changes to fonts, colors, line styles, reference planes and view settings. Their C# probes are separate from the library totals.
 
 For materials, the glow flag follows shininess. The IFC export mode is an optional integer before the counted name. A validated material block without that slot uses the default mode. The viewer reports these settings as properties. For free forms, a counted face list locates the shape handles flag before optional material associations. View records reference their graphical proxies and share a subset of the same fields. Internal browser views can expose a scale value while the view scale itself is unassigned.
 
