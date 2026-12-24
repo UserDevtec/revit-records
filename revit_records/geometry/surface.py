@@ -272,6 +272,7 @@ def surface_mesh(
     symbol_details=False,
     finish_ids=None,
     freeform=False,
+    patch_counts=None,
 ):
     tapered = {} if recover_tapers and wall else None
     planes = wall_frames(v, tapered) if wall else frames(v)
@@ -299,7 +300,7 @@ def surface_mesh(
         pattern = rb"[\x04\xe4]\x02\x08\x00"
     if freeform:
         # Split circular rims and longitudinal seams in imported family solids.
-        pattern = rb"(?:[\x04\xe4\x24]\x82|\x24\x83|\x04\xc2)\x08\x00"
+        pattern = rb"(?:[\x04\xe4\x24]\x82|\x24\x83|\x04[\xc2\x86])\x08[\x00\x02]"
     if repair:
         repair_frames(v, planes, pattern)
     if symbol_details or freeform:
@@ -383,9 +384,16 @@ def surface_mesh(
         fit_tapers(planes, seams, tapered)
     fitted = fit_rims(planes, seams) if plumbing else set()
     if freeform:
+        if patch_counts is not None:
+            patch_counts.update(decoded_frames=len(planes), rendered_patches=0)
         # An angle also looks like a cylinder radius. Resolve the mode
         # against a known profile before comparing two ambiguous surfaces.
-        seams.sort(key=lambda e: sum(len(planes[k][-1] or ()) == 4 for k in e[:2]))
+        seams.sort(
+            key=lambda e: (
+                sum(len(planes[k][-1] or ()) == 4 for k in e[:2]),
+                planes[e[0]][-1] == planes[e[1]][-1],
+            )
+        )
     elif symbol_details:
         # Resolve ambiguous cone seams against a planar end cap first.
         seams.sort(key=lambda e: bool(planes[e[0]][-1]) and bool(planes[e[1]][-1]))
@@ -408,20 +416,22 @@ def surface_mesh(
                 else (False,)
             )
 
-        match = next(
-            (
-                (ca, cb)
-                for ca in options(a)
-                for cb in options(b)
-                if all(
-                    math.dist(
-                        project(planes[a], q[:2], ca), project(planes[b], q[2:], cb)
-                    )
-                    <= 0.05
-                    for q in points
+        def agrees(ca, cb):
+            # A trim on two interpolated surfaces can deviate between
+            # knots. Require both physical endpoints to agree independently.
+            spline = freeform and any(len(planes[k][-1] or ()) == 3 for k in (a, b))
+            tolerance = 0.25 if freeform and (ca or cb) else 0.05
+            for i, q in enumerate(points):
+                error = math.dist(
+                    project(planes[a], q[:2], ca), project(planes[b], q[2:], cb)
                 )
-            ),
-            None,
+                limit = 1.25 if spline and 0 < i < len(points) - 1 else tolerance
+                if not error <= limit:
+                    return False
+            return True
+
+        match = next(
+            ((ca, cb) for ca in options(a) for cb in options(b) if agrees(ca, cb)), None
         )
         if match is None:
             continue
@@ -434,6 +444,17 @@ def surface_mesh(
         adjacent[b].add(a)
         paths[a].append([q[:2] for q in points])
         paths[b].append([q[2:] for q in points])
+    if freeform and patch_counts is not None:
+        if b"\x04\x86\x08\x00" in v:
+            # A rotated round part may store the extent of its sampled
+            # trims, before the intermediate surface points are evaluated.
+            from revit_records.geometry.measure import limits
+            patch_counts["_trim_limits"] = limits(
+                project(planes[k], uv, modes[k])
+                for k in paths
+                for edge in paths[k]
+                for uv in edge
+            )
     # A single type may cache alternate solids. Preserve connected components
     # so the instance bounds can reject an entire incompatible solid.
     components = []
@@ -475,10 +496,22 @@ def surface_mesh(
             # A missing trim must not discard all neighbouring closed patches.
             patches = []
             for key, edges in group.items():
-                patch = component_mesh(planes, {key: edges}, modes, True, False, True)
                 grid = planes[key][-1]
+                patch = (
+                    refined_bend(planes[key], edges) if grid and len(grid) == 6 else []
+                )
+                if not patch:
+                    patch = component_mesh(
+                        planes, {key: edges}, modes, True, False, True
+                    )
                 if not patch and grid and len(grid) == 3:
                     patch = trimmed_grid(grid, edges)
+                elif not patch and grid and len(grid) in (5, 6):
+                    patch = trimmed_revolution(planes[key], edges)
+                elif not patch and grid and len(grid) == 7:
+                    patch = apex_fan(planes[key], edges)
+                if patch and patch_counts is not None:
+                    patch_counts["rendered_patches"] += 1
                 patches.extend(patch)
             if patches:
                 components.append(patches)
@@ -563,6 +596,10 @@ def component_mesh(
             opposite = other[0] + [q for edge in other[1:] for q in edge[1:]]
             if any(abs(rail[i][0] - opposite[i][0]) > 1e-6 for i in [0, -1]):
                 return []
+            if (family_form and len(rail) != len(opposite)
+                and all(abs(e[0][1] - pt[1]) < 1e-7 for e in (rail, opposite) for pt in e)):
+                result.extend(taper_strip(frame,rail,opposite))
+                continue
             a = b = 0
             while a + 1 < len(rail) or b + 1 < len(opposite):
                 tri = [rail[a], opposite[b]]
@@ -1510,6 +1547,161 @@ def filled_region(v):
     ]
 
 
+def refined_bend(frame, edges):
+    """Keep both trim polygons and resolve the fillet between them."""
+    rims = [sorted(e) for e in edges if abs(e[0][1] - e[-1][1]) < 1e-7]
+    if len(edges) != 4 or len(rims) != 2 or min(map(len, rims)) < 3:
+        return []
+    rims.sort(key=lambda e: e[0][1])
+    first, last = rims
+    low, high = first[0][1], last[0][1]
+    if abs(first[0][0] - last[0][0]) > 1e-7 or abs(first[-1][0] - last[-1][0]) > 1e-7:
+        return []
+    minor = frame[-1][4] * 304.8
+    major = abs(frame[-1][3]) * 304.8
+    if minor <= 0 or high - low < 1e-5 or high - low > math.pi + 1e-5 or major <= minor:
+        return []
+    sides = [
+        sorted(y for x, y in edge)
+        for edge in edges
+        if abs(edge[0][0] - edge[-1][0]) < 1e-7
+    ]
+    if (
+        len(sides) != 2
+        or len(sides[0]) < 3
+        or len(sides[0]) != len(sides[1])
+        or any(abs(x - y) > 1e-6 for x, y in zip(*sides))
+    ):
+        return []
+    if (
+        abs(sides[0][0] - low) > 1e-6
+        or abs(sides[0][-1] - high) > 1e-6
+        or not rings([list(e) for e in edges])
+    ):
+        return []
+    ny = len(sides[0]) - 1
+    # Limit interior chord sag to about one eighth of the minor radius.
+    if major / minor > 1e8 or first[-1][0] - first[0][0] > math.tau + 1e-6:
+        return []
+    nx = max(
+        len(first) - 1,
+        len(last) - 1,
+        math.ceil((first[-1][0] - first[0][0]) * math.sqrt(major / minor)),
+    )
+    if nx * ny > 4096:
+        return []
+    prev = first
+    faces = []
+    for j in range(1, ny + 1):
+        row = (
+            last
+            if j == ny
+            else [
+                (first[0][0] + (first[-1][0] - first[0][0]) * i / nx, sides[0][j])
+                for i in range(nx + 1)
+            ]
+        )
+        a = b = 0
+        while a + 1 < len(prev) or b + 1 < len(row):
+            tri = [prev[a], row[b]]
+            if b + 1 == len(row) or (
+                a + 1 < len(prev)
+                and abs(prev[a + 1][0] - row[b][0]) <= abs(prev[a][0] - row[b + 1][0])
+            ):
+                a += 1
+                tri.append(prev[a])
+            else:
+                b += 1
+                tri.append(row[b])
+            faces.append([project(frame, p) for p in tri])
+        prev = row
+    return faces
+
+
+def taper_strip(frame, lower, upper):
+    """Refine unequal profile chords in XYZ, keeping the planar rim unchanged."""
+
+    def refine(edge):
+        row = []
+        for p, q in zip(edge, edge[1:]):
+            a, b = project(frame, p), project(frame, q)
+            n = 1
+            while abs(q[0] - p[0]) > n * math.pi / 8 + 1e-7 and n < 16:
+                n *= 2
+            row.extend([[x + (y - x) * j / n for x, y in zip(a, b)] for j in range(n)])
+        return row + [project(frame, edge[-1])]
+
+    left, right = refine(lower), refine(upper)
+    i = j = 0
+    while i + 1 < len(left) or j + 1 < len(right):
+        triangle = [left[i], right[j]]
+        if j + 1 == len(right) or (
+            i + 1 < len(left)
+            and math.dist(left[i + 1], right[j]) <= math.dist(left[i], right[j + 1])
+        ):
+            i += 1
+            triangle.append(left[i])
+        else:
+            j += 1
+            triangle.append(right[j])
+        yield triangle
+
+
+def trimmed_revolution(frame, edges):
+    """Recover non-rectangular trims, including cutouts on a spherical cap."""
+    if len(edges) > 128:
+        return []
+    ends = [p for edge in edges for p in (edge[0], edge[-1])]
+    loose = [p for p in ends if sum(math.dist(p, q) < 1e-6 for q in ends) == 1]
+    if len(loose) == 2:
+        a, b = loose
+        # A pole has no physical edge. Test the interior too, since the
+        # endpoints of an ordinary complete circle also coincide in XYZ.
+        mid = ((a[0] + b[0]) / 2, a[1])
+        if abs(a[1] - b[1]) > 1e-6 or abs(a[0] - b[0]) > math.tau + 1e-6:
+            return []
+        if any(
+            math.dist(project(frame, a), project(frame, p)) > 0.001 for p in (b, mid)
+        ):
+            return []
+        edges = edges + [[a, b]]
+    return curved_patch(frame, edges)
+
+
+def apex_fan(frame, edges):
+    """Two generator lines meet at a cone apex in XYZ, but not in UV."""
+    if len(edges) != 3:
+        return []
+    arcs = [e for e in edges if abs(e[0][0] - e[-1][0]) > 1e-7]
+    if len(arcs) != 1 or len(arcs[0]) < 3:
+        return []
+    arc = arcs[0]
+    tips = []
+    bases = []
+    for edge in edges:
+        if edge is arc:
+            continue
+        if len(edge) != 2:
+            return []
+        a, b = sorted(
+            edge, key=lambda p: min(math.dist(p, q) for q in (arc[0], arc[-1]))
+        )
+        if min(math.dist(a, q) for q in (arc[0], arc[-1])) > 1e-6:
+            return []
+        bases.append(a)
+        tips.append(b)
+    if math.dist(*bases) < 1e-6 or any(
+        abs(base[0] - tip[0]) > 1e-6 for base, tip in zip(bases, tips)
+    ):
+        return []
+    if abs(tips[0][0] - tips[1][0]) < 1e-6:
+        return []
+    apex = project(frame, tips[0])
+    if math.dist(apex, project(frame, tips[1])) > 0.001:
+        return []
+    return [[apex, project(frame, a), project(frame, b)] for a, b in zip(arc, arc[1:])]
+
+
 def trimmed_grid(grid, edges):
     """Join near-coincident trim endpoints in physical space on a Hermite patch."""
     if not 3 <= len(edges) <= 128:
@@ -1519,8 +1711,10 @@ def trimmed_grid(grid, edges):
     for path in paths:
         for i in (0, -1):
             uv = path[i]
-            if any(not axis[0] - 1e-4 <= x <= axis[-1] + 1e-4
-                   for x, axis in zip(uv, grid[:2])):
+            if any(
+                not axis[0] - 1e-4 <= x <= axis[-1] + 1e-4
+                for x, axis in zip(uv, grid[:2])
+            ):
                 return []
             xyz = hermite_point(grid, *uv)
             for other, point in ends:
@@ -1529,6 +1723,18 @@ def trimmed_grid(grid, edges):
                     break
             else:
                 ends.append((uv, xyz))
+    # A degenerate boundary can be absent at a pole. Only close it if
+    # every knot and interval midpoint maps to the same physical point.
+    loose = [p for p in ends if sum(p[0] == e[i] for e in paths for i in (0, -1)) == 1]
+    if len(loose) == 2:
+        (a, origin), (b, end) = loose
+        if abs(a[0] - b[0]) < 1e-7 and math.dist(origin, end) < 0.001:
+            knots = grid[1]
+            samples = list(knots) + [(x + y) / 2 for x, y in zip(knots, knots[1:])]
+            if all(
+                math.dist(origin, hermite_point(grid, a[0], t)) < 0.001 for t in samples
+            ):
+                paths.append([a, b])
     loops = rings(paths)
     if not loops:
         return []
@@ -1547,14 +1753,17 @@ def trimmed_grid(grid, edges):
             n = min(len(grid[1]), 32)
             if len(faces) + n > 16384:
                 return []
-            rows = [[hermite_point(grid, t, lo + (hi - lo) * j / n)
-                     for t, lo, hi in rails] for j in range(n + 1)]
+            rows = [
+                [hermite_point(grid, t, lo + (hi - lo) * j / n) for t, lo, hi in rails]
+                for j in range(n + 1)
+            ]
             faces.extend([l, r, rr, ll] for (l, r), (ll, rr) in zip(rows, rows[1:]))
     return faces
 
 
-def recover_freeform(cache, faces, box):
+def recover_freeform(cache, faces, box, patch_counts=None):
     """Retry a collapsed import only when profile records can fill its missing spans."""
+
     def error(mesh):
         if not mesh:
             return float("inf")
@@ -1567,11 +1776,41 @@ def recover_freeform(cache, faces, box):
     before = error(faces)
     if before < 0.1:
         return []
-    groups = surface_mesh(cache, wall=True, repair=True, recover_tapers=True, freeform=True)
+    if patch_counts is None:
+        patch_counts = {}
+    groups = surface_mesh(
+        cache,
+        wall=True,
+        repair=True,
+        recover_tapers=True,
+        freeform=True,
+        patch_counts=patch_counts,
+    )
+    trims = patch_counts.pop("_trim_limits", [])
     candidate = [face for group in groups for face in group]
     if error(candidate) >= min(before, 0.1):
         return []
-    if not all(lo - 0.1 <= x <= hi + 0.1 for face in candidate
-               for point in face for x, lo, hi in zip(point, *box)):
-        return []
+    if not all(
+        lo - 0.1 <= x <= hi + 0.1
+        for face in candidate
+        for point in face
+        for x, lo, hi in zip(point, *box)
+    ):
+        if not (
+            len(trims) == 6
+            and patch_counts["decoded_frames"] == patch_counts["rendered_patches"]
+            and all(
+                abs(x - y) <= 0.1
+                for x, y in zip(trims, [t for pair in zip(*box) for t in pair])
+            )
+            and error(candidate) <= 0.02
+            and all(
+                lo - 2 <= x <= hi + 2
+                for face in candidate
+                for point in face
+                for x, lo, hi in zip(point, *box)
+            )
+        ):
+            return []
+        patch_counts["bounds_source"] = "Sampled trim edges"
     return candidate

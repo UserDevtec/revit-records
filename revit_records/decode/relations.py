@@ -811,18 +811,25 @@ class Document:
                 )
                 faces = [face for group in groups for face in group]
             recovered = False
-            if kind == "FreeFormElement" and b"\x04\x00\x08\x01" in cache:
+            if kind == "FreeFormElement" and (
+                b"\x04\x00\x08\x01" in cache or b"\x04\x86\x08\x00" in cache
+            ):
                 from revit_records.geometry.surface import recover_freeform
 
-                replacement = recover_freeform(cache, faces, box)
+                patch_counts = {}
+                replacement = recover_freeform(cache, faces, box, patch_counts)
                 if replacement:
                     recovered = True
                     faces = replacement
-            if faces and all(
-                lo - 0.1 <= x <= hi + 0.1
-                for f in faces
-                for p in f
-                for x, lo, hi in zip(p, *box)
+            if (
+                recovered
+                or faces
+                and all(
+                    lo - 0.1 <= x <= hi + 0.1
+                    for f in faces
+                    for p in f
+                    for x, lo, hi in zip(p, *box)
+                )
             ):
                 item = self.items.setdefault(ident, dict(id=ident, kind=kind))
                 item.update(
@@ -834,6 +841,7 @@ class Document:
                     _faces=faces,
                 )
                 if recovered:
+                    item.update(patch_counts)
                     item.update(
                         geometry_source="RFA curved surfaces (partial)",
                         partial_geometry=True,
