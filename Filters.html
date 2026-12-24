@@ -104,6 +104,15 @@ footer{padding:5px 14px;border-top:1px solid var(--border);gap:16px;font-size:11
 <div id="finishPanel" hidden><label for="appearanceMode">Visual style</label><select id="appearanceMode"><option value="shaded">Shaded</option><option value="flat">Consistent colors</option><option id="assetOption" value="asset">Appearance · preview</option><option value="categories">Category colors</option></select>
 <label for="detailMode">Detail level</label><select id="detailMode"><option value="0">By view</option><option value="1">Coarse</option><option value="2">Medium</option><option value="3">Fine</option></select>
 <button id="wallCut">Assembly sections</button><button id="sliceWalls" style="width:100%;margin-bottom:6px">Cut through walls</button><small id="finishSummary"></small></div>
+<details id="stageControls" hidden><summary>Phases &amp; worksets</summary>
+<select id="stage" aria-label="Phase"><option value="">All phases</option></select>
+<select id="phaseRule" disabled aria-label="Phase filter"><option value="">All applicable statuses</option>
+<option value="New">New only</option><option value="Existing">Existing only</option><option value="Demolished">Demolished only</option><option value="Temporary">Temporary only</option></select>
+<select id="workset" aria-label="User workset"><option value="">All worksets</option></select>
+<select id="designOption" aria-label="Design option"><option value="">All design options</option></select>
+<label id="phaseColorLabel"><input type="checkbox" id="phaseColors"> Color by phase status</label>
+<div id="phaseKey" hidden></div>
+<small>Phase filters control visibility. Status colors are a viewer preview.</small></details>
 <select id="level" aria-label="Level"><option value="">All levels</option></select>
 <select id="scope" aria-label="Record scope"><option value="physical">Physical geometry</option><option value="volumes">Rooms and spaces</option><option value="analysis">Analytical geometry</option><option value="all">All geometry</option><option value="bounds">Bounds only</option><option value="records">Records without geometry</option></select>
 <label id="lightControl" hidden><input type="checkbox" id="light">Light distribution</label><div id="controls"><button id="all">All categories</button> <button id="reset">Reset</button></div><small id="summary"></small><div id="cats"></div>
@@ -189,8 +198,47 @@ const rgb={Walls:"#bac9d0",Doors:"#d57c43",Windows:"#5aa7c7",Floors:"#76a89d",Ro
 
 function color(cat){let hash=0;for(let ch of cat)hash=(hash*31+ch.charCodeAt(0))>>>0;return rgb[cat]||["#99b6be","#738b95","#b7aa91","#8da48b","#9a94be","#c88975","#76aba5"][hash%7]}
 const rows=new Map(scene.candidates.map(r=>[r.id,r]));
-for(let [id,category_id,tag,box] of info.inventory){
+const phasePalette={Existing:"#8b9baf",New:"#218a77",Demolished:"#d55845",Temporary:"#d99524"};
+for(const [title,shade] of Object.entries(phasePalette)){
+ const item=el("span",title,$("phaseKey"));item.style.cssText="display:inline-block;width:50%;font-size:12px;margin:3px 0";
+ const chip=document.createElement("i");chip.style.cssText="display:inline-block;width:10px;height:10px;margin-right:5px;border-radius:2px;background:"+shade;item.prepend(chip)
+}
+$("phaseColorLabel").hidden=true;
+const phaseList=info.project?.phases||[], phaseRules=info.project?.phase_filters||[];
+const worksetList=info.project?.worksets||[], optionList=info.project?.design_options||[];
+const byKey=list=>new Map(list.map(row=>[row.id,row]));
+const phaseMap=byKey(phaseList),worksetMap=byKey(worksetList),optionMap=byKey(optionList);
+function fillChoices(id,list){
+ const box=$(id);box.hidden=!list.length;
+ for(const entry of list)el("option",entry.name,box).value=String(entry.id);
+}
+const orderedPhases=phaseList.filter(p=>p.sequence);
+fillChoices("stage",orderedPhases);
+fillChoices("phaseRule",phaseRules.filter(f=>f.new));
+$("phaseRule").hidden=!orderedPhases.length;
+fillChoices("workset",worksetList.filter(w=>w.kind==="User"));
+fillChoices("designOption",optionList.length>1?optionList:[]);
+$("stageControls").hidden=!orderedPhases.length&&!worksetList.length&&optionList.length<2;
+function updateStage(){
+ const phase=orderedPhases.find(p=>String(p.id)===$("stage").value);
+ $("phaseRule").disabled=!phase;
+ $("phaseColorLabel").hidden=!phase;
+ $("phaseKey").hidden=!phase||!$("phaseColors").checked;
+ for(const r of rows.values()){
+  delete r.phase_status;
+  const start=phaseMap.get(r.phase_created_id)?.sequence,end=phaseMap.get(r.phase_demolished_id)?.sequence;
+  if(!phase||!start)continue;
+  const t=phase.sequence;
+  r.phase_status=start>t?"Future":end<t?"Past":start===t?(end===t?"Temporary":"New"):end===t?"Demolished":"Existing";
+ }
+}
+$("stage").onchange=()=>{updateStage();$("level").onchange();if($("phaseColors").checked)finishChange()};
+for(let [id,category_id,tag,box,ws,created,removed,opt] of info.inventory){
  let r=rows.get(id);if(!r){r={id,category_id,kind:"Record"};rows.set(id,r)}
+ if(worksetMap.has(ws)){r.workset_id=ws;r.workset=worksetMap.get(ws).name}
+ if(optionMap.has(opt)){r.design_option_id=opt;r.design_option=optionMap.get(opt).name}
+ if(phaseMap.has(created)){r.phase_created_id=created;r.phase_created=phaseMap.get(created).name;r.phase_demolished_id=removed}
+ if(phaseMap.has(removed))r.phase_demolished=phaseMap.get(removed).name;
  if(tag)r.record_tag=tag;if(box&&!r.bounds_3d_mm)r.bounds_3d_mm=box;
 }
 if(location.pathname.endsWith("/webgl.html")&&location.protocol==="http:"){
@@ -265,7 +313,7 @@ for(let r of rows.values()){
  if(r.kind==="Level"&&!r.nested_datum)levels.set(r.id,r.name||String(r.id));
  let mesh=scene.meshes[r.id];
  r._group=r.annotation_local?"annotations":r.construction_operand?"operands":traces.has(r.id)?"references":mesh?(/Analytical/.test(r.category)?"analysis":["Rooms","Spaces"].includes(r.category)?"volumes":"physical"):r.bounds_3d_mm?"bounds":"records";
- r._i=byIndex.length;byIndex.push(r);r._search=[r.id,r.category,r.name,r.family,r.type_name,r.mark,r.kind,r.comments,r.geometry_source].join(" ").toLowerCase();
+ r._i=byIndex.length;byIndex.push(r);r._search=[r.id,r.category,r.name,r.family,r.type_name,r.mark,r.kind,r.comments,r.workset,r.design_option,r.phase_created,r.phase_demolished,r.geometry_source].join(" ").toLowerCase();
  groups.set(r._group,(groups.get(r._group)||0)+1);
 }
 for(let [id,name] of levels){const a=el("option",name,$("level"));a.value=id}
@@ -307,7 +355,7 @@ function materialRGB(m){
  return m?.color?rgbChannels(m.color):null
 }
 function paintFinish(r,style){
- const override=(style.surface_visible!==false&&style.surface_color)||(style.surface_background_visible!==false&&style.surface_background_color)||style.color;
+ const override=($("phaseColors").checked&&phasePalette[r.phase_status])||(style.surface_visible!==false&&style.surface_color)||(style.surface_background_visible!==false&&style.surface_background_color)||style.color;
  const fallback=rgbChannels(override||r.display_color||color(r.category));
  const use=!override&&visual.value!=="categories";
  let alpha=1;
@@ -329,6 +377,7 @@ function finishChange(){
  gl.bufferSubData(gl.ARRAY_BUFFER,0,verts);
  finishSummary();updateGeometry(true);list();if(selected)select(selected)
 }
+$("phaseColors").onchange=()=>{updateStage();finishChange()};
 visual.onchange=finishChange;
 detail.onchange=()=>{if(hasDetail){finishSummary();filter()}else finishChange()};
 function layerDiagram(parent,r,d){
@@ -388,6 +437,9 @@ $("graphicsPanel").hidden=!choices.length;
 function applyView(){
  if(info.initialView&&window.graphicsReady)window.routeSample?.({title:viewPicker.value||"all"});
  const view=choices.find(v=>String(v.id)===viewPicker.value),g=view?.visibility;
+ $("stage").value=String(view?.phase_id??"");
+ $("phaseRule").value=String(view?.phase_filter_id??"");
+ updateStage();
  const categories=new Map((g?.overrides||[]).map(o=>[o.id,o])),individual=new Map((g?.elements||[]).map(o=>[o.id,o]));
  const hidden=new Set(g?.hidden_elements||[]),hiddenCats=new Set(g?.hidden||[]),styles=new Map();
  let incomplete=!!g?.incomplete_overrides;
@@ -462,7 +514,13 @@ if(info.project){
  const sections=[
  ["Overview",()=>{cards("Project information",data.information);cards("File",data.file);cards("Decoded records",{"Levels":data.levels.length,"Phases":data.phases.length,"Views":data.views.length,"Sheets":data.sheets.length,"Schedules":data.schedules?.length||0,"Revisions":data.revisions.length})}],
  ["Grids & levels",()=>{el("h3","Grids",body);grid(data.grids||[],["name","start_mm","end_mm","length_mm","radius_mm","id"]);el("h3","Levels",body);grid(data.levels,["name","elevation_mm","id"]);el("h3","Phases",body);grid(data.phases,["name","id"])}],
- ["Views",()=>grid(data.views,["name","sheet_title","record_kind","kind","template","scale","level","phase","sheets","id"])],
+ ["Phases & worksets",()=>{
+  el("h3","Phases",body);grid(data.phases,["sequence","name","description","id"]);
+  el("h3","Phase filters",body);grid(data.phase_filters||[],["name","existing","demolished","new","temporary","id"]);
+  el("h3","Design options",body);grid(data.design_options||[],["name","id"]);
+  el("h3","Worksets",body);grid(data.worksets||[],["name","kind","elements","id"])
+ }],
+ ["Views",()=>grid(data.views,["name","sheet_title","record_kind","kind","template","scale","level","phase","phase_filter","sheets","id"])],
  ["View Templates",()=>{
   const names=new Map(data.views.map(r=>[r.id,r.name+" #"+r.id]));
   grid((data.templates||[]).map(t=>({...t,detail:["","Coarse","Medium","Fine"][t.detail_level],
@@ -976,8 +1034,14 @@ function list(){
 function filter(){
  $("cut").classList.toggle("on",Number($("clip").value)<100);
  let scope=$("scope").value,level=$("level").value,q=$("query").value.trim().toLowerCase(),counts=new Map();
+ const ws=$("workset").value,opt=$("designOption").value,rule=$("stage").value?$("phaseRule").value:"";
+ const phaseFilter=phaseRules.find(f=>String(f.id)===rule);
  visible=[];
  for(let r of rows.values()){
+  if(ws&&String(r.workset_id)!==ws||opt&&String(r.design_option_id)!==opt)continue;
+  const status=r.phase_status;
+  if(status==="Future"||status==="Past")continue;
+  if(rule&&(phaseFilter?status&&phaseFilter[status.toLowerCase()]==="Hidden":status!==rule))continue;
   if(r.kind==="Grid"&&info.project&&scope==="physical"&&!isolate)continue;
   if(r.detail_levels&&!r.detail_levels.includes(detailOf(choices.find(v=>String(v.id)===viewPicker.value))))continue;
   if(r._hidden||isolate&&(isolate instanceof Set?!isolate.has(r.id):r!==isolate))continue;
@@ -996,9 +1060,9 @@ function filter(){
  $("summary").textContent=fmt(visible.length)+" shown · "+counts.size+" categories";list();select(null);updateGeometry()
 }
 function refresh(){isolate=null;cat="";filter()}
-$("scope").onchange=$("level").onchange=$("all").onclick=refresh;
+$("phaseRule").onchange=$("workset").onchange=$("designOption").onchange=$("scope").onchange=$("level").onchange=$("all").onclick=refresh;
 let timer;$("query").oninput=()=>{clearTimeout(timer);timer=setTimeout(refresh,160)};
-$("reset").onclick=()=>{if(atlas)return $("atlas").firstChild.click();$("query").value="";$("scope").value=initial;$("level").value="";$("clip").value=100;az=-.63;tilt=.52;viewPicker.value="";applyView()};
+$("reset").onclick=()=>{if(atlas)return $("atlas").firstChild.click();$("phaseColors").checked=false;$("workset").value=$("designOption").value="";$("query").value="";$("scope").value=initial;$("level").value="";$("clip").value=100;az=-.63;tilt=.52;viewPicker.value="";applyView()};
 $("clip").oninput=()=>{capDirty=true;$("cut").classList.toggle("on",Number($("clip").value)<100);paint()};
 $("sliceWalls").onclick=()=>{
  const enable=Number($("clip").value)===100;
@@ -1024,6 +1088,12 @@ cv.onwheel=e=>{e.preventDefault();let next=Math.max(.02,Math.min(500,zoom*Math.e
 new ResizeObserver(()=>{let d=Math.min(2,devicePixelRatio);cv.width=Math.max(1,Math.round(cv.clientWidth*d));cv.height=Math.max(1,Math.round(cv.clientHeight*d));paint()}).observe(cv);
 const initial=groups.get("physical")?"physical":Object.keys(scene.meshes).length?"all":groups.get("bounds")?"bounds":"records";
 $("scope").value=initial;
+if(info.stageExample){
+ $("stageControls").open=true;
+ $("phaseColors").checked=true;
+ $("stage").value=String(orderedPhases.at(-1)?.id??"");
+ updateStage();finishChange();
+}
 if(atlas)setupAtlas();else if(info.initialView){viewPicker.value=window.siteRoute?.title==="all"?"":window.siteRoute?.title||String(info.initialView);applyView();window.graphicsReady=true}else filter();
 $("status").textContent=info.reference?"RVT + C# steel reference":info.study?"RVT geometry":"WebGL 2 · Local file";
 if(info.reference&&!info.study){
